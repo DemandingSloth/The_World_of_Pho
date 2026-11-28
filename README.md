@@ -45,3 +45,5 @@ Available builds:
 Copyright (c) 2026 Anthony Tabler. All rights reserved.
 
 This project is proprietary. You may **not** use, copy, modify, distribute, or profit from any part of the source code or assets without explicit permission from the copyright holder. See [`LICENSE`](LICENSE) for details.
+
+test
