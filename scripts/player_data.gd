@@ -2690,6 +2690,9 @@ var _CHEAT_CODES: Dictionary = {
 	## Test/QA: grants the exact XP from the start of level 14 to the start of
 	## level 25 (raw — not boosted by Scholar/jewelry). Repeatable.
 	"SlothsXp14to25": func(): _cheat_grant_level_span_xp(14, 25),
+	## Test/QA: +5 Lucky Play Tokens. Server-side and ADMIN-ONLY (migration 115),
+	## so it only works on the prize-manager account. Repeatable.
+	"SlothsPlayTokens": func(): _cheat_grant_play_tokens(5),
 	## ── Recipes / WonderStone / WonderVessels (testing) ───────────────
 	## Each recipe code grants 10 of that recipe. "SlothsRecipeBox" grants 10
 	## of EVERY recipe at once. All repeatable (see REPEATABLE_CODES).
@@ -2838,7 +2841,7 @@ var cash_stash_lifetime_granted: int = 0
 ## Debug/utility codes that can be entered repeatedly. They are NOT recorded in
 ## redeemed_codes and never persist, so they work unlimited times on any device
 ## (handy for testing where the save file isn't reachable, e.g. Android).
-const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25"]
+const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25", "SlothsPlayTokens"]
 
 func redeem_code(code: String) -> String:
 	if not _CHEAT_CODES.has(code):
@@ -3024,6 +3027,21 @@ func _cheat_lucky_emeralds() -> void:
 	if get_node_or_null("/root/GameNotification") != null:
 		GameNotification.show_message("Polished Emeralds granted",
 			"Added %s polished emeralds — deposit them in Lucky's Lucky Loot to max it." % format_number(need))
+
+
+## Cheat: grants Lucky Play Tokens via the admin-only server RPC (fire-and-forget,
+## reports the outcome with a notification).
+func _cheat_grant_play_tokens(amount: int) -> void:
+	if get_node_or_null("/root/LuckyLoot") == null:
+		return
+	var res: Dictionary = await LuckyLoot.admin_grant_tokens(amount)
+	if get_node_or_null("/root/GameNotification") == null:
+		return
+	if res.get("ok", false):
+		GameNotification.show_message("🎟 Play Tokens",
+			"Added %d Play Tokens (balance %s)." % [amount, format_number(int(res["balance"]))])
+	else:
+		GameNotification.show_message("🎟 Play Tokens ❌", str(res.get("message", "Couldn't grant tokens.")))
 
 
 ## Cheat: grants the raw XP between the start of `from_level` and the start of

@@ -132,7 +132,7 @@ class _WheelCanvas extends Control:
 				var a := a0 + STEP * float(k) / 12.0
 				pts.append(c + Vector2(cos(a), sin(a)) * r)
 			var is_prize := s % 2 == 0
-			var col := PRIZE_COLORS[(s / 2) % PRIZE_COLORS.size()] if is_prize else EMPTY_COLOR
+			var col: Color = PRIZE_COLORS[(s / 2) % PRIZE_COLORS.size()] if is_prize else EMPTY_COLOR
 			draw_colored_polygon(pts, col)
 			pts.append(c)
 			draw_polyline(pts, OUTLINE, 2.0, true)
