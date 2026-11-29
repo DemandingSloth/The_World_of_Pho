@@ -15,7 +15,10 @@ const FRAME_PATHS: Array[String] = [
 const JAR_PATH := "res://Assets/business_district/prize container.png"
 const FRAME_TIME := 0.16
 const MACHINE_SIZE := Vector2(215, 300)   ## 468x654 art scaled down
-const BAUBLE_SIZE := 28.0
+## Each bauble is a mini prize container (jar art is 468x364) with the prize
+## icon inside its body.
+const BAUBLE_SIZE := Vector2(34, 27)
+const BAUBLE_ICON_SIZE := 15.0
 ## Bauble spots inside the globe, normalized to the machine art (0..1).
 const BAUBLE_SPOTS: Array[Vector2] = [
 	Vector2(0.35, 0.24), Vector2(0.50, 0.21), Vector2(0.65, 0.24),
@@ -121,20 +124,36 @@ func refresh() -> void:
 			else "🍬 Turn the Crank (1 Play Token)"
 	if stocked.is_empty():
 		return
+	var jar_tex := _jar_texture()
 	for i in range(BAUBLE_SPOTS.size()):
 		var p: Dictionary = stocked[i % stocked.size()]
+		var spot: Vector2 = BAUBLE_SPOTS[i]
+		## Mini prize container placed at the bauble spot in the globe.
+		var jar := TextureRect.new()
+		jar.texture = jar_tex
+		jar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		jar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		jar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		jar.anchor_left = spot.x; jar.anchor_right = spot.x
+		jar.anchor_top = spot.y; jar.anchor_bottom = spot.y
+		var hw := BAUBLE_SIZE.x / 2.0
+		var hh := BAUBLE_SIZE.y / 2.0
+		jar.offset_left = -hw; jar.offset_right = hw
+		jar.offset_top = -hh; jar.offset_bottom = hh
+		_baubles.add_child(jar)
+		## Prize icon inside the jar's body (below the lid), same spot as the
+		## big win jar.
 		var icon := TextureRect.new()
 		icon.texture = LuckyLoot.item_texture(str(p["item_key"]))
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var spot: Vector2 = BAUBLE_SPOTS[i]
-		icon.anchor_left = spot.x; icon.anchor_right = spot.x
-		icon.anchor_top = spot.y; icon.anchor_bottom = spot.y
-		var h := BAUBLE_SIZE / 2.0
-		icon.offset_left = -h; icon.offset_right = h
-		icon.offset_top = -h; icon.offset_bottom = h
-		_baubles.add_child(icon)
+		icon.anchor_left = 0.5; icon.anchor_right = 0.5
+		icon.anchor_top = 0.62; icon.anchor_bottom = 0.62
+		var ih := BAUBLE_ICON_SIZE / 2.0
+		icon.offset_left = -ih; icon.offset_right = ih
+		icon.offset_top = -ih; icon.offset_bottom = ih
+		jar.add_child(icon)
 
 
 func _on_play() -> void:
@@ -188,6 +207,14 @@ func _show_jar(item_key: String, qty: int) -> void:
 	var tw := create_tween()
 	tw.tween_property(_jar_box, "scale", Vector2.ONE, 0.35) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+var _jar_tex_cache: Texture2D = null
+
+func _jar_texture() -> Texture2D:
+	if _jar_tex_cache == null:
+		_jar_tex_cache = _load(JAR_PATH)
+	return _jar_tex_cache
 
 
 func _load(path: String) -> Texture2D:
