@@ -29,8 +29,17 @@ var _all_keys: Array[String] = []
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	## Fill the whole viewport (anchors AND offsets, so it isn't a tiny box).
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	## The game theme's labels use dark text; this panel is dark, so give its
+	## labels / inputs light text. Anything not set here falls back to the
+	## project theme (buttons keep their normal look).
+	var th := Theme.new()
+	th.set_color("font_color", "Label", Color(0.93, 0.93, 0.93))
+	th.set_color("font_color", "LineEdit", Color(0.95, 0.95, 0.95))
+	th.set_color("font_placeholder_color", "LineEdit", Color(0.6, 0.6, 0.65))
+	theme = th
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.06, 0.1, 0.97)
 	style.content_margin_left = 10; style.content_margin_right = 10
@@ -41,6 +50,8 @@ func _ready() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(scroll)
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL

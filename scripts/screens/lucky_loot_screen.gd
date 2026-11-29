@@ -261,9 +261,15 @@ func _on_business_updated() -> void:
 func _open_admin() -> void:
 	if not LuckyLoot.is_admin:
 		return
+	## Own CanvasLayer so the panel draws above everything (incl. the top bar)
+	## and fills the whole viewport, independent of this screen's layout.
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
 	var panel := AdminPanel.new()
 	panel.closed.connect(func():
 		## Pick up any prize changes in the open machine.
 		if _current != "":
-			LuckyLoot.refresh_prizes(_current))
-	add_child(panel)
+			LuckyLoot.refresh_prizes(_current)
+		layer.queue_free())
+	layer.add_child(panel)
