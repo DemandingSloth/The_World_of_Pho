@@ -43,6 +43,9 @@ var prizes: Dictionary = {"wheel": [], "claw": [], "gumball": []}
 
 var _applied_ids: Dictionary = {}
 var _claiming := false
+## Unlock-bonus tiers the server has already confirmed (persisted).
+var _bonus_tiers_done: Dictionary = {}
+var _claiming_bonus := false
 
 
 func _ready() -> void:
@@ -56,11 +59,57 @@ func _ready() -> void:
 
 
 func _startup() -> void:
+	if get_node_or_null("/root/BusinessDistrict") != null:
+		BusinessDistrict.business_updated.connect(func(): claim_unlock_bonuses())
 	if not _online_ready():
 		return
 	await sync_tokens()
+	await claim_unlock_bonuses()
 	await claim_pending()
 	await refresh_admin()
+
+
+## ── Unlock bonuses ───────────────────────────────────────────────
+
+## Tokens granted the first time each machine tier unlocks (Lucky L1 / L5 / L10).
+const UNLOCK_BONUS_TOKENS := 5
+
+## Claims the +5 Play Token bonus for every tier unlocked so far. The server
+## grants each tier at most once per account; tiers already confirmed are
+## remembered locally so we don't ask again.
+func claim_unlock_bonuses() -> void:
+	if _claiming_bonus or get_node_or_null("/root/BusinessDistrict") == null or not _online_ready():
+		return
+	_claiming_bonus = true
+	var tiers: int = BusinessDistrict.lucky_feature_slots()   ## 0..3 tiers unlocked
+	for tier in range(1, tiers + 1):
+		if _bonus_tiers_done.has(tier):
+			continue
+		var res := await _rpc("lucky_claim_unlock_bonus", {
+			"p_device_hash": _device_hash(),
+			"p_tier":        tier,
+		})
+		if not res.get("ok", false):
+			break   ## offline / error: retry on the next trigger
+		_bonus_tiers_done[tier] = true
+		_save_applied()
+		_set_balance(int(res["data"].get("balance", token_balance)))
+		if bool(res["data"].get("granted", false)) and get_node_or_null("/root/GameNotification") != null:
+			GameNotification.show_message("🎟 +%d Play Tokens" % UNLOCK_BONUS_TOKENS,
+				"A new prize machine tier unlocked — here are %d Play Tokens to try it out!" % UNLOCK_BONUS_TOKENS)
+	_claiming_bonus = false
+
+
+## Admin-only (server-checked): adds Play Tokens to your own balance.
+func admin_grant_tokens(amount: int) -> Dictionary:
+	var res := await _rpc("lucky_admin_grant_tokens", {
+		"p_device_hash": _device_hash(),
+		"p_amount":      amount,
+	})
+	if res.get("ok", false):
+		_set_balance(int(res["data"].get("balance", token_balance)))
+		return {"ok": true, "balance": token_balance}
+	return _friendly(res)
 
 
 func _on_sync_timer() -> void:
@@ -253,7 +302,7 @@ func grant_item(item_key: String, qty: int) -> bool:
 
 func refresh_admin() -> void:
 	var res := await _rpc("lucky_is_admin", {"p_device_hash": _device_hash()})
-	var v := res.get("ok", false) and bool(res["data"].get("is_admin", false))
+	var v: bool = bool(res.get("ok", false)) and bool(res["data"].get("is_admin", false))
 	if v != is_admin:
 		is_admin = v
 		admin_changed.emit(is_admin)
@@ -348,15 +397,20 @@ func _device_hash() -> String:
 
 func _load_applied() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(_APPLIED_SAVE_PATH) == OK and cfg.has_section("applied"):
+	if cfg.load(_APPLIED_SAVE_PATH) != OK:
+		return
+	if cfg.has_section("applied"):
 		for k in cfg.get_section_keys("applied"):
 			_applied_ids[k] = true
+	for t in cfg.get_value("bonus", "tiers_done", []):
+		_bonus_tiers_done[int(t)] = true
 
 
 func _save_applied() -> void:
 	var cfg := ConfigFile.new()
 	for k in _applied_ids.keys():
 		cfg.set_value("applied", str(k), true)
+	cfg.set_value("bonus", "tiers_done", _bonus_tiers_done.keys())
 	cfg.save(_APPLIED_SAVE_PATH)
 
 

@@ -68,7 +68,7 @@ func _on_drop() -> void:
 	var res: Dictionary = await LuckyLoot.play("claw", str(target.get("id", "")), hit)
 	if not is_inside_tree():
 		return
-	var won := res.get("ok", false) and bool(res.get("won", false))
+	var won: bool = bool(res.get("ok", false)) and bool(res.get("won", false))
 	await _canvas.lift(won)
 	if not is_inside_tree():
 		return
