@@ -1,0 +1,102 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Compile Error: 
+Identifier not found: PlayerData
+At line:1 char:155
++ ... (Android)"; & $godot --headless --path $proj --script tests/test_hare ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: C...und: PlayerData 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://scripts/screens/screen_navigator.gd:141)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (res://tests/test_hare_chase.gd:0)
+ERROR: Failed to load script "res://tests/test_hare_chase.gd" with error 
+"Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
+PieceRegistry: loaded 16 piece definitions
+ERROR: Couldn't find the given section "mission_0" and key "data", and no 
+default was given.
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+ERROR: Couldn't find the given section "mission_1" and key "data", and no 
+default was given.
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+ERROR: Couldn't find the given section "mission_2" and key "data", and no 
+default was given.
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+[MobileStack] All 5 mobile singletons loaded and wired successfully.
+[MobileStack] AndroidLifecycleManager ΓåÆ PerformanceManager: connected
+[MobileStack] AndroidLifecycleManager ΓåÆ MobileNetworkManager: connected
+[MobileStack] ResponsiveLayoutManager.orientation_changed ΓåÆ board refresh: connected
+[MobileStack] ResponsiveLayoutManager.layout_recalculated ΓåÆ TouchInputManager: connected
+WARNING: TutorialSystem: Could not find Main/ScreenNavigator. Screen 
+transition handling disabled.
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _connect_screen_navigator 
+(res://scripts/tutorial/tutorial_system.gd:199)
+
+========================================
+ Hare Chase Tests
+========================================
+
+  Γ£ô geometry script loads
+  Γ£ô field script loads
+Geometry:
+  Γ£ô rect area is 10000
+  Γ£ô edge-to-edge cut accepted (snaps to walls)
+  Γ£ô cut yields two pieces
+  Γ£ô piece 1 is half the area
+  Γ£ô piece 2 is half the area
+  Γ£ô diagonal cut accepted
+  Γ£ô diagonal pieces sum to the whole area
+  Γ£ô interior stroke rejected (edge)
+  Γ£ô stroke along one wall rejected
+  Γ£ô short chord rejected
+  Γ£ù FAIL: cut ending on a previous cut is accepted
+  Γ£ô segment through rect detected
+  Γ£ô segment missing rect not detected
+  Γ£ô contains: inside point
+  Γ£ô contains: outside point
+Field rules:
+  Γ£ô left side touch = entry
+  Γ£ô right side touch = entry
+  Γ£ô top touch = blocked
+  Γ£ô bottom touch = blocked
+  Γ£ô far away = no contact
+  Γ£ô hare on crate side: game continues
+  Γ£ô open area shrank to roughly half
+  Γ£ô crate stays in open area
+  Γ£ô hare on far side: game no longer active
+  Γ£ô hare enters the death state
+  Γ£ô cut through crate rejected
+  Γ£ô game still active after rejected cut
+  Γ£ô interior stroke emits a hint
+Heist bookkeeping:
+  Γ£ô Garden autoload present
+  Γ£ô no heist when empty
+  Γ£ô heist pending when set
+  Γ£ô heist_total sums quantities
+  Γ£ô summary text is readable
+  Γ£ô roll keeps an existing pending heist
+Scene wiring:
+  Γ£ô hare_chase registered in SCREEN_PATHS
+  Γ£ô hare_chase parent is garden
+  Γ£ô hare chase scene loads
+  Γ£ô hare chase scene instantiates
+  Γ£ô screen name is hare_chase
+
+----------------------------------------
+ Results: 40 passed, 1 failed, 41 total
+----------------------------------------
+

@@ -1,0 +1,6 @@
+ERROR: Attempt to open script 'res://tests/run_scene_load_test.gd' resulted in error 'File not found'.
+   at: load_source_code (modules/gdscript/gdscript.cpp:1139)
+ERROR: Failed loading resource: res://tests/run_scene_load_test.gd.
+   at: _load (core/io/resource_loader.cpp:317)
+ERROR: Can't load script: tests/run_scene_load_test.gd
+   at: start (main/main.cpp:4370)

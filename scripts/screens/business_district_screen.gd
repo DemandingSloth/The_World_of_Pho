@@ -323,6 +323,21 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	prog_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.85))
 	box.add_child(prog_lbl)
 
+	## Lucky's Lucky Loot: entry to the prize machines (+ pick reminder).
+	if shop_id == "lucky":
+		var lucky_btn := Button.new()
+		var n := BusinessDistrict.lucky_unlocked_features().size()
+		if BusinessDistrict.can_pick_lucky_feature():
+			lucky_btn.text = "🎁 Prize Machines — choose a new machine!"
+		elif n > 0:
+			lucky_btn.text = "🎰 Prize Machines (%d unlocked)" % n
+		else:
+			lucky_btn.text = "🎰 Prize Machines (unlock at Level 1)"
+		lucky_btn.custom_minimum_size = Vector2(0, 42)
+		lucky_btn.add_theme_font_size_override("font_size", 12)
+		lucky_btn.pressed.connect(func(): _get_navigator().navigate_to("lucky_loot"))
+		box.add_child(lucky_btn)
+
 	## Deposit row.
 	box.add_child(_build_deposit_row(slot, shop_id))
 
