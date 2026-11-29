@@ -1,0 +1,60 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Compile Error: 
+Identifier not found: PlayerData
+At line:1 char:328
++ ... reen.gd") { & $g --headless --path . --check-only --script $s *>&1 |  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: C...und: PlayerData 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://scripts/screens/marketplace_screen.gd:54)
+ERROR: Failed to load script "res://scripts/screens/marketplace_screen.gd" 
+with error "Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Compile Error: 
+Identifier not found: PlayerData
+At line:1 char:328
++ ... reen.gd") { & $g --headless --path . --check-only --script $s *>&1 |  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: C...und: PlayerData 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://scripts/screens/inventory_screen.gd:105)
+ERROR: Failed to load script "res://scripts/screens/inventory_screen.gd" with 
+error "Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Compile Error: 
+Identifier not found: PlayerData
+At line:1 char:328
++ ... reen.gd") { & $g --headless --path . --check-only --script $s *>&1 |  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: C...und: PlayerData 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://scripts/screens/equipment_screen.gd:21)
+ERROR: Failed to load script "res://scripts/screens/equipment_screen.gd" with 
+error "Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Compile Error: 
+Identifier not found: Workshop
+At line:1 char:328
++ ... reen.gd") { & $g --headless --path . --check-only --script $s *>&1 |  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: C...found: Workshop 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://scripts/workshop/workshop_screen.gd:81)
+ERROR: Failed to load script "res://scripts/workshop/workshop_screen.gd" with 
+error "Compilation failed".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)

@@ -304,6 +304,7 @@ func save_data() -> void:
 	config.set_value("business", "deposits_by_item", deposits_by_item)
 	config.set_value("business", "slots", slots)
 	config.set_value("business", "slot_changed_at", slot_changed_at)
+	config.set_value("business", "lucky_features", lucky_features)
 	config.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -311,6 +312,7 @@ func load_data() -> void:
 	deposits_by_item = {}
 	slots = ["", "", "", "", "", ""]
 	slot_changed_at = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	lucky_features.clear()
 
 	var config := ConfigFile.new()
 	if config.load(SAVE_PATH) != OK:
@@ -340,6 +342,13 @@ func load_data() -> void:
 	if t is Array:
 		for i in range(mini(t.size(), SLOT_COUNT)):
 			slot_changed_at[i] = float(t[i])
+
+	var lf = config.get_value("business", "lucky_features", [])
+	if lf is Array:
+		for f in lf:
+			var fs := str(f)
+			if LUCKY_FEATURES.has(fs) and not lucky_features.has(fs):
+				lucky_features.append(fs)
 
 
 ## ════════════════════════════════════════════════════════════════
@@ -453,6 +462,67 @@ const LUCK_BY_LEVEL: Array[int] = [
 
 ## The luck value granted by Lucky's Lucky Loot at its ACTIVE level (1 if the
 ## shop isn't active/maxed).
+## ── Lucky's Lucky Loot: prize machines + Play Tokens ────────────
+## Machines unlock by Lucky's DEPOSIT level: pick 1 at L1, a 2nd at L5, and the
+## 3rd unlocks automatically at L10. They can only be PLAYED while the shop's
+## bonus is active (slotted) or maxed. The existing Luck bonus is unaffected.
+const LUCKY_FEATURES: Array[String] = ["wheel", "claw", "gumball"]
+const LUCKY_PICK_LEVELS: Array[int] = [1, 5, 10]
+
+## Play Tokens per day by ACTIVE Lucky level (index = level, 0 = inactive).
+## L1 = 1/day .. L10 = 50/day, linear between; L11–15 stay at 50.
+const PLAY_TOKENS_PER_DAY: Array[int] = [0, 1, 6, 12, 17, 23, 28, 34, 39, 45, 50]
+
+## Machines the player picked (L1 and L5 picks). Persisted.
+var lucky_features: Array[String] = []
+
+## How many machines the player may have at their current Lucky level (0..3).
+func lucky_feature_slots() -> int:
+	var lvl := get_level("lucky")
+	var n := 0
+	for need in LUCKY_PICK_LEVELS:
+		if lvl >= need:
+			n += 1
+	return n
+
+## True once a machine is unlocked (picked, or everything at L10+).
+func has_lucky_feature(feature: String) -> bool:
+	return get_level("lucky") >= LUCKY_PICK_LEVELS[2] or lucky_features.has(feature)
+
+## Unlocked machines, in LUCKY_FEATURES order.
+func lucky_unlocked_features() -> Array[String]:
+	var out: Array[String] = []
+	for f in LUCKY_FEATURES:
+		if has_lucky_feature(f):
+			out.append(f)
+	return out
+
+## True if the player has an unused pick (below L10, where all 3 unlock).
+func can_pick_lucky_feature() -> bool:
+	return get_level("lucky") < LUCKY_PICK_LEVELS[2] \
+		and lucky_features.size() < lucky_feature_slots()
+
+## Permanently picks a machine. Returns false if no pick is available or it's
+## already unlocked.
+func pick_lucky_feature(feature: String) -> bool:
+	if not LUCKY_FEATURES.has(feature) or has_lucky_feature(feature):
+		return false
+	if not can_pick_lucky_feature():
+		return false
+	lucky_features.append(feature)
+	save_data()
+	business_updated.emit()
+	return true
+
+## Machines are playable only while Lucky's bonus is active or maxed.
+func lucky_machines_usable() -> bool:
+	return is_bonus_active("lucky")
+
+## Current Play Token rate (0 while the shop isn't active/maxed).
+func lucky_tokens_per_day() -> int:
+	return PLAY_TOKENS_PER_DAY[clampi(_bonus_level("lucky"), 0, PLAY_TOKENS_PER_DAY.size() - 1)]
+
+
 func current_luck() -> int:
 	var lvl := _bonus_level("lucky")
 	lvl = clampi(lvl, 0, MAX_LEVEL)

@@ -1,0 +1,63 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PieceRegistry: loaded 16 piece definitions
+Godot_v4.7.2-stable_win64_console.exe : ERROR: Couldn't find the given section 
+"mission_0" and key "data", and no default was given.
+At line:1 char:87
++ ... (Android)"; & "C:\Program Files\Godot\Godot_v4.7.2-stable_win64_conso ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: Couldn't...ault was given. 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+ERROR: Couldn't find the given section "mission_1" and key "data", and no 
+default was given.
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+ERROR: Couldn't find the given section "mission_2" and key "data", and no 
+default was given.
+   at: get_value (core/io/config_file.cpp:60)
+   GDScript backtrace (most recent call first):
+       [0] load_data (res://scripts/mission_board.gd:889)
+       [1] _ready (res://scripts/mission_board.gd:197)
+[MobileStack] All 5 mobile singletons loaded and wired successfully.
+[MobileStack] AndroidLifecycleManager ΓåÆ PerformanceManager: connected
+[MobileStack] AndroidLifecycleManager ΓåÆ MobileNetworkManager: connected
+[MobileStack] ResponsiveLayoutManager.orientation_changed ΓåÆ board refresh: connected
+[MobileStack] ResponsiveLayoutManager.layout_recalculated ΓåÆ TouchInputManager: connected
+WARNING: TutorialSystem: Could not find Main/ScreenNavigator. Screen 
+transition handling disabled.
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] _connect_screen_navigator 
+(res://scripts/tutorial/tutorial_system.gd:199)
+
+=== Save backup code tests ===
+
+  Γ£ô legacy v2 code decodes
+  Γ£ô legacy v2 checksum still matches
+  Γ£ô new code has the PHO3 prefix
+  Γ£ô new v3 code decodes to the same payload
+  Γ£ô v3 code with line breaks/spaces decodes
+  Γ£ô legacy code with a line break decodes
+  Γ£ô export_code produces a compressed code
+  Γ£ô exported code decodes with a valid checksum
+  (export size: 6508 chars)
+ERROR: Condition "CryptoCore::b64_decode(&w[0], buf.size(), &arr_len, 
+(unsigned char *)cstr.get_data(), strlen) != OK" is true. Returning: 
+Vector<uint8_t>()
+   at: base64_to_raw (core/core_bind.cpp:1366)
+   GDScript backtrace (most recent call first):
+       [0] _decode_to_json (res://scripts/save_backup.gd:94)
+       [1] _process (res://tests/test_save_backup_codes.gd:62)
+  Γ£ô truncated v3 code rejected
+  Γ£ô garbage v3 code rejected
+
+ Results: 10 passed, 0 failed, 10 total
+

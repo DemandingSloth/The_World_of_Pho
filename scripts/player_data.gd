@@ -2684,6 +2684,12 @@ var _CHEAT_CODES: Dictionary = {
 	## Test/QA: REPLACES the orchard with a full, ~6-month-old one: every tree
 	## type in equal numbers, remainder as Christmas Conifers. Repeatable.
 	"SlothsAgedOrchard": func(): _cheat_generate_aged_orchard(),
+	## Test/QA: grants exactly enough POLISHED emeralds to max Lucky's Lucky
+	## Loot (deposit them in the shop yourself). Repeatable.
+	"SlothsLuckyFill": func(): _cheat_lucky_emeralds(),
+	## Test/QA: grants the exact XP from the start of level 14 to the start of
+	## level 25 (raw — not boosted by Scholar/jewelry). Repeatable.
+	"SlothsXp14to25": func(): _cheat_grant_level_span_xp(14, 25),
 	## ── Recipes / WonderStone / WonderVessels (testing) ───────────────
 	## Each recipe code grants 10 of that recipe. "SlothsRecipeBox" grants 10
 	## of EVERY recipe at once. All repeatable (see REPEATABLE_CODES).
@@ -2832,7 +2838,7 @@ var cash_stash_lifetime_granted: int = 0
 ## Debug/utility codes that can be entered repeatedly. They are NOT recorded in
 ## redeemed_codes and never persist, so they work unlimited times on any device
 ## (handy for testing where the save file isn't reachable, e.g. Android).
-const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard"]
+const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25"]
 
 func redeem_code(code: String) -> String:
 	if not _CHEAT_CODES.has(code):
@@ -2999,6 +3005,43 @@ func _cheat_generate_aged_orchard() -> void:
 		parts.append("%d %s" % [int(counts[t]), str(orchard.get_tree_def(int(t)).get("name", "Tree"))])
 	if get_node_or_null("/root/GameNotification") != null:
 		GameNotification.show_message("Aged Orchard planted", ", ".join(parts))
+
+
+## Cheat: grants enough polished emeralds to take Lucky's Lucky Loot from its
+## current deposits to max level (the top THRESHOLDS entry).
+func _cheat_lucky_emeralds() -> void:
+	if get_node_or_null("/root/BusinessDistrict") == null:
+		return
+	var need: int = BusinessDistrict.THRESHOLDS[BusinessDistrict.MAX_LEVEL - 1] \
+		- BusinessDistrict.get_deposit_count("lucky")
+	if need <= 0:
+		if get_node_or_null("/root/GameNotification") != null:
+			GameNotification.show_message("Lucky's Lucky Loot", "Already maxed — no emeralds needed.")
+		return
+	polished_gems["emerald"] = get_polished_gem_count("emerald") + need
+	save_data()
+	data_changed.emit()
+	if get_node_or_null("/root/GameNotification") != null:
+		GameNotification.show_message("Polished Emeralds granted",
+			"Added %s polished emeralds — deposit them in Lucky's Lucky Loot to max it." % format_number(need))
+
+
+## Cheat: grants the raw XP between the start of `from_level` and the start of
+## `to_level`, then runs the normal level-up flow (level rewards, milestones).
+func _cheat_grant_level_span_xp(from_level: int, to_level: int) -> void:
+	var amount: int = cumulative_xp_for_level(to_level) - cumulative_xp_for_level(from_level)
+	if amount <= 0:
+		return
+	var old_level := level
+	xp = mini(xp + amount, XP_HARD_CAP)
+	lifetime_xp = mini(lifetime_xp + amount, XP_HARD_CAP)
+	recalculate_level()
+	_check_level_up(old_level)
+	save_data()
+	data_changed.emit()
+	if get_node_or_null("/root/GameNotification") != null:
+		GameNotification.show_message("XP granted",
+			"Added %s XP (level %d → %d span)." % [format_number(amount), from_level, to_level])
 
 
 ## Money Gun alpha cheats. The grants touch SERVER state (gun ownership /
