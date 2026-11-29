@@ -470,8 +470,8 @@ const LUCKY_FEATURES: Array[String] = ["wheel", "claw", "gumball"]
 const LUCKY_PICK_LEVELS: Array[int] = [1, 5, 10]
 
 ## Play Tokens per day by ACTIVE Lucky level (index = level, 0 = inactive).
-## L1 = 1/day .. L10 = 50/day, linear between; L11–15 stay at 50.
-const PLAY_TOKENS_PER_DAY: Array[int] = [0, 1, 6, 12, 17, 23, 28, 34, 39, 45, 50]
+## L1 = 1/day .. L15 = 15/day (one more per level). Server caps at 15 (mig 116).
+const PLAY_TOKENS_PER_DAY: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
 ## Machines the player picked (L1 and L5 picks). Persisted.
 var lucky_features: Array[String] = []
