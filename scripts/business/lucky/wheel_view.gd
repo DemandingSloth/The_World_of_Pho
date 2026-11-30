@@ -49,7 +49,7 @@ func _exit_tree() -> void:
 
 func _on_prizes_changed(machine: String) -> void:
 	if machine == "wheel":
-		_wheel.queue_redraw()
+		_wheel.refresh_icons()
 
 
 func _on_spin() -> void:
@@ -104,10 +104,17 @@ class _WheelCanvas extends Control:
 	const OUTLINE := Color(0.05, 0.05, 0.05)
 	const STEP := TAU / 12.0
 
+	const ICON_SIZE := 30.0
+
+	## Prize icons for the 6 prize slots, as TextureRect children positioned over
+	## the drawn wedges (textures drawn from _draw rendered as white squares).
+	var _icons: Array[TextureRect] = []
+
 	## Wheel rotation in radians. Space 0 is centered under the pointer at 0.
 	var angle: float = 0.0:
 		set(v):
 			angle = v
+			_layout_icons()
 			queue_redraw()
 	## Space to outline after landing (-1 = none).
 	var highlight: int = -1:
@@ -118,6 +125,39 @@ class _WheelCanvas extends Control:
 	## Rotation that puts space `s` under the top pointer.
 	func angle_for_space(s: int) -> float:
 		return fposmod(-float(s) * STEP, TAU)
+
+	func _ready() -> void:
+		for i in range(6):
+			var ic := TextureRect.new()
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ic.size = Vector2(ICON_SIZE, ICON_SIZE)
+			add_child(ic)
+			_icons.append(ic)
+		resized.connect(_layout_icons)
+		refresh_icons()
+
+	## Re-reads the wheel prizes into the 6 icon nodes (call when prizes change).
+	func refresh_icons() -> void:
+		for slot in range(_icons.size()):
+			var p: Dictionary = LuckyLoot.wheel_prize_for_slot(slot)
+			_icons[slot].texture = null if p.is_empty() \
+				else LuckyLoot.item_texture(str(p["item_key"]))
+		_layout_icons()
+		queue_redraw()
+
+	## Center of a wedge's icon/label area.
+	func _wedge_point(s: int) -> Vector2:
+		var c := size / 2.0
+		var r := minf(size.x, size.y) / 2.0 - 14.0
+		var mid := angle + float(s) * STEP - PI / 2.0
+		return c + Vector2(cos(mid), sin(mid)) * r * 0.66
+
+	func _layout_icons() -> void:
+		for slot in range(_icons.size()):
+			var at := _wedge_point(slot * 2)   ## prize slot n sits on space 2n
+			_icons[slot].position = at - Vector2(ICON_SIZE / 2.0, 18.0)
 
 	func _draw() -> void:
 		var c := size / 2.0
@@ -143,13 +183,12 @@ class _WheelCanvas extends Control:
 				if p.is_empty():
 					_draw_center_text(font, at, "?", 18, OUTLINE)
 				else:
-					var tex := LuckyLoot.item_texture(str(p["item_key"]))
-					if tex != null:
-						draw_texture_rect(tex, Rect2(at - Vector2(15, 18), Vector2(30, 30)), false)
+					## The icon itself is a TextureRect child (see _layout_icons).
 					_draw_center_text(font, at + Vector2(0, 22),
 						PlayerData.format_number(int(p["qty_per_win"])), 10, OUTLINE)
 			else:
-				_draw_center_text(font, at, "✕", 18, Color(0.45, 0.45, 0.45))
+				## Plain "X": the built-in fallback font may not have the "✕" glyph.
+				_draw_center_text(font, at, "X", 18, Color(0.45, 0.45, 0.45))
 
 		## Rim, hub, and the fixed pointer at the top.
 		draw_arc(c, r, 0.0, TAU, 96, OUTLINE, 3.0, true)

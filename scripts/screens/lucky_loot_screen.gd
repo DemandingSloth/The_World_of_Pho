@@ -83,7 +83,7 @@ func _build_ui() -> void:
 	back_btn.pressed.connect(func(): _get_navigator().navigate_back())
 	top.add_child(back_btn)
 	var title := Label.new()
-	title.text = "🍀 Lucky's Lucky Loot"
+	title.text = "🎮 Mini-Games"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 16)
@@ -97,6 +97,15 @@ func _build_ui() -> void:
 	_admin_btn.pressed.connect(_open_admin)
 	top.add_child(_admin_btn)
 	_content.add_child(top)
+
+	## Section for this business's games (more businesses' games will be added
+	## to the Mini-Games hub later).
+	var section := Label.new()
+	section.text = "🍀 Lucky's Lucky Loot"
+	section.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	section.add_theme_font_size_override("font_size", 14)
+	section.add_theme_color_override("font_color", Color(0.55, 0.95, 0.55))
+	_content.add_child(section)
 
 	_tokens_lbl = Label.new()
 	_tokens_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -138,8 +147,10 @@ func _rebuild() -> void:
 	var usable := BusinessDistrict.lucky_machines_usable()
 	if lvl < 1:
 		_info_lbl.text = "Deposit polished emeralds into Lucky's Lucky Loot to reach Level 1 and unlock your first prize machine."
+	elif not BusinessDistrict.is_bonus_active("lucky"):
+		_info_lbl.text = "Your machines stay unlocked. Put Lucky's Lucky Loot back in a district slot (or max it) to keep earning Play Tokens."
 	elif not usable:
-		_info_lbl.text = "Put Lucky's Lucky Loot in a district slot (or max it) to earn Play Tokens and play."
+		_info_lbl.text = "Choose your first prize machine below."
 	else:
 		_info_lbl.text = "Level %d • machines unlock at Levels 1, 5 and 10." % lvl
 

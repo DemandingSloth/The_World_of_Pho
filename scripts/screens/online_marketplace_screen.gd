@@ -106,6 +106,14 @@ func _suggested_list_price(key: String) -> int:
 		var rdef := PlayerData.get_recipe_def(key.substr(5))
 		if not rdef.is_empty() and int(rdef.get("token_value", 0)) > 0:
 			return maxi(1, int(ceil(int(rdef["token_value"]) * 0.5)))
+	## WonderVessels: same rule as the table above — coin sell value / 10 + 1
+	## (tier N sells for 10,000,000 × N coins -> 1,000,000 × N + 1 tokens).
+	if key.begins_with("vessel:"):
+		var tier_txt := key.substr(7)
+		if tier_txt.is_valid_int():
+			var coin_value := PlayerData.get_vessel_sell_value(int(tier_txt))
+			if coin_value > 0:
+				return coin_value / 10 + 1
 	return int(SUGGESTED_LIST_PRICE.get(key, DEFAULT_LIST_PRICE))
 
 
