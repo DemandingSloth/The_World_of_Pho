@@ -2088,7 +2088,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 	var score := int(q.get("score", 0))
 	var floor_price := int(q.get("floor", 0))
 	var stats := Label.new()
-	stats.text = "Upgrades: %s  ×  Points: %s  =  Score %s\nMinimum price: %s tokens" % [
+	stats.text = "Upgrades: %s  ×  Points (held + invested): %s  =  Score %s\nMinimum price: %s tokens" % [
 		PlayerData.format_number(levels), PlayerData.format_number(points),
 		PlayerData.format_number(score), PlayerData.format_number(floor_price)]
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2119,7 +2119,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 				why.text = "Everyone else must leave the guild first (%d other member%s)." % [
 					int(q.get("others", 0)), "" if int(q.get("others", 0)) == 1 else "s"]
 			"score_too_low":
-				why.text = "Your score must be at least %s to sell (buy upgrades and keep points to raise it)." % \
+				why.text = "Your score must be at least %s to sell (earn points and buy upgrades to raise it)." % \
 					PlayerData.format_number(int(q.get("min_score", 50)))
 			_:
 				why.text = "Only the guild leader can sell the guild."
