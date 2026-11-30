@@ -364,13 +364,20 @@ func _update_tool_status() -> void:
 	_tool_status_label.text = "  ".join(parts)
 
 
+## Scythe and Tractor can be on together (3-row harvest). The Shovel removes
+## crops instead of harvesting, so it's exclusive: turning it on switches the
+## harvest tools off, and turning either harvest tool on switches the shovel off.
 func _on_scythe_toggled(pressed: bool) -> void:
 	_scythe_active = pressed
+	if pressed:
+		_set_shovel_off()
 	_update_tool_status()
 
 
 func _on_tractor_toggled(pressed: bool) -> void:
 	_tractor_active = pressed
+	if pressed:
+		_set_shovel_off()
 	_update_tool_status()
 
 
@@ -378,7 +385,19 @@ func _on_shovel_toggled(pressed: bool) -> void:
 	_shovel_mode = pressed
 	if pressed:
 		_selected_seed = -1  ## Deselect seed when shovel mode on
+		_scythe_active = false
+		_tractor_active = false
+		if _scythe_btn:
+			_scythe_btn.set_pressed_no_signal(false)
+		if _tractor_btn:
+			_tractor_btn.set_pressed_no_signal(false)
 	_update_tool_status()
+
+
+func _set_shovel_off() -> void:
+	_shovel_mode = false
+	if _shovel_btn:
+		_shovel_btn.set_pressed_no_signal(false)
 
 
 func _on_orchard_pressed() -> void:
