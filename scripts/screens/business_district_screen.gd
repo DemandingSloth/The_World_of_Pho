@@ -13,6 +13,7 @@ const SLOT_COUNT := 6
 var _content: VBoxContainer = null
 var _cards_box: VBoxContainer = null
 var _status: Label = null
+var _minigames_btn: Button = null
 
 ## Per-slot view mode: "auto" (empty/sprite by state) or "manage".
 var _view_mode: Array = ["auto", "auto", "auto", "auto", "auto", "auto"]
@@ -74,6 +75,15 @@ func _build_ui() -> void:
 	top.add_child(title)
 	_content.add_child(top)
 
+	## Mini-Games hub (business mini-games: Lucky's prize machines, more later).
+	## Lives on this page, not on a shop card, so it stays reachable after a
+	## shop is maxed and moved out of its slot.
+	_minigames_btn = Button.new()
+	_minigames_btn.custom_minimum_size = Vector2(0, 44)
+	_minigames_btn.add_theme_font_size_override("font_size", 13)
+	_minigames_btn.pressed.connect(func(): _get_navigator().navigate_to("lucky_loot"))
+	_content.add_child(_minigames_btn)
+
 	## Active-slots summary.
 	var summary := Label.new()
 	summary.name = "Summary"
@@ -108,6 +118,21 @@ func _refresh_summary() -> void:
 		return
 	var used := BusinessDistrict.active_nonmaxed_count()
 	summary.text = "Active shops: %d / %d" % [used, BusinessDistrict.SLOT_COUNT]
+	_refresh_minigames_btn()
+
+
+## Mini-Games button label: flags a pending Lucky machine pick, else shows how
+## many mini-games are unlocked.
+func _refresh_minigames_btn() -> void:
+	if not is_instance_valid(_minigames_btn):
+		return
+	var n := BusinessDistrict.lucky_unlocked_features().size()
+	if BusinessDistrict.can_pick_lucky_feature():
+		_minigames_btn.text = "🎮 Mini-Games — new game to choose!"
+	elif n > 0:
+		_minigames_btn.text = "🎮 Mini-Games (%d unlocked)" % n
+	else:
+		_minigames_btn.text = "🎮 Mini-Games"
 
 
 ## ── Card rendering ──────────────────────────────────────────────
@@ -322,21 +347,6 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	prog_lbl.add_theme_font_size_override("font_size", 10)
 	prog_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 0.85))
 	box.add_child(prog_lbl)
-
-	## Lucky's Lucky Loot: entry to the prize machines (+ pick reminder).
-	if shop_id == "lucky":
-		var lucky_btn := Button.new()
-		var n := BusinessDistrict.lucky_unlocked_features().size()
-		if BusinessDistrict.can_pick_lucky_feature():
-			lucky_btn.text = "🎁 Prize Machines — choose a new machine!"
-		elif n > 0:
-			lucky_btn.text = "🎰 Prize Machines (%d unlocked)" % n
-		else:
-			lucky_btn.text = "🎰 Prize Machines (unlock at Level 1)"
-		lucky_btn.custom_minimum_size = Vector2(0, 42)
-		lucky_btn.add_theme_font_size_override("font_size", 12)
-		lucky_btn.pressed.connect(func(): _get_navigator().navigate_to("lucky_loot"))
-		box.add_child(lucky_btn)
 
 	## Deposit row.
 	box.add_child(_build_deposit_row(slot, shop_id))

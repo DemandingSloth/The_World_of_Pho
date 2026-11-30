@@ -99,6 +99,11 @@ class _ClawCanvas extends Control:
 	const OUTLINE := Color(0.05, 0.05, 0.05)
 
 	var _prizes: Array = []
+	## One TextureRect per prize (index-aligned with _prizes) + one for the held
+	## prize. Icons are real nodes (not draw_texture_rect in _draw), because
+	## textures drawn from _draw rendered as blank white squares.
+	var _icons: Array[TextureRect] = []
+	var _held_icon: TextureRect = null
 	var _belt_offset: float = 0.0
 	## Claw state: cable length (0 = up), arm opening (1 open .. 0 closed).
 	var _cable: float = 0.0
@@ -109,11 +114,52 @@ class _ClawCanvas extends Control:
 
 	func set_prizes(list: Array) -> void:
 		_prizes = list.duplicate()
+		clip_contents = true
+		for ic in _icons:
+			ic.queue_free()
+		_icons.clear()
+		for p in _prizes:
+			var ic := _make_icon(LuckyLoot.item_texture(str(p.get("item_key", ""))))
+			add_child(ic)
+			_icons.append(ic)
+		if _held_icon == null:
+			_held_icon = _make_icon(null)
+			_held_icon.visible = false
+			add_child(_held_icon)
+		_layout_icons()
 		queue_redraw()
+
+	func _make_icon(tex: Texture2D) -> TextureRect:
+		var ic := TextureRect.new()
+		ic.texture = tex
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.size = Vector2(ITEM_SIZE, ITEM_SIZE)
+		return ic
+
+	## Moves the icon nodes to match the belt / claw positions.
+	func _layout_icons() -> void:
+		var belt_y := _belt_top() - ITEM_SIZE - 2.0
+		for i in range(_icons.size()):
+			var ic := _icons[i]
+			var cx := _item_x(i)
+			ic.position = Vector2(cx - ITEM_SIZE / 2.0, belt_y)
+			var p: Dictionary = _prizes[i]
+			var is_held: bool = not _held.is_empty() and str(_held.get("id", "")) == str(p.get("id", "")) \
+				and absf(cx - _claw_x()) <= HIT_TOLERANCE
+			ic.visible = not is_held
+		if _held_icon != null:
+			_held_icon.visible = not _held.is_empty()
+			if _held_icon.visible:
+				_held_icon.texture = LuckyLoot.item_texture(str(_held.get("item_key", "")))
+				var head := Vector2(_claw_x(), RAIL_Y + 8 + _cable)
+				_held_icon.position = head + Vector2(-ITEM_SIZE / 2.0, 30.0 - ITEM_SIZE / 2.0)
 
 	func _process(delta: float) -> void:
 		if _moving:
 			_belt_offset = fposmod(_belt_offset + BELT_SPEED * delta, _cycle_len())
+		_layout_icons()
 		queue_redraw()
 
 	func _belt_top() -> float:
@@ -193,8 +239,11 @@ class _ClawCanvas extends Control:
 			draw_circle(Vector2(rx, belt_top + 13), 9.0, Color(0.45, 0.45, 0.5))
 			draw_arc(Vector2(rx, belt_top + 13), 9.0, 0.0, TAU, 20, OUTLINE, 2.0)
 
-		## Prizes riding the belt.
+		## Prizes riding the belt are TextureRect children (see _layout_icons);
+		## only draw a placeholder bauble for prizes that have no icon.
 		for i in range(_prizes.size()):
+			if i < _icons.size() and _icons[i].texture != null:
+				continue
 			var p: Dictionary = _prizes[i]
 			if not _held.is_empty() and str(_held.get("id", "")) == str(p.get("id", "")) \
 					and absf(_item_x(i) - _claw_x()) <= HIT_TOLERANCE:
@@ -202,7 +251,7 @@ class _ClawCanvas extends Control:
 			var cx := _item_x(i)
 			if cx < -ITEM_SIZE or cx > w + ITEM_SIZE:
 				continue
-			_draw_prize(p, Vector2(cx, belt_top - ITEM_SIZE / 2.0 - 2.0))
+			_draw_placeholder(Vector2(cx, belt_top - ITEM_SIZE / 2.0 - 2.0))
 
 		## Claw: trolley on the rail, cable, head, two arms.
 		var cx2 := _claw_x()
@@ -218,14 +267,10 @@ class _ClawCanvas extends Control:
 			var tip := elbow + Vector2(-side * (4.0 + 6.0 * (1.0 - _open)), 16)
 			draw_line(head, elbow, OUTLINE, 4.0)
 			draw_line(elbow, tip, OUTLINE, 4.0)
-		if not _held.is_empty():
-			_draw_prize(_held, head + Vector2(0, 30))
+		if not _held.is_empty() and (_held_icon == null or _held_icon.texture == null):
+			_draw_placeholder(head + Vector2(0, 30))
 
-	func _draw_prize(p: Dictionary, at: Vector2) -> void:
-		var tex := LuckyLoot.item_texture(str(p.get("item_key", "")))
-		var r := Rect2(at - Vector2(ITEM_SIZE, ITEM_SIZE) / 2.0, Vector2(ITEM_SIZE, ITEM_SIZE))
-		if tex != null:
-			draw_texture_rect(tex, r, false)
-		else:
-			draw_circle(at, ITEM_SIZE / 2.5, Color(1.0, 0.85, 0.3))
-			draw_arc(at, ITEM_SIZE / 2.5, 0.0, TAU, 20, OUTLINE, 2.0)
+	## Yellow bauble for a prize with no icon art.
+	func _draw_placeholder(at: Vector2) -> void:
+		draw_circle(at, ITEM_SIZE / 2.5, Color(1.0, 0.85, 0.3))
+		draw_arc(at, ITEM_SIZE / 2.5, 0.0, TAU, 20, OUTLINE, 2.0)
