@@ -514,9 +514,10 @@ func pick_lucky_feature(feature: String) -> bool:
 	business_updated.emit()
 	return true
 
-## Machines are playable only while Lucky's bonus is active or maxed.
+## Machines stay playable once earned, even if Lucky is swapped out of its slot
+## (tokens are only EARNED while the shop is active or maxed).
 func lucky_machines_usable() -> bool:
-	return is_bonus_active("lucky")
+	return not lucky_unlocked_features().is_empty()
 
 ## Current Play Token rate (0 while the shop isn't active/maxed).
 func lucky_tokens_per_day() -> int:

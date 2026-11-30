@@ -46,6 +46,8 @@ var _claiming := false
 ## Unlock-bonus tiers the server has already confirmed (persisted).
 var _bonus_tiers_done: Dictionary = {}
 var _claiming_bonus := false
+## item_key -> Texture2D (or null).
+var _texture_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -356,11 +358,20 @@ func item_name(item_key: String) -> String:
 	return ItemKeyRegistry.display_name(item_key)
 
 
+## Prize icon for a key. Cached so each icon is loaded once and stays alive
+## while the machines show it.
 func item_texture(item_key: String) -> Texture2D:
+	if _texture_cache.has(item_key):
+		return _texture_cache[item_key]
+	var tex: Texture2D = null
 	if item_key == COINS_KEY:
 		var p := "res://Assets/coin.png"
-		return load(p) as Texture2D if ResourceLoader.exists(p) else null
-	return ItemKeyRegistry.get_texture(item_key)
+		if ResourceLoader.exists(p):
+			tex = load(p) as Texture2D
+	else:
+		tex = ItemKeyRegistry.get_texture(item_key)
+	_texture_cache[item_key] = tex
+	return tex
 
 
 ## "1,000× Coconut"

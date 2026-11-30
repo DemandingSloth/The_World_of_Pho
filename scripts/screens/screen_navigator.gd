@@ -22,7 +22,7 @@ const SCREEN_PARENTS := {
 	"school": "town",
 	"prestige": "town",
 	"business_district": "town",
-	"lucky_loot": "business_district",
+	"lucky_loot": "business_district",   ## the Mini-Games hub
 	"setup": "games",
 	"prep": "setup",
 	"battle": "prep",
