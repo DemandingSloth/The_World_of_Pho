@@ -1037,7 +1037,7 @@ func _friendly_error(code: String) -> String:
 		"probation_active":       return "You're still in the join cooldown period."
 		"not_leader":             return "Only the guild leader can do that."
 		"guild_not_empty":        return "Everyone else must leave the guild before you can sell it."
-		"score_too_low":          return "Your guild needs a score (upgrades × points) of at least 50 to be sold."
+		"score_too_low":          return "Your guild needs a score (upgrades × points held + invested) of at least 50 to be sold."
 		"price_below_floor":      return "That price is below the guild's minimum price."
 		"already_listed":         return "This guild is already for sale."
 		"has_guild_for_sale":     return "You have a guild for sale. Reclaim it, or wait for it to sell."
