@@ -1,0 +1,117 @@
+extends BaseScreen
+## Business Extras hub — extra features unlocked by Business District shops,
+## on top of each shop's normal bonus. Opened from the Business District page.
+##   🎮 Mini-Games  — Lucky's Lucky Loot prize machines
+##   🏦 Investments — The Bank of Pho
+## More extras get added here as buttons as they're built.
+
+var _content: VBoxContainer
+
+
+func get_screen_name() -> String:
+	return "business_extras"
+
+
+func show_top_bar() -> bool:
+	return true
+
+
+func enter(_params: Dictionary = {}) -> void:
+	_build_ui()
+
+
+func exit() -> void:
+	for child in get_children():
+		child.queue_free()
+
+
+func _build_ui() -> void:
+	var bg := PanelContainer.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg_style := StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.08, 0.08, 0.12, 0.9)
+	bg_style.set_corner_radius_all(6)
+	bg_style.content_margin_left = 8; bg_style.content_margin_right = 8
+	bg_style.content_margin_top = 6; bg_style.content_margin_bottom = 6
+	bg.add_theme_stylebox_override("panel", bg_style)
+	add_child(bg)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bg.add_child(scroll)
+	_content = VBoxContainer.new()
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_theme_constant_override("separation", 10)
+	scroll.add_child(_content)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	var back_btn := Button.new()
+	back_btn.text = "< Back"
+	back_btn.custom_minimum_size = Vector2(100, 44)
+	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.pressed.connect(func(): _get_navigator().navigate_back())
+	top.add_child(back_btn)
+	var title := Label.new()
+	title.text = "🏢 Business Extras"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	top.add_child(title)
+	_content.add_child(top)
+
+	var blurb := Label.new()
+	blurb.text = "Extra features from your businesses, on top of their normal bonuses."
+	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.add_theme_font_size_override("font_size", 11)
+	blurb.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	_content.add_child(blurb)
+
+	## ── Mini-Games ──
+	_section("🎮 Mini-Games")
+	var mg_n := BusinessDistrict.lucky_unlocked_features().size()
+	var mg_text := "🎰 Lucky's Lucky Loot"
+	if BusinessDistrict.can_pick_lucky_feature():
+		mg_text += " — new game to choose!"
+	elif mg_n > 0:
+		mg_text += " (%d unlocked)" % mg_n
+	else:
+		mg_text += " (unlocks at Lucky's Level 1)"
+	_button(mg_text, func(): _get_navigator().navigate_to("lucky_loot"))
+
+	## ── Investments ──
+	_section("🏦 Investments")
+	var inv_text := "🏦 The Bank of Pho"
+	if not BusinessDistrict.bank_investments_unlocked():
+		inv_text += " (unlocks at Bank Level 1)"
+	else:
+		var running := BankInvest.running_count()
+		var ready := 0
+		for inv in BankInvest.all_investments():
+			if BankInvest.is_matured(inv):
+				ready += 1
+		if ready > 0:
+			inv_text += " — %d ready to collect!" % ready
+		elif running > 0:
+			inv_text += " (%d running)" % running
+	_button(inv_text, func(): _get_navigator().navigate_to("bank_investments"))
+
+
+func _section(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.55))
+	_content.add_child(lbl)
+
+
+func _button(text: String, on_press: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 48)
+	b.add_theme_font_size_override("font_size", 13)
+	b.pressed.connect(on_press)
+	_content.add_child(b)
