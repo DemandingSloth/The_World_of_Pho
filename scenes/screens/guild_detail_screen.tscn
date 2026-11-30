@@ -280,12 +280,14 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="MissionsTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 1
 text = "Guild Missions"
 
 [node name="EmptyLabel" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
 layout_mode = 2
 visible = true
 theme_override_font_sizes/font_size = 12
@@ -310,6 +312,7 @@ text = "Available Upgrade Points: 0"
 
 [node name="UpgradesHint" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/UpgradesPanel"]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -337,6 +340,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="LinksTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/LinkingPanel"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Active Links"
@@ -347,6 +351,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="SearchTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/LinkingPanel"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Request a Link"
@@ -378,6 +383,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="RosterTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/RosterPanel"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
@@ -453,6 +459,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="LeaderboardTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/LeaderboardPanel"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
@@ -480,6 +487,7 @@ toggle_mode = true
 text = "Top Guilds"
 
 [node name="LeaderboardEmpty" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/LeaderboardPanel"]
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
