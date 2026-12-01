@@ -37,6 +37,7 @@ const CAT_PRESENT := "present"
 const CAT_SAPLING := "sapling"
 const CAT_MATERIAL := "material"   ## rare crafting materials (WonderStone)
 const CAT_VESSEL := "vessel"       ## WonderVessels (single-use duplicators)
+const CAT_FERTILIZER := "fertilizer"  ## Seed Shop fertilizer bags, e.g. fertilizer:ultra_7
 
 ## Stable per-tool slugs, keyed by PlayerData.ToolType int id. Kept explicit (not
 ## derived from the display name) so renaming a tool's label never changes its key.
@@ -100,6 +101,10 @@ static func material_key(material_id: String) -> String:
 ## WonderVessel of a given tier (1..10), e.g. vessel:3.
 static func vessel_key(tier: int) -> String:
 	return "%s:%d" % [CAT_VESSEL, tier]
+
+## Fertilizer bag, e.g. fertilizer:basic_3 (bag id from FertilizerData.bag_id).
+static func fertilizer_key(bag_id: String) -> String:
+	return "%s:%s" % [CAT_FERTILIZER, bag_id]
 
 
 ## ── Parsing (canonical key -> category + id) ────────────────────
@@ -166,6 +171,8 @@ static func is_valid(key: String) -> bool:
 			return id == "wonderstone"
 		CAT_VESSEL:
 			return id.is_valid_int() and int(id) >= 1 and int(id) <= 10
+		CAT_FERTILIZER:
+			return FertilizerData.is_valid_id(id)
 	return false
 
 
@@ -225,6 +232,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 			words.append_array(["material", "wonderstone", "stone", "wonder"])
 		CAT_VESSEL:
 			words.append_array(["vessel", "wondervessel", "wonder", "duplicate"])
+		CAT_FERTILIZER:
+			words.append_array(["fertilizer", "fertiliser", "fert", "bag", "garden", "orchard"])
 	return words
 
 
@@ -300,6 +309,8 @@ static func display_name(key: String) -> String:
 			return "WonderStone" if id == "wonderstone" else _prettify(id)
 		CAT_VESSEL:
 			return "WonderVessel (Tier %s)" % id if id.is_valid_int() else "WonderVessel"
+		CAT_FERTILIZER:
+			return FertilizerData.display_name_for_id(id)
 	return _prettify(id)
 
 
@@ -382,6 +393,9 @@ static func get_texture(key: String) -> Texture2D:
 			if id.is_valid_int():
 				return _nth_frame("res://Assets/WonderVessels.png", 10, int(id) - 1)
 			return null
+		CAT_FERTILIZER:
+			## Pre-scaled icon (the raw sheet frame is 129×228 and would inflate rows).
+			return FertilizerData.get_icon_for_id(id)
 	return null
 
 
@@ -472,6 +486,9 @@ static func all_keys() -> Array[String]:
 	keys.append(material_key("wonderstone"))
 	for tier in range(1, 11):
 		keys.append(vessel_key(tier))
+	## Fertilizer bags: 3 kinds × 10 tiers.
+	for bag_id in FertilizerData.all_ids():
+		keys.append(fertilizer_key(bag_id))
 	return keys
 
 

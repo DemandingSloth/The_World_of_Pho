@@ -531,6 +531,8 @@ func _rebuild_items_list() -> void:
 		has_any = true
 	if _render_wonder_section():
 		has_any = true
+	if _render_fertilizer_section():
+		has_any = true
 
 	if not has_any:
 		var empty_lbl := Label.new()
@@ -1135,6 +1137,56 @@ func _render_wonder_section() -> bool:
 
 	## Craft row — tier dropdown (affordable only) + qty SpinBox + Craft button.
 	items_grid.add_child(_make_vessel_craft_row())
+	return true
+
+
+## ── Items tab: Fertilizer bags (Seed Shop extra) ─────────────────
+## View-only rows; bags are used from the Garden / Orchard 🧪 Fertilizer menu
+## and traded on the Online Marketplace.
+func _render_fertilizer_section() -> bool:
+	var ids := PlayerData.owned_fertilizer_ids()
+	if ids.is_empty():
+		return false
+	_add_category_header(items_grid, "Fertilizer")
+	for id in ids:
+		var p := FertilizerData.parse_id(id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var icon_btn := Button.new()
+		icon_btn.custom_minimum_size = Vector2(48, 48)
+		icon_btn.focus_mode = Control.FOCUS_NONE
+		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tex := FertilizerData.get_icon_for_id(id)
+		if tex:
+			var sprite := TextureRect.new()
+			sprite.texture = tex
+			sprite.custom_minimum_size = Vector2(40, 40)
+			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_btn.add_child(sprite)
+		row.add_child(icon_btn)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_lbl := Label.new()
+		name_lbl.text = FertilizerData.display_name_for_id(id)
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		info.add_child(name_lbl)
+		var desc_lbl := Label.new()
+		desc_lbl.text = "%s. Use from the Garden (whole row, next %d crops per tile) or Orchard (empty space, tree's whole life)." % [
+			FertilizerData.effect_text(int(p[0]), int(p[1])), FertilizerData.GARDEN_USES_PER_TILE]
+		desc_lbl.add_theme_font_size_override("font_size", 11)
+		desc_lbl.modulate = Color(0.8, 0.8, 0.8)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(desc_lbl)
+		var count_lbl := Label.new()
+		count_lbl.text = "Owned: %s" % PlayerData.format_number(PlayerData.get_fertilizer_count(id))
+		count_lbl.add_theme_font_size_override("font_size", 11)
+		count_lbl.modulate = Color(1.0, 0.9, 0.5)
+		info.add_child(count_lbl)
+		row.add_child(info)
+		items_grid.add_child(row)
 	return true
 
 

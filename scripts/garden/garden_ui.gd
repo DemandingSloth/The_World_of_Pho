@@ -21,6 +21,10 @@ var _tool_status_label: Label = null
 var _garden1_btn: Button = null
 var _garden2_btn: Button = null
 var _buy_garden2_btn: Button = null
+## Fertilizer picker (Seed Shop extra). "" = not fertilizing.
+var _fert_row: HBoxContainer = null
+var _fert_dd: OptionButton = null
+var _fert_selected: String = ""
 
 signal coins_changed  ## Emitted when harvesting changes coins
 const REFRESH_INTERVAL := 2.0  ## Seconds between UI refresh (for growth animation)
@@ -227,6 +231,24 @@ func _build_ui() -> void:
 	_tool_status_label.modulate = Color(0.9, 0.9, 0.5)
 	add_child(_tool_status_label)
 
+	## Fertilizer row: pick a bag, then tap any tile to treat that whole row.
+	## Hidden when you own no fertilizer.
+	_fert_row = HBoxContainer.new()
+	_fert_row.add_theme_constant_override("separation", 6)
+	_fert_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(_fert_row)
+	var fert_lbl := Label.new()
+	fert_lbl.text = "🧪 Fertilizer:"
+	fert_lbl.add_theme_font_size_override("font_size", 12)
+	_fert_row.add_child(fert_lbl)
+	_fert_dd = OptionButton.new()
+	_fert_dd.add_theme_font_size_override("font_size", 11)
+	_fert_dd.custom_minimum_size = Vector2(230, 40)
+	_fert_dd.clip_text = true
+	_fert_dd.item_selected.connect(_on_fert_selected)
+	_fert_row.add_child(_fert_dd)
+	_rebuild_fert_dd()
+
 	## Auto-Plant row: [rows picker] [Auto-Plant button]. Visible only when the
 	## Green Thumb prestige is owned. The picker lets the player plant fewer rows
 	## than they've unlocked (1..unlocked); the choice is remembered.
@@ -313,7 +335,41 @@ func _build_ui() -> void:
 	_rebuild_all()
 
 
+## Fills the fertilizer picker with owned bags. Item 0 = "Off". Bag ids ride in
+## item metadata. Keeps the current selection if it's still owned.
+func _rebuild_fert_dd() -> void:
+	if _fert_dd == null:
+		return
+	var owned := PlayerData.owned_fertilizer_ids()
+	if _fert_selected != "" and not owned.has(_fert_selected):
+		_fert_selected = ""
+	_fert_dd.clear()
+	_fert_dd.add_item("Off (plant / harvest normally)")
+	_fert_dd.set_item_metadata(0, "")
+	for id in owned:
+		_fert_dd.add_item("%s ×%d" % [FertilizerData.display_name_for_id(id), PlayerData.get_fertilizer_count(id)])
+		var idx := _fert_dd.item_count - 1
+		_fert_dd.set_item_metadata(idx, id)
+		_fert_dd.set_item_icon(idx, FertilizerData.get_icon_for_id(id))
+		if id == _fert_selected:
+			_fert_dd.select(idx)
+	if _fert_selected == "":
+		_fert_dd.select(0)
+	if _fert_row != null:
+		_fert_row.visible = not owned.is_empty()
+
+
+func _on_fert_selected(idx: int) -> void:
+	_fert_selected = str(_fert_dd.get_item_metadata(idx))
+	if _fert_selected != "":
+		var p := FertilizerData.parse_id(_fert_selected)
+		_status_label.text = "🧪 Tap any tile to fertilize its whole row (%s)." % FertilizerData.effect_text(int(p[0]), int(p[1]))
+	else:
+		_status_label.text = "Fertilizer off."
+
+
 func _rebuild_all() -> void:
+	_rebuild_fert_dd()
 	_rebuild_seed_bar()
 	var expected_children := Garden.garden_rows * Garden.garden_cols
 	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != Garden.garden_cols:
@@ -496,11 +552,16 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	## Load farmland texture for soil background
 	var farmland_tex: Texture2D = load("res://Assets/Plants/farmland.png")
 
+	## Fertilized soil shows darker (3 shades: Basic / Premium / Ultra).
+	var tint_kind := Garden.get_tint_kind(row, col)
+	var soil_tint := FertilizerData.soil_tint(tint_kind) if tint_kind >= 0 else Color(1, 1, 1)
+
 	if cell == null:
 		## Empty soil — use farmland sprite
 		if farmland_tex:
 			var style := StyleBoxTexture.new()
 			style.texture = farmland_tex
+			style.modulate_color = soil_tint
 			btn.add_theme_stylebox_override("normal", style)
 			btn.add_theme_stylebox_override("hover", style)
 			btn.add_theme_stylebox_override("pressed", style)
@@ -515,6 +576,10 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 			btn.add_theme_stylebox_override("pressed", style)
 		btn.text = ""
 		btn.tooltip_text = ""
+		var soil := Garden.get_soil(row, col)
+		if not soil.is_empty():
+			btn.tooltip_text = "🧪 %s — boosts the next %d crop(s) planted here" % [
+				FertilizerData.display_name(int(soil.get("k", 0)), int(soil.get("t", 1))), int(soil.get("u", 0))]
 		## Remove all child sprites immediately so empty plot is blank
 		for child in btn.get_children():
 			child.queue_free()
@@ -528,8 +593,9 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if farmland_tex:
 		var style := StyleBoxTexture.new()
 		style.texture = farmland_tex
+		style.modulate_color = soil_tint
 		if harvestable:
-			style.modulate_color = Color(1.1, 1.2, 0.9)
+			style.modulate_color = soil_tint * Color(1.1, 1.2, 0.9)
 		btn.add_theme_stylebox_override("normal", style)
 		btn.add_theme_stylebox_override("hover", style)
 		btn.add_theme_stylebox_override("pressed", style)
@@ -578,8 +644,10 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		btn.tooltip_text = "%s — Ready to harvest!" % def.get("name", "")
 	else:
 		var progress := Garden.get_growth_progress(row, col)
-		var remaining: float = Garden.get_effective_harvest_time(plant_type) * (1.0 - progress)
+		var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
 		btn.tooltip_text = "%s — %s left" % [def.get("name", ""), FormatUtils.format_countdown(remaining)]
+	if cell.has("fert_k"):
+		btn.tooltip_text += "\n🧪 %s" % FertilizerData.display_name(int(cell["fert_k"]), int(cell.get("fert_t", 1)))
 
 
 func _refresh_grid_visuals() -> void:
@@ -862,6 +930,20 @@ func _update_seed_bar_highlight() -> void:
 
 
 func _on_grid_cell_pressed(row: int, col: int) -> void:
+	## ── Fertilizer mode: one bag treats the tapped tile's whole row ──
+	if _fert_selected != "":
+		var res: Dictionary = Garden.apply_fertilizer_row(row, _fert_selected)
+		if res.get("ok", false):
+			_status_label.text = "🧪 Row %d fertilized with %s — each tile boosts its next %d crops." % [
+				row + 1, FertilizerData.display_name_for_id(_fert_selected), FertilizerData.GARDEN_USES_PER_TILE]
+			if PlayerData.get_fertilizer_count(_fert_selected) <= 0:
+				_fert_selected = ""
+			_rebuild_fert_dd()
+			_refresh_grid_visuals()
+		else:
+			_status_label.text = str(res.get("message", "Couldn't fertilize."))
+		return
+
 	## ── Shovel mode: remove a planted crop ──
 	if _shovel_mode:
 		var cell = Garden.grid[row][col]
@@ -938,7 +1020,7 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 			
 			var progress := Garden.get_growth_progress(row, col)
 			var def := Garden.get_plant_def(cell["plant_type"])
-			var remaining: float = Garden.get_effective_harvest_time(cell["plant_type"]) * (1.0 - progress)
+			var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
 
 			_status_label.text = "%s — %s remaining" % [def["name"], FormatUtils.format_countdown(remaining)]
 	else:
@@ -1055,8 +1137,10 @@ func _on_long_press_triggered() -> void:
 		text = "%s\n✓ Ready to harvest!" % def["name"]
 	else:
 		var progress := Garden.get_growth_progress(row, col)
-		var remaining: float = Garden.get_effective_harvest_time(plant_type) * (1.0 - progress)
+		var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
 		text = "%s\n⏱ %s left" % [def["name"], FormatUtils.format_countdown(remaining)]
+	if cell.has("fert_k"):
+		text += "\n🧪 %s" % FertilizerData.display_name(int(cell["fert_k"]), int(cell.get("fert_t", 1)))
 
 	_show_timer_popup(text, row, col)
 

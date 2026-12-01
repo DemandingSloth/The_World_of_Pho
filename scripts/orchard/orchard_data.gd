@@ -552,7 +552,66 @@ func _effective_elapsed(cell) -> float:
 		var mult := BusinessDistrict.orchard_growth_multiplier()  ## <=1 means faster
 		if mult > 0.0:
 			elapsed = elapsed / mult
-	return elapsed
+	return elapsed * _fert_speed_factor(cell)
+
+
+## ── Fertilizer (Seed Shop extra) ─────────────────────────────────
+## A bag used on an EMPTY space parks in `soil` ("r,c" -> {"k": kind, "t": tier});
+## the next tree planted there takes it into its cell (fert_k / fert_t) and keeps
+## it for its whole life. Removing the tree (stump) ends it.
+var soil: Dictionary = {}
+
+static func _soil_key(row: int, col: int) -> String:
+	return "%d,%d" % [row, col]
+
+## Growth-speed factor from a tree's fertilizer (>= 1; 1 = none). Basic/Ultra
+## at tier N cut grow time by N%, i.e. age runs 1 / (1 - N%) times as fast.
+func _fert_speed_factor(cell) -> float:
+	if not (cell is Dictionary) or not cell.has("fert_k"):
+		return 1.0
+	var m := FertilizerData.time_mult(int(cell["fert_k"]), int(cell.get("fert_t", 0)))
+	return 1.0 / m if m > 0.0 else 1.0
+
+func get_soil(row: int, col: int) -> Dictionary:
+	var e = soil.get(_soil_key(row, col), {})
+	return e if e is Dictionary else {}
+
+## Fertilizer kind shown on a space (waiting soil or the living tree's), or -1.
+func get_tint_kind(row: int, col: int) -> int:
+	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
+		return -1
+	var cell = grid[row][col]
+	if cell is Dictionary:
+		if cell.get("is_stump", false):
+			return -1
+		return int(cell.get("fert_k", -1))
+	var s := get_soil(row, col)
+	return int(s.get("k", -1)) if not s.is_empty() else -1
+
+## Uses one bag on an EMPTY space. Returns { ok } or { ok=false, message }.
+func apply_fertilizer(row: int, col: int, bag_id: String) -> Dictionary:
+	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
+		return {"ok": false, "message": "Pick a space in your orchard."}
+	if grid[row][col] != null:
+		return {"ok": false, "message": "Fertilizer goes on an empty space, before you plant."}
+	var p := FertilizerData.parse_id(bag_id)
+	if int(p[0]) < 0:
+		return {"ok": false, "message": "Pick a fertilizer bag first."}
+	if not get_soil(row, col).is_empty():
+		return {"ok": false, "message": "This space is already fertilized."}
+	if not PlayerData.remove_fertilizer(bag_id, 1):
+		return {"ok": false, "message": "You don't have that fertilizer."}
+	soil[_soil_key(row, col)] = {"k": int(p[0]), "t": int(p[1])}
+	save_data()
+	orchard_updated.emit()
+	return {"ok": true}
+
+## Double-harvest roll for one harvest of a tree (Premium/Ultra fertilizer).
+func _fert_double_roll(cell) -> bool:
+	if not (cell is Dictionary) or not cell.has("fert_k"):
+		return false
+	var ch := FertilizerData.double_chance(int(cell["fert_k"]), int(cell.get("fert_t", 0)))
+	return ch > 0.0 and randf() < ch
 
 
 ## Returns daily fruit production rate for a given stage
@@ -585,7 +644,7 @@ func get_available_fruit(row: int, col: int) -> int:
 	var def := get_tree_def(tree_type)
 	if bool(def.get("is_conifer", false)):
 		var plant_time: float = float(cell.get("plant_time", 0.0))
-		var in_window_days := _conifer_window_days(plant_time, TrustedClock.now())
+		var in_window_days := _conifer_window_days(plant_time, TrustedClock.now()) * _fert_speed_factor(cell)
 		var produced := int(in_window_days * rate)
 		return maxi(0, produced - harvested)
 
@@ -631,11 +690,19 @@ func plant_sapling(row: int, col: int, tree_type: int, defer: bool = false) -> b
 		return false
 	
 	saplings[tree_type] = saplings.get(tree_type, 0) - 1
-	grid[row][col] = {
+	var new_cell := {
 		"tree_type": tree_type,
 		"plant_time": TrustedClock.now(),
 		"harvested_count": 0,
 	}
+	## Fertilized space: the tree keeps this bonus for its whole life.
+	var skey := _soil_key(row, col)
+	if soil.has(skey) and soil[skey] is Dictionary:
+		var s: Dictionary = soil[skey]
+		new_cell["fert_k"] = int(s.get("k", 0))
+		new_cell["fert_t"] = int(s.get("t", 1))
+		soil.erase(skey)
+	grid[row][col] = new_cell
 	lifetime_trees_planted += 1
 	lifetime_trees_planted_by_type[tree_type] = lifetime_trees_planted_by_type.get(tree_type, 0) + 1
 
@@ -784,27 +851,36 @@ func _harvest_tree_silent(row: int, col: int) -> Dictionary:
 	var fruit_id: String = def.get("id", "plum")
 	var fruit_name: String = def.get("fruit_name", "Fruit")
 
+	## harvested_count tracks what the tree PRODUCED (not what was granted), so a
+	## fertilizer double harvest never makes the tree look "ahead of time".
 	cell["harvested_count"] = cell.get("harvested_count", 0) + available
+
+	## Premium/Ultra fertilizer: one chance per harvest to double everything this
+	## harvest gives (fruit or presents, and wood).
+	var doubled := _fert_double_roll(cell)
+	var granted: int = available * (2 if doubled else 1)
 
 	if bool(def.get("is_conifer", false)):
 		## The Christmas Conifer yields PRESENTS (the save's assigned variant),
 		## not a normal fruit. This is the ONLY source of presents.
-		PlayerData.add_present(available, true)
+		PlayerData.add_present(granted, true)
 		if get_node_or_null("/root/Achievements") != null:
-			Achievements.record_presents_harvested(available)
+			Achievements.record_presents_harvested(granted)
 	else:
-		PlayerData.add_fruit(fruit_id, available, true)
+		PlayerData.add_fruit(fruit_id, granted, true)
 		## Mission progress: "harvest N <fruit> from the Orchard".
 		if get_node_or_null("/root/MissionBoard") != null:
-			MissionBoard.on_fruit_harvested(fruit_id, available)
+			MissionBoard.on_fruit_harvested(fruit_id, granted)
 
 	## Harvesting also yields wood: 10 per full day the tree has been planted.
 	## Granted once per harvest based on the tree's current age (not per fruit).
 	var wood := int(floor(get_tree_age_days(row, col))) * 10
+	if doubled:
+		wood *= 2
 	if wood > 0 and PlayerData.has_method("add_item"):
 		PlayerData.add_item("wood", wood, true)
 
-	return {"fruit_type": tree_type, "count": available, "name": fruit_name, "fruit_id": fruit_id, "wood": wood}
+	return {"fruit_type": tree_type, "count": granted, "name": fruit_name, "fruit_id": fruit_id, "wood": wood, "doubled": doubled}
 
 
 ## Harvests every ready tree in ONE row. Defers PlayerData writes and flushes
@@ -876,7 +952,7 @@ func is_tree_time_locked(row: int, col: int) -> bool:
 	var def := get_tree_def(int(cell.get("tree_type", 0)))
 	var produced := 0
 	if bool(def.get("is_conifer", false)):
-		produced = int(_conifer_window_days(float(cell.get("plant_time", 0.0)), now) * rate)
+		produced = int(_conifer_window_days(float(cell.get("plant_time", 0.0)), now) * _fert_speed_factor(cell) * rate)
 	else:
 		produced = int(get_tree_age_days(row, col) * rate)
 	return harvested > produced
@@ -979,6 +1055,9 @@ func save_data() -> void:
 	config.set_value("sapling_shop", "pool", pool_data)
 	config.set_value("sapling_shop", "timestamp", sapling_shop_timestamp)
 
+	## Fertilized empty spaces waiting for a tree.
+	config.set_value("fertilizer", "soil", soil)
+
 	config.save(SAVE_PATH)
 
 
@@ -1017,6 +1096,15 @@ func load_data() -> void:
 			row_data.append(null)
 		grid.append(row_data)
 	
+	## Fertilized empty spaces.
+	soil = {}
+	var sd = config.get_value("fertilizer", "soil", {})
+	if sd is Dictionary:
+		for key in sd:
+			var e = sd[key]
+			if e is Dictionary and FertilizerData.is_valid_kind(int(e.get("k", -1))):
+				soil[str(key)] = {"k": int(e["k"]), "t": clampi(int(e.get("t", 1)), 1, FertilizerData.MAX_TIER)}
+
 	if lifetime_trees_planted == 0 and lifetime_trees_planted_by_type.is_empty():
 		var current_trees := 0
 		for r in range(orchard_rows):
