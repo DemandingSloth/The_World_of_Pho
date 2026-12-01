@@ -65,7 +65,7 @@ const SHOPS: Array[Dictionary] = [
 	  "accepted_keys": ["polished:pink_stone"] },
 	{ "id": "carpenter", "name": "Carpenter's Shop",     "sprite": "res://Assets/business_district/carpenters_shop.png",
 	  "bonus_type": "orchard_growth", "rate": 0.02, "desc": "Orchard trees grow faster.",
-	  "accepted_keys": ["resource:wood", "resource:stick"] },
+	  "accepted_keys": ["resource:wood", "resource:stick", "resource:timber"] },
 	{ "id": "carl",      "name": "Carl's Construction",  "sprite": "res://Assets/business_district/carls_construction.png",
 	  "bonus_type": "market_stock",   "rate": 0.05, "desc": "Marketplace restocks more items.",
 	  "accepted_keys": ["resource:iron_bar", "resource:copper_ingot"] },
@@ -92,6 +92,13 @@ func _ready() -> void:
 	## Keep global Luck in sync with Lucky's Lucky Loot (the only luck source).
 	apply_luck()
 	business_updated.connect(apply_luck)
+	## Carpenter's Shop employees: catch up on load, then settle every minute.
+	call_deferred("accrue_carpenter_employees")
+	var emp_timer := Timer.new()
+	emp_timer.wait_time = 60.0
+	emp_timer.autostart = true
+	emp_timer.timeout.connect(func(): accrue_carpenter_employees())
+	add_child(emp_timer)
 
 
 ## ── Catalog helpers ─────────────────────────────────────────────
@@ -271,7 +278,8 @@ func deposit(shop_id: String, item_key: String, qty: int) -> Dictionary:
 	if not PlayerData.market_remove_owned(item_key, amount):
 		return { "ok": false, "error": "none_on_hand" }
 
-	deposits[shop_id] = get_deposit_count(shop_id) + amount
+	## Some items count as more than 1 toward the shop's level (timber = 5 wood).
+	deposits[shop_id] = get_deposit_count(shop_id) + amount * int(DEPOSIT_UNIT_VALUE.get(item_key, 1))
 	## Track the per-item breakdown for the management panel's list.
 	var by_item: Dictionary = deposits_by_item.get(shop_id, {})
 	by_item[item_key] = int(by_item.get(item_key, 0)) + amount
@@ -305,6 +313,11 @@ func save_data() -> void:
 	config.set_value("business", "slots", slots)
 	config.set_value("business", "slot_changed_at", slot_changed_at)
 	config.set_value("business", "lucky_features", lucky_features)
+	config.set_value("carpenter", "lock", carpenter_lock)
+	config.set_value("carpenter", "employees", carpenter_employees)
+	config.set_value("carpenter", "emp_last_ts", carpenter_emp_last_ts)
+	config.set_value("carpenter", "emp_carry", carpenter_emp_carry)
+	config.set_value("carpenter", "emp_unseen_timber", carpenter_emp_unseen_timber)
 	config.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -313,6 +326,11 @@ func load_data() -> void:
 	slots = ["", "", "", "", "", ""]
 	slot_changed_at = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	lucky_features.clear()
+	carpenter_lock = -1
+	carpenter_employees = 0
+	carpenter_emp_last_ts = 0.0
+	carpenter_emp_carry = 0.0
+	carpenter_emp_unseen_timber = 0
 
 	var config := ConfigFile.new()
 	if config.load(SAVE_PATH) != OK:
@@ -342,6 +360,12 @@ func load_data() -> void:
 	if t is Array:
 		for i in range(mini(t.size(), SLOT_COUNT)):
 			slot_changed_at[i] = float(t[i])
+
+	carpenter_lock = int(config.get_value("carpenter", "lock", -1))
+	carpenter_employees = clampi(int(config.get_value("carpenter", "employees", 0)), 0, CARPENTER_EMPLOYEE_MAX)
+	carpenter_emp_last_ts = float(config.get_value("carpenter", "emp_last_ts", 0.0))
+	carpenter_emp_carry = float(config.get_value("carpenter", "emp_carry", 0.0))
+	carpenter_emp_unseen_timber = int(config.get_value("carpenter", "emp_unseen_timber", 0))
 
 	var lf = config.get_value("business", "lucky_features", [])
 	if lf is Array:
@@ -522,6 +546,197 @@ func lucky_machines_usable() -> bool:
 ## Current Play Token rate (0 while the shop isn't active/maxed).
 func lucky_tokens_per_day() -> int:
 	return PLAY_TOKENS_PER_DAY[clampi(_bonus_level("lucky"), 0, PLAY_TOKENS_PER_DAY.size() - 1)]
+
+
+## Deposit-level value per item where it isn't 1 (item_key -> units).
+const DEPOSIT_UNIT_VALUE := {"resource:timber": 5}
+
+## ── Carpenter's Shop: Wood Splitting (Business Extras) ───────────
+## Splits EXCESS deposited wood into Timber. The player locks the shop at a
+## level; only wood deposited above that level's threshold can be split, so
+## splitting never drops the shop below the lock. Works only while the shop is
+## slotted, unless it's maxed. Tiers from deposit level:
+##   L1 mini-game · L5 employees · L10 5 timber/wood · L15 10 timber/wood.
+const CARPENTER_EMPLOYEE_MAX := 10
+const CARPENTER_EMPLOYEE_BASE_COST := 50_000_000
+const CARPENTER_EMPLOYEE_COST_SCALE := 1.5
+const CARPENTER_EMPLOYEE_WOOD_PER_HOUR := 60.0
+const CARPENTER_EMPLOYEE_OFFLINE_CAP := 24.0 * 3600.0
+
+## -1 = follow the current level (default lock = "never drop at all").
+var carpenter_lock: int = -1
+var carpenter_employees: int = 0
+var carpenter_emp_last_ts: float = 0.0
+var carpenter_emp_carry: float = 0.0
+## Timber made by employees since the player last looked (shown + cleared by UI).
+var carpenter_emp_unseen_timber: int = 0
+
+signal carpenter_updated
+
+func carpenter_level() -> int:
+	return get_level("carpenter")
+
+func carpenter_splitting_unlocked() -> bool:
+	return carpenter_level() >= 1
+
+func carpenter_employees_unlocked() -> bool:
+	return carpenter_level() >= 5
+
+## Works only while slotted, unless maxed (is_bonus_active covers both).
+func carpenter_usable() -> bool:
+	return is_bonus_active("carpenter")
+
+## Timber made per wood split (by the player or employees).
+func carpenter_timber_per_wood() -> int:
+	var lvl := carpenter_level()
+	if lvl >= 15: return 10
+	if lvl >= 10: return 5
+	return 1
+
+## The level the shop is locked at (0 = no lock, use all deposited wood).
+func carpenter_lock_level() -> int:
+	if carpenter_lock < 0:
+		return carpenter_level()
+	return clampi(carpenter_lock, 0, carpenter_level())
+
+func set_carpenter_lock_level(lvl: int) -> void:
+	carpenter_lock = clampi(lvl, 0, MAX_LEVEL)
+	save_data()
+	carpenter_updated.emit()
+
+## Wood that can be split right now: deposited wood above the lock threshold.
+func carpenter_splittable_wood() -> int:
+	var by_item: Dictionary = deposits_by_item.get("carpenter", {})
+	var wood := int(by_item.get("resource:wood", 0))
+	var lock := carpenter_lock_level()
+	var floor_total := 0 if lock <= 0 else THRESHOLDS[lock - 1]
+	var excess := get_deposit_count("carpenter") - floor_total
+	return maxi(0, mini(wood, excess))
+
+## Removes up to `n` splittable wood from the shop's deposits. Returns how many.
+func carpenter_take_wood(n: int) -> int:
+	var take := mini(n, carpenter_splittable_wood())
+	if take <= 0:
+		return 0
+	deposits["carpenter"] = get_deposit_count("carpenter") - take
+	var by_item: Dictionary = deposits_by_item.get("carpenter", {})
+	by_item["resource:wood"] = int(by_item.get("resource:wood", 0)) - take
+	if int(by_item["resource:wood"]) <= 0:
+		by_item.erase("resource:wood")
+	deposits_by_item["carpenter"] = by_item
+	save_data()
+	return take
+
+func carpenter_employee_cost() -> int:
+	return int(CARPENTER_EMPLOYEE_BASE_COST * pow(CARPENTER_EMPLOYEE_COST_SCALE, carpenter_employees))
+
+## Hires one employee for coins. Returns { ok } or { ok=false, message }.
+func hire_carpenter_employee() -> Dictionary:
+	if not carpenter_employees_unlocked():
+		return {"ok": false, "message": "Employees unlock at Carpenter's Shop Level 5."}
+	if carpenter_employees >= CARPENTER_EMPLOYEE_MAX:
+		return {"ok": false, "message": "You already have the most employees."}
+	var cost := carpenter_employee_cost()
+	if PlayerData.coins < cost:
+		return {"ok": false, "message": "Not enough coins."}
+	accrue_carpenter_employees()   ## settle work so far at the old crew size
+	PlayerData.coins -= cost
+	carpenter_employees += 1
+	if carpenter_emp_last_ts <= 0.0:
+		carpenter_emp_last_ts = TrustedClock.now()
+	save_data()
+	PlayerData.save_data()
+	PlayerData.data_changed.emit()
+	carpenter_updated.emit()
+	return {"ok": true}
+
+## Employees split wood over the time since the last accrual (offline capped at
+## 24h). They only work while the shop is usable and at Level 5+; time when they
+## can't work is skipped, not banked. Each wood becomes timber at the shop's
+## current per-wood rate. Returns the timber produced.
+func accrue_carpenter_employees() -> int:
+	var now := TrustedClock.now()
+	if carpenter_employees <= 0 or not carpenter_usable() or not carpenter_employees_unlocked() \
+			or carpenter_emp_last_ts <= 0.0 or carpenter_emp_last_ts > now:
+		carpenter_emp_last_ts = now
+		return 0
+	var elapsed := minf(now - carpenter_emp_last_ts, CARPENTER_EMPLOYEE_OFFLINE_CAP)
+	carpenter_emp_last_ts = now
+	var work := carpenter_emp_carry + float(carpenter_employees) * CARPENTER_EMPLOYEE_WOOD_PER_HOUR * elapsed / 3600.0
+	var whole := int(floor(work))
+	carpenter_emp_carry = work - float(whole)
+	if whole <= 0:
+		save_data()
+		return 0
+	var cut := carpenter_take_wood(whole)
+	if cut < whole:
+		carpenter_emp_carry = 0.0   ## ran out of wood: don't bank the leftover
+	var timber := cut * carpenter_timber_per_wood()
+	if timber > 0:
+		PlayerData.add_item("timber", timber)
+		carpenter_emp_unseen_timber += timber
+	save_data()
+	if cut > 0:
+		business_updated.emit()
+		carpenter_updated.emit()
+	return timber
+
+
+## ── The Bank of Pho: Investments (Business Extras) ───────────────
+## Tiers come from the Bank's DEPOSIT level (permanent). Investing and claiming
+## need the Bank active (slotted) or maxed; running investments keep maturing
+## when it isn't. Token rules are mirrored server-side (migration 118).
+const BANK_TERMS: Array[int] = [1, 3, 6]                      ## months
+const BANK_TERM_BONUS := {1: 1.0, 3: 1.1, 6: 1.25}
+const BANK_MONTH_SECONDS := 30.0 * 86400.0
+
+## Bank tier index for its level: 0 = locked, 1 = L1+, 2 = L5+, 3 = L10+, 4 = L15.
+func _bank_tier() -> int:
+	var lvl := get_level("bank")
+	if lvl >= 15: return 4
+	if lvl >= 10: return 3
+	if lvl >= 5: return 2
+	if lvl >= 1: return 1
+	return 0
+
+func bank_investments_unlocked() -> bool:
+	return _bank_tier() >= 1
+
+func bank_tokens_unlocked() -> bool:
+	return _bank_tier() >= 2
+
+## Coin + token investments running at once (combined).
+func bank_max_investments() -> int:
+	return [0, 1, 3, 5, 12][_bank_tier()]
+
+func bank_coin_cap() -> int:
+	return [0, 100_000_000, 1_000_000_000, 100_000_000_000, 1_000_000_000_000][_bank_tier()]
+
+func bank_token_cap() -> int:
+	return [0, 0, 100_000, 100_000_000, 1_000_000_000][_bank_tier()]
+
+## Investing / claiming requires the Bank active or maxed.
+func bank_usable() -> bool:
+	return is_bonus_active("bank")
+
+## Monthly interest % : 0.02 floor + luck ramp (0.0..2.0 in 0.1 steps over
+## luck 1..20) + bank level bonus (+0.5 at L10, +1.0 at L15).
+func bank_monthly_rate(luck: int = -1) -> float:
+	if luck < 0:
+		luck = Luck.get_luck() if get_node_or_null("/root/Luck") != null else 1
+	var l := clampi(luck, 1, 20)
+	var luck_part := roundf(float(l - 1) / 19.0 * 20.0) / 10.0
+	var tier := _bank_tier()
+	var level_part := 1.0 if tier >= 4 else (0.5 if tier >= 3 else 0.0)
+	return 0.02 + luck_part + level_part
+
+## Whole-term % for a term (monthly rate × months × term bonus).
+func bank_total_rate(months: int, luck: int = -1) -> float:
+	return bank_monthly_rate(luck) * float(months) * float(BANK_TERM_BONUS.get(months, 1.0))
+
+## Payout (principal + interest) for an amount over a term.
+func bank_payout(amount: int, months: int, luck: int = -1) -> int:
+	return amount + int(floor(float(amount) * bank_total_rate(months, luck) / 100.0))
 
 
 func current_luck() -> int:

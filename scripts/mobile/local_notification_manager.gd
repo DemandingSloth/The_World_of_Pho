@@ -99,39 +99,34 @@ func _schedule_on_background() -> void:
 					saw_secs
 				)
 
-	## Workshop Foundry: notify when all queued bars are fully complete
+	## Workshop Foundry: notify when the next batch finishes (if none ready yet)
 	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
-		if not Workshop.foundry_queue.is_empty() and Workshop.foundry_start > 0.0:
-			var total_windows := int(ceil(float(Workshop.foundry_queue.size()) / float(maxi(Workshop.get_foundry_parallelism(), 1))))
-			var foundry_secs := int(ceil(Workshop.foundry_start + total_windows * Workshop.get_foundry_smelt_time() - now))
+		if not Workshop.foundry_queue.is_empty() and Workshop.get_foundry_ready_count() == 0:
+			var foundry_secs := int(ceil(Workshop.foundry_start + Workshop.get_foundry_smelt_time() - now))
 			if foundry_secs > 0:
 				schedule_notification(
 					ID_WORKSHOP_FOUNDRY,
 					"🏭 Bars Ready",
-					"All smelted bars are ready to collect in the Workshop!",
+					"Smelted bars are ready to collect in the Workshop!",
 					foundry_secs
 				)
 
 func _get_garden_next_ready_seconds(now: float) -> int:
 	var earliest: float = INF
-	var grids: Array = [Garden.grid]
-	if Garden.second_garden_owned and not Garden._stash_grid.is_empty():
-		grids.append(Garden._stash_grid)
-	for g in grids:
-		for row in g:
-			if not (row is Array):
+	for row in Garden.grid:
+		if not (row is Array):
+			continue
+		for cell in row:
+			if cell == null or not (cell is Dictionary):
 				continue
-			for cell in row:
-				if cell == null or not (cell is Dictionary):
-					continue
-				var ptype: int = int(cell.get("plant_type", -1))
-				if ptype < 0 or ptype >= Garden.PLANT_DEFS.size():
-					continue
-				var ptime: float = float(cell.get("plant_time", 0.0))
-				var harvest_time: float = Garden.get_effective_harvest_time(ptype)
-				var rem: float = ptime + harvest_time - now
-				if rem > 0.0 and rem < earliest:
-					earliest = rem
+			var ptype: int = int(cell.get("plant_type", -1))
+			if ptype < 0 or ptype >= Garden.PLANT_DEFS.size():
+				continue
+			var ptime: float = float(cell.get("plant_time", 0.0))
+			var harvest_time: float = float(Garden.PLANT_DEFS[ptype].get("harvest_time", 0.0))
+			var rem: float = ptime + harvest_time - now
+			if rem > 0.0 and rem < earliest:
+				earliest = rem
 	if earliest == INF:
 		return 0
 	return int(ceil(earliest))

@@ -22,7 +22,10 @@ const SCREEN_PARENTS := {
 	"school": "town",
 	"prestige": "town",
 	"business_district": "town",
-	"lucky_loot": "business_district",   ## the Mini-Games hub
+	"business_extras": "business_district",   ## Business Extras hub
+	"lucky_loot": "business_extras",          ## Mini-Games
+	"bank_investments": "business_extras",    ## Investments
+	"wood_splitting": "business_extras",      ## Carpenter's Shop
 	"setup": "games",
 	"prep": "setup",
 	"battle": "prep",
@@ -86,6 +89,9 @@ const SCREEN_PATHS: Dictionary = {
 	"prestige": "res://scenes/screens/prestige_screen.tscn",
 	"business_district": "res://scenes/screens/business_district_screen.tscn",
 	"lucky_loot": "res://scenes/screens/lucky_loot_screen.tscn",
+	"business_extras": "res://scenes/screens/business_extras_screen.tscn",
+	"bank_investments": "res://scenes/screens/bank_investments_screen.tscn",
+	"wood_splitting": "res://scenes/screens/wood_splitting_screen.tscn",
 	"deep_mine": "res://scenes/screens/deep_mine_screen.tscn",
 	"workshop": "res://scenes/screens/workshop_screen.tscn",
 	"guilds": "res://scenes/screens/guilds_screen.tscn",
