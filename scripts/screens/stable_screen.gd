@@ -614,6 +614,9 @@ func _on_train_pressed(horse_id: String, horse_name: String) -> void:
 	reset_lbl.text = "Each kind: 3 sessions per day, shared with the guild paddock. Counters %s." % \
 		HorseRacing.training_reset_text()
 	reset_lbl.add_theme_font_size_override("font_size", 10)
+	## Light text: the theme's default label color is dark (made for light
+	## panels) and was unreadable on this dark popup.
+	reset_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	reset_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reset_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(reset_lbl)
