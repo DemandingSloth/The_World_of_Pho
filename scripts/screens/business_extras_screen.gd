@@ -99,6 +99,16 @@ func _build_ui() -> void:
 			inv_text += " (%d running)" % running
 	_button(inv_text, func(): _get_navigator().navigate_to("bank_investments"))
 
+	## ── Wood Splitting (Carpenter's Shop) ──
+	_section("🪓 Wood Splitting")
+	var ws_text := "🪓 Carpenter's Shop"
+	if not BusinessDistrict.carpenter_splitting_unlocked():
+		ws_text += " (unlocks at Carpenter's Level 1)"
+	else:
+		var wood := BusinessDistrict.carpenter_splittable_wood()
+		ws_text += " (%s wood ready)" % PlayerData.format_number(wood)
+	_button(ws_text, func(): _get_navigator().navigate_to("wood_splitting"))
+
 
 func _section(text: String) -> void:
 	var lbl := Label.new()

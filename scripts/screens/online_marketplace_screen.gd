@@ -85,6 +85,7 @@ const SUGGESTED_LIST_PRICE := {
 	# Resources — ores/bars & misc
 	"resource:wood":          51,
 	"resource:stick":         26,
+	"resource:timber":        251,
 	"resource:iron_ore":      76,
 	"resource:iron_bar":      751,
 	"resource:copper_ore":    101,

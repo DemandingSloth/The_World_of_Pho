@@ -81,7 +81,7 @@ func _build_ui() -> void:
 	_minigames_btn = Button.new()
 	_minigames_btn.custom_minimum_size = Vector2(0, 44)
 	_minigames_btn.add_theme_font_size_override("font_size", 13)
-	_minigames_btn.pressed.connect(func(): _get_navigator().navigate_to("lucky_loot"))
+	_minigames_btn.pressed.connect(func(): _get_navigator().navigate_to("business_extras"))
 	_content.add_child(_minigames_btn)
 
 	## Active-slots summary.
@@ -121,18 +121,22 @@ func _refresh_summary() -> void:
 	_refresh_minigames_btn()
 
 
-## Mini-Games button label: flags a pending Lucky machine pick, else shows how
-## many mini-games are unlocked.
+## Business Extras button label: flags anything waiting (a Lucky machine pick,
+## a matured Bank investment), otherwise just the hub name.
 func _refresh_minigames_btn() -> void:
 	if not is_instance_valid(_minigames_btn):
 		return
-	var n := BusinessDistrict.lucky_unlocked_features().size()
+	var ready := 0
+	if get_node_or_null("/root/BankInvest") != null:
+		for inv in BankInvest.all_investments():
+			if BankInvest.is_matured(inv):
+				ready += 1
 	if BusinessDistrict.can_pick_lucky_feature():
-		_minigames_btn.text = "🎮 Mini-Games — new game to choose!"
-	elif n > 0:
-		_minigames_btn.text = "🎮 Mini-Games (%d unlocked)" % n
+		_minigames_btn.text = "🏢 Business Extras — new game to choose!"
+	elif ready > 0:
+		_minigames_btn.text = "🏢 Business Extras — %d investment%s ready!" % [ready, "" if ready == 1 else "s"]
 	else:
-		_minigames_btn.text = "🎮 Mini-Games"
+		_minigames_btn.text = "🏢 Business Extras"
 
 
 ## ── Card rendering ──────────────────────────────────────────────

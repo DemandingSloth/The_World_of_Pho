@@ -487,6 +487,16 @@ const RESOURCE_DEFS: Array[Dictionary] = [
 		"value_group": "misc",
 	},
 	{
+		## Produced by the Carpenter's Shop wood-splitting extra. 5× wood's value;
+		## "misc" group so the Lumber Baron prestige boosts it like wood.
+		"id": "timber",
+		"name": "Timber",
+		"description": "Split from wood at the Carpenter's Shop. Sells for 5× wood.",
+		"sell_price": 2_500,
+		"ore_sprite": "timber",
+		"value_group": "misc",
+	},
+	{
 		"id": "iron_ore",
 		"name": "Iron Ore",
 		"description": "Raw iron ore. Smelt in the Workshop Foundry into an iron bar.",
@@ -2690,6 +2700,9 @@ var _CHEAT_CODES: Dictionary = {
 	## Test/QA: grants exactly enough GOLD INGOTS to max The Bank of Pho
 	## (deposit them in the shop yourself). Repeatable.
 	"SlothsBankFill": func(): _cheat_fill_shop("bank", "resource:gold_ingot"),
+	## Test/QA: enough WOOD to max the Carpenter's Shop + 10,000 extra to split
+	## (deposit it all; with the lock at Level 15 the extra rides the conveyor).
+	"SlothsCarpenterFill": func(): _cheat_fill_shop("carpenter", "resource:wood", 10_000),
 	## Test/QA: grants the exact XP from the start of level 14 to the start of
 	## level 25 (raw — not boosted by Scholar/jewelry). Repeatable.
 	"SlothsXp14to25": func(): _cheat_grant_level_span_xp(14, 25),
@@ -2844,7 +2857,7 @@ var cash_stash_lifetime_granted: int = 0
 ## Debug/utility codes that can be entered repeatedly. They are NOT recorded in
 ## redeemed_codes and never persist, so they work unlimited times on any device
 ## (handy for testing where the save file isn't reachable, e.g. Android).
-const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25", "SlothsPlayTokens", "SlothsBankFill"]
+const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25", "SlothsPlayTokens", "SlothsBankFill", "SlothsCarpenterFill"]
 
 func redeem_code(code: String) -> String:
 	if not _CHEAT_CODES.has(code):
@@ -3049,12 +3062,12 @@ func _cheat_grant_play_tokens(amount: int) -> void:
 
 ## Cheat: grants exactly enough of `item_key` to take a Business District shop
 ## from its current deposits to max level. The player deposits them.
-func _cheat_fill_shop(shop_id: String, item_key: String) -> void:
+func _cheat_fill_shop(shop_id: String, item_key: String, extra: int = 0) -> void:
 	if get_node_or_null("/root/BusinessDistrict") == null:
 		return
 	var shop_name := str(BusinessDistrict.get_shop_def(shop_id).get("name", shop_id))
-	var need: int = BusinessDistrict.THRESHOLDS[BusinessDistrict.MAX_LEVEL - 1] \
-		- BusinessDistrict.get_deposit_count(shop_id)
+	var need: int = maxi(0, BusinessDistrict.THRESHOLDS[BusinessDistrict.MAX_LEVEL - 1] \
+		- BusinessDistrict.get_deposit_count(shop_id)) + maxi(0, extra)
 	if need <= 0:
 		if get_node_or_null("/root/GameNotification") != null:
 			GameNotification.show_message(shop_name, "Already maxed — nothing needed.")
