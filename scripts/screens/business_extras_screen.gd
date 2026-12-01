@@ -3,6 +3,8 @@ extends BaseScreen
 ## on top of each shop's normal bonus. Opened from the Business District page.
 ##   🎮 Mini-Games  — Lucky's Lucky Loot prize machines
 ##   🏦 Investments — The Bank of Pho
+##   🪓 Wood Splitting — Carpenter's Shop
+##   🧪 Fertilizer  — Seed Shop
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -108,6 +110,18 @@ func _build_ui() -> void:
 		var wood := BusinessDistrict.carpenter_splittable_wood()
 		ws_text += " (%s wood ready)" % PlayerData.format_number(wood)
 	_button(ws_text, func(): _get_navigator().navigate_to("wood_splitting"))
+
+	## ── Fertilizer (Seed Shop) ──
+	_section("🧪 Fertilizer")
+	var fz_text := "🧪 Seed Shop"
+	if not FertilizerData.kind_unlocked(FertilizerData.Kind.BASIC):
+		fz_text += " (unlocks at Seed Shop Level 1)"
+	else:
+		var bags := 0
+		for id in PlayerData.owned_fertilizer_ids():
+			bags += PlayerData.get_fertilizer_count(id)
+		fz_text += " (%s bags)" % PlayerData.format_number(bags)
+	_button(fz_text, func(): _get_navigator().navigate_to("fertilizer"))
 
 
 func _section(text: String) -> void:

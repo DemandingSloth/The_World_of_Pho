@@ -139,6 +139,7 @@ func get_effective_harvest_time(plant_type: int) -> float:
 		return 0.0
 	var base_time: float = float(def["harvest_time"])
 	var time_mult: float = PlayerData.get_crop_time_multiplier()
+	## (Per-tile fertilizer speed is applied on top in get_cell_harvest_time.)
 	## Guild "Crop Growth Speed" perk (−5%/level; lower = faster).
 	if get_node_or_null("/root/GuildManager") != null:
 		time_mult *= GuildManager.growth_time_perk_mult()
@@ -153,6 +154,88 @@ func get_effective_harvest_time(plant_type: int) -> float:
 	return base_time * time_mult
 
 
+## Harvest time for a PLANTED cell: the plant type's effective time × the
+## fertilizer the crop was planted with (if any). Use this for anything tied to
+## a specific tile (progress, ready checks, countdowns).
+func get_cell_harvest_time(cell) -> float:
+	if not (cell is Dictionary) or not cell.has("plant_type"):
+		return 0.0
+	var t := get_effective_harvest_time(int(cell["plant_type"]))
+	if cell.has("fert_k"):
+		t *= FertilizerData.time_mult(int(cell["fert_k"]), int(cell.get("fert_t", 0)))
+	return t
+
+
+## ── Fertilizer (Seed Shop extra) ─────────────────────────────────
+## soil[garden_index] = { "r,c": {"k": kind, "t": tier, "u": uses_left} }.
+## Keyed by garden INDEX (0/1), not active/stash, so switching gardens needs no
+## swap. One bag treats a whole row: every tile gets FertilizerData
+## .GARDEN_USES_PER_TILE charges, and each crop planted there uses one (the crop
+## keeps the bonus in its cell as fert_k / fert_t until harvested).
+var soil: Dictionary = {0: {}, 1: {}}
+
+func _soil_map(garden_idx: int) -> Dictionary:
+	if not soil.has(garden_idx) or not (soil[garden_idx] is Dictionary):
+		soil[garden_idx] = {}
+	return soil[garden_idx]
+
+static func _soil_key(row: int, col: int) -> String:
+	return "%d,%d" % [row, col]
+
+## Soil fertilizer on a tile of the garden being viewed, or {}.
+func get_soil(row: int, col: int) -> Dictionary:
+	var m := _soil_map(active_garden)
+	var e = m.get(_soil_key(row, col), {})
+	return e if e is Dictionary else {}
+
+## Darkest fertilizer kind showing on a tile (soil charges or the growing crop's
+## own fertilizer), or -1 for plain soil. Drives the soil tint.
+func get_tint_kind(row: int, col: int) -> int:
+	var k := -1
+	var s := get_soil(row, col)
+	if not s.is_empty():
+		k = int(s.get("k", -1))
+	if row >= 0 and row < garden_rows and col >= 0 and col < garden_cols:
+		var cell = grid[row][col]
+		if cell is Dictionary and cell.has("fert_k"):
+			k = maxi(k, int(cell["fert_k"]))
+	return k
+
+## Uses one bag on a whole row of the garden being viewed. Overwrites any soil
+## fertilizer already in that row. Returns { ok } or { ok=false, message }.
+func apply_fertilizer_row(row: int, bag_id: String) -> Dictionary:
+	if row < 0 or row >= garden_rows:
+		return {"ok": false, "message": "Pick a row in your garden."}
+	var p := FertilizerData.parse_id(bag_id)
+	var kind: int = int(p[0])
+	var tier: int = int(p[1])
+	if kind < 0:
+		return {"ok": false, "message": "Pick a fertilizer bag first."}
+	if not PlayerData.remove_fertilizer(bag_id, 1):
+		return {"ok": false, "message": "You don't have that fertilizer."}
+	var m := _soil_map(active_garden)
+	for c in range(garden_cols):
+		m[_soil_key(row, c)] = {"k": kind, "t": tier, "u": FertilizerData.GARDEN_USES_PER_TILE}
+	save_data()
+	garden_updated.emit()
+	return {"ok": true}
+
+## Moves one soil charge into a freshly planted cell.
+func _attach_soil(row: int, col: int, cell: Dictionary) -> void:
+	var m := _soil_map(active_garden)
+	var key := _soil_key(row, col)
+	if not m.has(key) or not (m[key] is Dictionary):
+		return
+	var e: Dictionary = m[key]
+	cell["fert_k"] = int(e.get("k", 0))
+	cell["fert_t"] = int(e.get("t", 1))
+	var uses := int(e.get("u", 1)) - 1
+	if uses <= 0:
+		m.erase(key)
+	else:
+		e["u"] = uses
+
+
 func set_auto_select_next_seed(enabled: bool) -> void:
 	if auto_select_next_seed != enabled:
 		auto_select_next_seed = enabled
@@ -164,16 +247,19 @@ func set_auto_select_next_seed(enabled: bool) -> void:
 ## Crops produced by one harvest: base 1 plus the Seed Shop (Business District)
 ## yield bonus, plus a chance of a double yield from the Blue Stone Necklace
 ## (JewelryBonus.double_crop_chance()). LOCAL only.
-func _harvest_qty(plant_type: int) -> int:
+func _harvest_qty(plant_type: int, cell = null) -> int:
 	var qty := 1
 	if get_node_or_null("/root/BusinessDistrict") != null:
 		qty += BusinessDistrict.harvest_yield_bonus(plant_type)
 	## Double-crop chance = Blue Stone Necklace + Sparkling Grape Juice recipe
-	## boost (additive chances), one extra crop on a hit.
+	## boost + the crop's Premium/Ultra fertilizer (additive chances), one extra
+	## crop on a hit.
 	var dbl_chance := 0.0
 	if get_node_or_null("/root/JewelryBonus") != null:
 		dbl_chance += JewelryBonus.double_crop_chance()
 	dbl_chance += PlayerData.boost_value("double_crop_chance")
+	if cell is Dictionary and cell.has("fert_k"):
+		dbl_chance += FertilizerData.double_chance(int(cell["fert_k"]), int(cell.get("fert_t", 0)))
 	if dbl_chance > 0.0 and randf() < dbl_chance:
 		qty += 1
 	## Summer Melon Salad recipe boost: "Bountiful Yield" grants +1 guaranteed
@@ -414,10 +500,13 @@ func plant_seed(row: int, col: int, plant_type: int, defer: bool = false) -> boo
 		return false
 
 	seeds[plant_type] = seeds.get(plant_type, 0) - 1
-	grid[row][col] = {
+	var new_cell := {
 		"plant_type": plant_type,
 		"plant_time": TrustedClock.now(),
 	}
+	## Fertilized soil hands one charge to this crop (bonus lasts until harvest).
+	_attach_soil(row, col, new_cell)
+	grid[row][col] = new_cell
 	## defer=true (bulk auto-plant): skip the per-cell disk save, the full-grid
 	## "garden full" achievement scan, and the signal. The caller batches these
 	## with plant_seed_flush() once at the end to avoid a multi-second freeze.
@@ -495,7 +584,7 @@ func get_growth_progress(row: int, col: int) -> float:
 	if def.is_empty():
 		return -1.0
 	var elapsed: float = TrustedClock.now() - float(cell["plant_time"])
-	var effective_time := get_effective_harvest_time(cell["plant_type"])
+	var effective_time := get_cell_harvest_time(cell)
 	if effective_time <= 0.0:
 		return -1.0
 	return clampf(elapsed / effective_time, 0.0, 1.0)
@@ -519,7 +608,7 @@ func is_harvestable(row: int, col: int) -> bool:
 func is_cell_harvestable(cell) -> bool:
 	if not (cell is Dictionary) or not cell.has("plant_type"):
 		return false
-	var effective_time := get_effective_harvest_time(int(cell["plant_type"]))
+	var effective_time := get_cell_harvest_time(cell)
 	if effective_time <= 0.0:
 		return false
 	return TrustedClock.now() - float(cell.get("plant_time", 0.0)) >= effective_time
@@ -612,8 +701,9 @@ func harvest(row: int, col: int) -> int:
 	## based on the crop's base reward (no prestige), so leveling is unaffected.
 	var base_reward: int = def.get("reward", 0)
 	grid[row][col] = null
-	## Seed Shop (Business District) yields extra crops per harvest.
-	var hq := _harvest_qty(plant_type)
+	## Seed Shop (Business District) yields extra crops per harvest; the crop's
+	## fertilizer can add a double harvest.
+	var hq := _harvest_qty(plant_type, cell)
 	PlayerData.add_crop_by_plant_type(plant_type, hq)
 	_roll_watermelon_wonderstone(plant_type, hq)
 	save_data()
@@ -656,7 +746,7 @@ func harvest_batch(cells: Array) -> Dictionary:
 		## The Seed Shop (Business District) adds extra crops per harvest.
 		## defer=true: the batch does a single PlayerData.save_data() below, so
 		## we skip the per-cell disk write that used to cause the harvest freeze.
-		var hq := _harvest_qty(plant_type)
+		var hq := _harvest_qty(plant_type, cell)
 		PlayerData.add_crop_by_plant_type(plant_type, hq, true)
 		_roll_watermelon_wonderstone(plant_type, hq)
 		total_base_reward += base_reward
@@ -755,7 +845,7 @@ func roll_hare_heist() -> bool:
 				continue
 			var plant_type: int = int(cell["plant_type"])
 			grid[r][c] = null
-			var qty: int = _harvest_qty(plant_type)
+			var qty: int = _harvest_qty(plant_type, cell)
 			pending_heist[plant_type] = int(pending_heist.get(plant_type, 0)) + qty
 			stolen_any = true
 	if stolen_any:
@@ -895,6 +985,10 @@ func save_data() -> void:
 	config.set_value("heist", "pending", heist_data)
 	config.set_value("heist", "last_end", last_heist_end)
 
+	## Fertilized soil, per garden index.
+	config.set_value("fertilizer", "soil0", _soil_map(0))
+	config.set_value("fertilizer", "soil1", _soil_map(1))
+
 	config.save(SAVE_PATH)
 
 
@@ -943,6 +1037,18 @@ func load_data() -> void:
 			var q := int(heist_data[key])
 			if q > 0:
 				pending_heist[int(key)] = q
+
+	## Fertilized soil (per garden index).
+	soil = {0: {}, 1: {}}
+	for gi in [0, 1]:
+		var sd = config.get_value("fertilizer", "soil%d" % gi, {})
+		if sd is Dictionary:
+			var m: Dictionary = {}
+			for key in sd:
+				var e = sd[key]
+				if e is Dictionary and int(e.get("u", 0)) > 0 and FertilizerData.is_valid_kind(int(e.get("k", -1))):
+					m[str(key)] = {"k": int(e["k"]), "t": clampi(int(e.get("t", 1)), 1, FertilizerData.MAX_TIER), "u": int(e["u"])}
+			soil[gi] = m
 
 	## Check if seed shop needs refresh
 	_check_seed_shop_refresh()

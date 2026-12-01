@@ -26,6 +26,7 @@ const SCREEN_PARENTS := {
 	"lucky_loot": "business_extras",          ## Mini-Games
 	"bank_investments": "business_extras",    ## Investments
 	"wood_splitting": "business_extras",      ## Carpenter's Shop
+	"fertilizer": "business_extras",          ## Seed Shop
 	"setup": "games",
 	"prep": "setup",
 	"battle": "prep",
@@ -92,6 +93,7 @@ const SCREEN_PATHS: Dictionary = {
 	"business_extras": "res://scenes/screens/business_extras_screen.tscn",
 	"bank_investments": "res://scenes/screens/bank_investments_screen.tscn",
 	"wood_splitting": "res://scenes/screens/wood_splitting_screen.tscn",
+	"fertilizer": "res://scenes/screens/fertilizer_screen.tscn",
 	"deep_mine": "res://scenes/screens/deep_mine_screen.tscn",
 	"workshop": "res://scenes/screens/workshop_screen.tscn",
 	"guilds": "res://scenes/screens/guilds_screen.tscn",

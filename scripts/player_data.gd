@@ -613,6 +613,10 @@ const WONDERVESSEL_DEFS: Array[Dictionary] = [
 ## tier (int) -> count owned.
 var wonder_vessels: Dictionary = {}
 
+## Fertilizer bags (Seed Shop extra): "<kind>_<tier>" id -> count. Tradeable as
+## "fertilizer:<id>". Rules live in FertilizerData.
+var fertilizer_bags: Dictionary = {}
+
 ## Items that can NEVER be placed in a WonderVessel (unique / special).
 const VESSEL_EXCLUDED_KEYS := ["tool:tractor", "item:excavator", "item:benjamin_gun"]
 
@@ -1482,6 +1486,8 @@ func market_count_owned(item_key: String) -> int:
 			return wonderstone_count if id == "wonderstone" else 0
 		"vessel":
 			return get_vessel_count(int(id)) if id.is_valid_int() else 0
+		"fertilizer":
+			return get_fertilizer_count(id)
 	return 0
 
 ## Remaining LOCAL storage space for an item key, or -1 if the category is
@@ -1584,6 +1590,12 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 			wonder_vessels[vt] = get_vessel_count(vt) - qty
 			if wonder_vessels[vt] <= 0:
 				wonder_vessels.erase(vt)
+		"fertilizer":
+			if get_fertilizer_count(id) < qty:
+				return false
+			fertilizer_bags[id] = get_fertilizer_count(id) - qty
+			if int(fertilizer_bags[id]) <= 0:
+				fertilizer_bags.erase(id)
 		_:
 			return false
 	save_data()
@@ -1664,6 +1676,10 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 				return false
 			var vt := int(id)
 			wonder_vessels[vt] = get_vessel_count(vt) + qty
+		"fertilizer":
+			if not FertilizerData.is_valid_id(id):
+				return false
+			fertilizer_bags[id] = get_fertilizer_count(id) + qty
 		_:
 			return false
 	save_data()
@@ -2083,6 +2099,35 @@ func get_vessel_def(tier: int) -> Dictionary:
 
 func get_vessel_count(tier: int) -> int:
 	return int(wonder_vessels.get(tier, 0))
+
+## ── Fertilizer bag helpers ──────────────────────────────────────
+func get_fertilizer_count(bag_id: String) -> int:
+	return int(fertilizer_bags.get(bag_id, 0))
+
+func add_fertilizer(bag_id: String, qty: int = 1) -> void:
+	if qty <= 0 or not FertilizerData.is_valid_id(bag_id):
+		return
+	fertilizer_bags[bag_id] = get_fertilizer_count(bag_id) + qty
+	save_data()
+	data_changed.emit()
+
+func remove_fertilizer(bag_id: String, qty: int = 1) -> bool:
+	if qty <= 0 or get_fertilizer_count(bag_id) < qty:
+		return false
+	fertilizer_bags[bag_id] = get_fertilizer_count(bag_id) - qty
+	if int(fertilizer_bags[bag_id]) <= 0:
+		fertilizer_bags.erase(bag_id)
+	save_data()
+	data_changed.emit()
+	return true
+
+## Owned bag ids, sorted by kind then tier.
+func owned_fertilizer_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in FertilizerData.all_ids():
+		if get_fertilizer_count(id) > 0:
+			out.append(id)
+	return out
 
 func add_vessel(tier: int, qty: int = 1) -> void:
 	if qty <= 0 or get_vessel_def(tier).is_empty():
@@ -3916,6 +3961,7 @@ func save_data() -> void:
 	config.set_value("items", "active_boosts", active_boosts)
 	config.set_value("items", "wonderstone_count", wonderstone_count)
 	config.set_value("items", "wonder_vessels", wonder_vessels)
+	config.set_value("items", "fertilizer_bags", fertilizer_bags)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4211,6 +4257,13 @@ func load_data() -> void:
 			var vc = loaded_vessels[key]
 			if (vc is int or vc is float) and int(vc) > 0:
 				wonder_vessels[int(key)] = int(vc)
+	fertilizer_bags.clear()
+	var loaded_fert = config.get_value("items", "fertilizer_bags", {})
+	if loaded_fert is Dictionary:
+		for key in loaded_fert:
+			var fc = loaded_fert[key]
+			if (fc is int or fc is float) and int(fc) > 0 and FertilizerData.is_valid_id(str(key)):
+				fertilizer_bags[str(key)] = int(fc)
 
 	## Equipped jewelry slots. Only accept ids that are valid jewelry AND fit the
 	## slot (defensive against hand-edited/old saves).

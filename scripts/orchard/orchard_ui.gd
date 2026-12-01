@@ -20,6 +20,10 @@ var _info_dialog: AcceptDialog = null
 
 var _selected_sapling: int = -1  ## Currently selected TreeType or -1
 var _shovel_mode: bool = false
+## Fertilizer picker (Seed Shop extra). "" = not fertilizing.
+var _fert_row: HBoxContainer = null
+var _fert_dd: OptionButton = null
+var _fert_selected: String = ""
 var _auto_next_sapling_enabled: bool = false
 
 var _status_label: Label = null
@@ -152,6 +156,24 @@ func _build_ui() -> void:
 	_tool_status_label.modulate = Color(0.9, 0.9, 0.5)
 	add_child(_tool_status_label)
 
+	## Fertilizer row: pick a bag, then tap an EMPTY space. The tree planted
+	## there keeps the boost for life. Hidden when you own no fertilizer.
+	_fert_row = HBoxContainer.new()
+	_fert_row.add_theme_constant_override("separation", 6)
+	_fert_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(_fert_row)
+	var fert_lbl := Label.new()
+	fert_lbl.text = "🧪 Fertilizer:"
+	fert_lbl.add_theme_font_size_override("font_size", 12)
+	_fert_row.add_child(fert_lbl)
+	_fert_dd = OptionButton.new()
+	_fert_dd.add_theme_font_size_override("font_size", 11)
+	_fert_dd.custom_minimum_size = Vector2(230, 40)
+	_fert_dd.clip_text = true
+	_fert_dd.item_selected.connect(_on_fert_selected)
+	_fert_row.add_child(_fert_dd)
+	_rebuild_fert_dd()
+
 	## Auto-Plant row: [rows picker] [Auto-Plant button] (visible only when
 	## prestige level > 0). The picker lets the player plant fewer rows than
 	## they've unlocked; the choice is remembered.
@@ -244,6 +266,7 @@ func _rebuild_all() -> void:
 	## each row in place and does a final full pass when it finishes.
 	if _is_harvesting or _is_auto_planting:
 		return
+	_rebuild_fert_dd()
 	_rebuild_sapling_bar()
 	var expected_children := Orchard.orchard_rows * Orchard.orchard_cols
 	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != Orchard.orchard_cols:
@@ -253,6 +276,39 @@ func _rebuild_all() -> void:
 	_update_expand_buttons()
 	_update_tool_status()
 	_refresh_auto_plant_btn()
+
+
+## Fills the fertilizer picker with owned bags. Item 0 = "Off". Bag ids ride in
+## item metadata. Keeps the current selection if it's still owned.
+func _rebuild_fert_dd() -> void:
+	if _fert_dd == null:
+		return
+	var owned := PlayerData.owned_fertilizer_ids()
+	if _fert_selected != "" and not owned.has(_fert_selected):
+		_fert_selected = ""
+	_fert_dd.clear()
+	_fert_dd.add_item("Off (plant / harvest normally)")
+	_fert_dd.set_item_metadata(0, "")
+	for id in owned:
+		_fert_dd.add_item("%s ×%d" % [FertilizerData.display_name_for_id(id), PlayerData.get_fertilizer_count(id)])
+		var idx := _fert_dd.item_count - 1
+		_fert_dd.set_item_metadata(idx, id)
+		_fert_dd.set_item_icon(idx, FertilizerData.get_icon_for_id(id))
+		if id == _fert_selected:
+			_fert_dd.select(idx)
+	if _fert_selected == "":
+		_fert_dd.select(0)
+	if _fert_row != null:
+		_fert_row.visible = not owned.is_empty()
+
+
+func _on_fert_selected(idx: int) -> void:
+	_fert_selected = str(_fert_dd.get_item_metadata(idx))
+	if _fert_selected != "":
+		var p := FertilizerData.parse_id(_fert_selected)
+		_status_label.text = "🧪 Tap an empty space to fertilize it (%s, for the life of the tree)." % FertilizerData.effect_text(int(p[0]), int(p[1]))
+	else:
+		_status_label.text = "Fertilizer off."
 
 
 func _on_auto_next_sapling_toggled(toggled_on: bool) -> void:
@@ -454,11 +510,16 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 
 	btn.text = ""
 
+	## Fertilized spaces show darker soil (3 shades: Basic / Premium / Ultra).
+	var tint_kind := Orchard.get_tint_kind(row, col)
+	var soil_tint := FertilizerData.soil_tint(tint_kind) if tint_kind >= 0 else Color(1, 1, 1)
+
 	if cell == null:
 		## Empty plot — use farmland sprite
 		if farmland_tex:
 			var style := StyleBoxTexture.new()
 			style.texture = farmland_tex
+			style.modulate_color = soil_tint
 			btn.add_theme_stylebox_override("normal", style)
 			btn.add_theme_stylebox_override("hover", style)
 			btn.add_theme_stylebox_override("pressed", style)
@@ -476,6 +537,10 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		for child in btn.get_children():
 			child.queue_free()
 		var empty_tip := "Empty Orchard Plot — Tap with a sapling selected to plant."
+		var soil := Orchard.get_soil(row, col)
+		if not soil.is_empty():
+			empty_tip += "\n🧪 %s — the tree planted here keeps it for life." % \
+				FertilizerData.display_name(int(soil.get("k", 0)), int(soil.get("t", 1)))
 		if btn.tooltip_text != empty_tip:
 			btn.tooltip_text = empty_tip
 		return
@@ -555,8 +620,9 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if farmland_tex:
 		var style := StyleBoxTexture.new()
 		style.texture = farmland_tex
+		style.modulate_color = soil_tint
 		if harvestable:
-			style.modulate_color = Color(1.1, 1.2, 0.9)
+			style.modulate_color = soil_tint * Color(1.1, 1.2, 0.9)
 		btn.add_theme_stylebox_override("normal", style)
 		btn.add_theme_stylebox_override("hover", style)
 		btn.add_theme_stylebox_override("pressed", style)
@@ -633,6 +699,10 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		"Total grown: %d %s over %.1f days" % [total_produced, fruit_name, age_days],
 		"Ready to harvest: %d %s" % [available_fruit, fruit_name],
 	]
+	if cell.has("fert_k"):
+		var fk := int(cell["fert_k"])
+		var ft := int(cell.get("fert_t", 1))
+		tooltip_lines.append("🧪 %s: %s" % [FertilizerData.display_name(fk, ft), FertilizerData.effect_text(fk, ft)])
 	var new_tooltip := "\n".join(tooltip_lines)
 	if btn.tooltip_text != new_tooltip:
 		btn.tooltip_text = new_tooltip
@@ -725,6 +795,20 @@ func _on_cell_pressed(row: int, col: int) -> void:
 
 	var cell = Orchard.grid[row][col]
 
+	## Case 0: Fertilizer mode — treat an empty space.
+	if _fert_selected != "":
+		var res: Dictionary = Orchard.apply_fertilizer(row, col, _fert_selected)
+		if res.get("ok", false):
+			_status_label.text = "🧪 Space fertilized with %s. Plant a sapling here to keep it for the tree's whole life." % \
+				FertilizerData.display_name_for_id(_fert_selected)
+			if PlayerData.get_fertilizer_count(_fert_selected) <= 0:
+				_fert_selected = ""
+			_rebuild_fert_dd()
+			_refresh_grid_visuals()
+		else:
+			_status_label.text = str(res.get("message", "Couldn't fertilize."))
+		return
+
 	## Case 1: Shovel Mode
 	if _shovel_mode:
 		if cell != null and not cell.get("is_stump", false):
@@ -766,6 +850,8 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		var res := Orchard.harvest_tree(row, col)
 		if res["count"] > 0:
 			_status_label.text = "Harvested %d %s!" % [res["count"], res["name"]]
+			if bool(res.get("doubled", false)):
+				_status_label.text += " 🧪 Fertilizer doubled it!"
 			coins_changed.emit()
 	else:
 		var stage := Orchard.get_growth_stage(row, col)
