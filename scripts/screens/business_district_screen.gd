@@ -505,7 +505,7 @@ func _on_deposit(slot: int, shop_id: String, item_key: String, qty: int) -> void
 
 func _on_change_shop(slot: int) -> void:
 	## Clearing the slot returns it to the empty/dropdown state so the player can
-	## pick a new shop. This starts the 72h lock (see assign_shop).
+	## pick a new shop right away. Only placing a shop starts the 72h lock.
 	var res: Dictionary = BusinessDistrict.assign_shop(slot, "")
 	if not res.get("ok", false):
 		_status.text = _assign_error(str(res.get("error", "")))

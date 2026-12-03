@@ -219,11 +219,13 @@ func assign_shop(slot: int, shop_id: String) -> Dictionary:
 	if is_slot_locked(slot):
 		return { "ok": false, "error": "slot_locked" }
 
-	## Clearing a slot.
+	## Clearing a slot. The 72h lock only applies after PUTTING a shop in, so
+	## emptying a slot leaves it free to fill right away (clearing is itself
+	## only possible once the placement lock has run out — checked above).
 	if shop_id == "":
 		if slots[slot] != "":
 			slots[slot] = ""
-			slot_changed_at[slot] = TrustedClock.now()
+			slot_changed_at[slot] = 0.0
 			save_data()
 			business_updated.emit()
 		return { "ok": true }
@@ -360,6 +362,11 @@ func load_data() -> void:
 	if t is Array:
 		for i in range(mini(t.size(), SLOT_COUNT)):
 			slot_changed_at[i] = float(t[i])
+	## Older saves locked a slot after EMPTYING it too. An empty slot never
+	## carries a lock, so clear any leftover timer.
+	for i in range(SLOT_COUNT):
+		if str(slots[i]) == "":
+			slot_changed_at[i] = 0.0
 
 	carpenter_lock = int(config.get_value("carpenter", "lock", -1))
 	carpenter_employees = clampi(int(config.get_value("carpenter", "employees", 0)), 0, CARPENTER_EMPLOYEE_MAX)
