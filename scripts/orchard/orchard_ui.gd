@@ -1009,6 +1009,7 @@ func _on_auto_plant_pressed() -> void:
 
 	var planted := 0
 	var rows_done := 0
+	var fert_used := 0
 
 	for r in range(Orchard.orchard_rows):
 		if rows_done >= rows_to_fill:
@@ -1028,6 +1029,12 @@ func _on_auto_plant_pressed() -> void:
 			if Orchard.get_sapling_count(_selected_sapling) <= 0:
 				break
 			if Orchard.grid[r][c] == null:
+				## Fertilizer selected: 1 bag per space (skipped if the space is
+				## already fertilized). Stops when bags run out.
+				if _fert_selected != "" and PlayerData.get_fertilizer_count(_fert_selected) > 0 \
+						and Orchard.get_soil(r, c).is_empty():
+					if bool(Orchard.apply_fertilizer(r, c, _fert_selected, true).get("ok", false)):
+						fert_used += 1
 				## defer=true: no per-cell save/emit; flushed once at the end.
 				if Orchard.plant_sapling(r, c, _selected_sapling, true):
 					planted += 1
@@ -1040,10 +1047,15 @@ func _on_auto_plant_pressed() -> void:
 
 	## Persist + signal + full-orchard achievement scan once for the batch.
 	Orchard.plant_sapling_flush()
+	if fert_used > 0:
+		PlayerData.save_data()   ## bag removals were deferred during the sweep
+		PlayerData.data_changed.emit()
 
 	if planted > 0:
 		var def := Orchard.get_tree_def(_selected_sapling)
 		_status_label.text = "Auto-planted %d %s Saplings!" % [planted, def.get("fruit_name", "saplings")]
+		if fert_used > 0:
+			_status_label.text += " 🧪 Used %d fertilizer bag%s." % [fert_used, "" if fert_used == 1 else "s"]
 		if Orchard.get_sapling_count(_selected_sapling) <= 0:
 			_advance_to_next_sapling_if_needed()
 		else:

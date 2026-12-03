@@ -107,6 +107,9 @@ var _stash_grid: Array = []
 
 func _ready() -> void:
 	load_data()
+	## Catch up gardens that were already full (e.g. a full Garden 2 from before
+	## both gardens were checked). Deferred so the Achievements autoload is ready.
+	call_deferred("check_full_garden_achievements")
 	## Periodic seed shop refresh check
 	var shop_timer := Timer.new()
 	shop_timer.wait_time = 60.0
@@ -203,7 +206,7 @@ func get_tint_kind(row: int, col: int) -> int:
 
 ## Uses one bag on a whole row of the garden being viewed. Overwrites any soil
 ## fertilizer already in that row. Returns { ok } or { ok=false, message }.
-func apply_fertilizer_row(row: int, bag_id: String) -> Dictionary:
+func apply_fertilizer_row(row: int, bag_id: String, defer: bool = false) -> Dictionary:
 	if row < 0 or row >= garden_rows:
 		return {"ok": false, "message": "Pick a row in your garden."}
 	var p := FertilizerData.parse_id(bag_id)
@@ -211,14 +214,27 @@ func apply_fertilizer_row(row: int, bag_id: String) -> Dictionary:
 	var tier: int = int(p[1])
 	if kind < 0:
 		return {"ok": false, "message": "Pick a fertilizer bag first."}
-	if not PlayerData.remove_fertilizer(bag_id, 1):
+	if not PlayerData.remove_fertilizer(bag_id, 1, defer):
 		return {"ok": false, "message": "You don't have that fertilizer."}
 	var m := _soil_map(active_garden)
 	for c in range(garden_cols):
 		m[_soil_key(row, c)] = {"k": kind, "t": tier, "u": FertilizerData.GARDEN_USES_PER_TILE}
-	save_data()
-	garden_updated.emit()
+	## defer=true (auto-plant): the caller saves/emits once via plant_seed_flush().
+	if not defer:
+		save_data()
+		garden_updated.emit()
 	return {"ok": true}
+
+## True if any EMPTY tile in the row has no fertilizer charge yet — i.e. a new
+## bag would help the crops about to be planted there (used by auto-plant, so
+## it never wastes a bag on a row that's already treated).
+func row_needs_fertilizer(row: int) -> bool:
+	if row < 0 or row >= garden_rows:
+		return false
+	for c in range(garden_cols):
+		if grid[row][c] == null and get_soil(row, c).is_empty():
+			return true
+	return false
 
 ## Moves one soil charge into a freshly planted cell.
 func _attach_soil(row: int, col: int, cell: Dictionary) -> void:
@@ -452,6 +468,7 @@ func switch_garden(idx: int) -> bool:
 	_stash_cols = c
 	_stash_grid = g
 	active_garden = idx
+	check_full_garden_achievements()
 	garden_updated.emit()
 	return true
 
@@ -514,28 +531,8 @@ func plant_seed(row: int, col: int, plant_type: int, defer: bool = false) -> boo
 		return true
 	save_data()
 
-	## Check if the full 16×16 garden is completely filled (before emit to avoid re-entrancy)
-	if garden_rows >= MAX_ROWS and garden_cols >= MAX_COLS:
-		var all_filled := true
-		var first_type: int = -1
-		var all_same_type := true
-		for r in range(garden_rows):
-			for c in range(garden_cols):
-				if grid[r][c] == null:
-					all_filled = false
-					all_same_type = false
-					break
-				var cell_type: int = grid[r][c]["plant_type"]
-				if first_type == -1:
-					first_type = cell_type
-				elif cell_type != first_type:
-					all_same_type = false
-			if not all_filled:
-				break
-		if all_filled:
-			Achievements.record_garden_full()
-			if all_same_type and first_type >= 0:
-				Achievements.record_garden_full_single_crop(first_type)
+	## Full-garden achievements (before emit to avoid re-entrancy).
+	check_full_garden_achievements()
 
 	garden_updated.emit()
 	return true
@@ -548,17 +545,36 @@ func plant_seed_flush() -> void:
 	save_data()
 
 	## Full-garden achievement check (runs once, not per planted cell).
-	if garden_rows >= MAX_ROWS and garden_cols >= MAX_COLS:
+	check_full_garden_achievements()
+
+	garden_updated.emit()
+
+
+## Checks EVERY owned garden (Garden 1 and Garden 2, whichever is being viewed)
+## for the "full 16×16 garden" and "full of one crop" achievements. Unlocks are
+## one-time, so calling this often is harmless.
+func check_full_garden_achievements() -> void:
+	if get_node_or_null("/root/Achievements") == null:
+		return
+	for g in get_owned_gardens():
+		var rows: int = int(g["rows"])
+		var cols: int = int(g["cols"])
+		var g_grid: Array = g["grid"]
+		if rows < MAX_ROWS or cols < MAX_COLS:
+			continue
 		var all_filled := true
 		var first_type: int = -1
 		var all_same_type := true
-		for r in range(garden_rows):
-			for c in range(garden_cols):
-				if grid[r][c] == null:
+		for r in range(rows):
+			if r >= g_grid.size() or not (g_grid[r] is Array):
+				all_filled = false
+				break
+			for c in range(cols):
+				var cell = g_grid[r][c] if c < g_grid[r].size() else null
+				if not (cell is Dictionary) or not cell.has("plant_type"):
 					all_filled = false
-					all_same_type = false
 					break
-				var cell_type: int = grid[r][c]["plant_type"]
+				var cell_type: int = int(cell["plant_type"])
 				if first_type == -1:
 					first_type = cell_type
 				elif cell_type != first_type:
@@ -569,8 +585,6 @@ func plant_seed_flush() -> void:
 			Achievements.record_garden_full()
 			if all_same_type and first_type >= 0:
 				Achievements.record_garden_full_single_crop(first_type)
-
-	garden_updated.emit()
 
 
 ## Returns the growth progress of a cell (0.0 to 1.0). Returns -1 if empty.

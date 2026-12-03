@@ -804,6 +804,7 @@ func _on_auto_plant_pressed() -> void:
 
 	var planted := 0
 	var rows_done := 0
+	var fert_used := 0
 
 	for r in range(Garden.garden_rows):
 		if rows_done >= rows_to_fill:
@@ -818,6 +819,13 @@ func _on_auto_plant_pressed() -> void:
 			continue  ## Skip full rows, don't count against quota
 
 		rows_done += 1
+		## Fertilizer selected: treat this row (1 bag per row) before planting,
+		## unless its empty tiles are already fertilized. Stops when bags run out.
+		if _fert_selected != "" and Garden.get_seed_count(_selected_seed) > 0 \
+				and PlayerData.get_fertilizer_count(_fert_selected) > 0 \
+				and Garden.row_needs_fertilizer(r):
+			if bool(Garden.apply_fertilizer_row(r, _fert_selected, true).get("ok", false)):
+				fert_used += 1
 		var planted_this_row := false
 		for c in range(Garden.garden_cols):
 			if Garden.get_seed_count(_selected_seed) <= 0:
@@ -836,10 +844,15 @@ func _on_auto_plant_pressed() -> void:
 
 	## Persist + signal + achievement scan once for the whole batch.
 	Garden.plant_seed_flush()
+	if fert_used > 0:
+		PlayerData.save_data()   ## bag removals were deferred during the sweep
+		PlayerData.data_changed.emit()
 
 	if planted > 0:
 		var def := Garden.get_plant_def(_selected_seed)
 		_status_label.text = "Auto-planted %d %s!" % [planted, def.get("name", "seeds")]
+		if fert_used > 0:
+			_status_label.text += " 🧪 Used %d fertilizer bag%s." % [fert_used, "" if fert_used == 1 else "s"]
 		if Garden.get_seed_count(_selected_seed) <= 0:
 			_advance_to_next_seed_if_needed()
 		else:

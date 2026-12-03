@@ -589,7 +589,7 @@ func get_tint_kind(row: int, col: int) -> int:
 	return int(s.get("k", -1)) if not s.is_empty() else -1
 
 ## Uses one bag on an EMPTY space. Returns { ok } or { ok=false, message }.
-func apply_fertilizer(row: int, col: int, bag_id: String) -> Dictionary:
+func apply_fertilizer(row: int, col: int, bag_id: String, defer: bool = false) -> Dictionary:
 	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
 		return {"ok": false, "message": "Pick a space in your orchard."}
 	if grid[row][col] != null:
@@ -599,11 +599,13 @@ func apply_fertilizer(row: int, col: int, bag_id: String) -> Dictionary:
 		return {"ok": false, "message": "Pick a fertilizer bag first."}
 	if not get_soil(row, col).is_empty():
 		return {"ok": false, "message": "This space is already fertilized."}
-	if not PlayerData.remove_fertilizer(bag_id, 1):
+	if not PlayerData.remove_fertilizer(bag_id, 1, defer):
 		return {"ok": false, "message": "You don't have that fertilizer."}
 	soil[_soil_key(row, col)] = {"k": int(p[0]), "t": int(p[1])}
-	save_data()
-	orchard_updated.emit()
+	## defer=true (auto-plant): the caller saves/emits once via plant_sapling_flush().
+	if not defer:
+		save_data()
+		orchard_updated.emit()
 	return {"ok": true}
 
 ## Double-harvest roll for one harvest of a tree (Premium/Ultra fertilizer).
