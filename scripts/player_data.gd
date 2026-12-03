@@ -2111,14 +2111,16 @@ func add_fertilizer(bag_id: String, qty: int = 1) -> void:
 	save_data()
 	data_changed.emit()
 
-func remove_fertilizer(bag_id: String, qty: int = 1) -> bool:
+## defer=true (bulk auto-plant): skip the save/emit; the caller saves once.
+func remove_fertilizer(bag_id: String, qty: int = 1, defer: bool = false) -> bool:
 	if qty <= 0 or get_fertilizer_count(bag_id) < qty:
 		return false
 	fertilizer_bags[bag_id] = get_fertilizer_count(bag_id) - qty
 	if int(fertilizer_bags[bag_id]) <= 0:
 		fertilizer_bags.erase(bag_id)
-	save_data()
-	data_changed.emit()
+	if not defer:
+		save_data()
+		data_changed.emit()
 	return true
 
 ## Owned bag ids, sorted by kind then tier.
