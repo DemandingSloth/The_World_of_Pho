@@ -67,6 +67,11 @@ const FOUNDRY_OUTPUTS := {
 ## option VALUE (1/10/25 or the QTY_MAX sentinel 1_000_000). Defaults to 1.
 var last_saw_qty: int = 1
 var last_foundry_qty: int = 1
+## Remembered "Fill Even" checkbox ticks (saved): gem_type / raw_id -> bool.
+## The Workshop screen edits these dicts directly (shared references), so they
+## must be cleared in place, never reassigned.
+var saw_ticked: Dictionary = {}
+var foundry_ticked: Dictionary = {}
 
 var hourglass_used: int = 0              ## Clicks used in the current day
 var hourglass_day: int = -1              ## Day index the counter applies to
@@ -623,6 +628,8 @@ func save_data() -> void:
 	config.set_value("hourglass", "day", hourglass_day)
 	config.set_value("ui", "last_saw_qty", last_saw_qty)
 	config.set_value("ui", "last_foundry_qty", last_foundry_qty)
+	config.set_value("ui", "saw_ticked", saw_ticked)
+	config.set_value("ui", "foundry_ticked", foundry_ticked)
 	config.save(SAVE_PATH)
 
 
@@ -659,4 +666,15 @@ func load_data() -> void:
 	hourglass_day = int(config.get_value("hourglass", "day", -1))
 	last_saw_qty = int(config.get_value("ui", "last_saw_qty", 1))
 	last_foundry_qty = int(config.get_value("ui", "last_foundry_qty", 1))
+	_load_ticks(saw_ticked, config.get_value("ui", "saw_ticked", {}))
+	_load_ticks(foundry_ticked, config.get_value("ui", "foundry_ticked", {}))
 	_roll_over_hourglass_day()
+
+
+## Fills a remembered-ticks dict IN PLACE (the screen holds a reference to it).
+func _load_ticks(target: Dictionary, saved) -> void:
+	target.clear()
+	if saved is Dictionary:
+		for k in saved:
+			if bool(saved[k]):
+				target[str(k)] = true
