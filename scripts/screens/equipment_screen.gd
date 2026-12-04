@@ -121,6 +121,7 @@ func _build_owned_section() -> void:
 	for jid in PlayerData.jewelry_ids():
 		if PlayerData.is_horseshoe_id(jid):
 			continue  ## horseshoes equip to horses, not here
+		## Sellable list = inventory only (gallery pieces can't be sold).
 		if PlayerData.get_jewelry_count(jid) > 0:
 			owned.append(jid)
 
@@ -227,6 +228,9 @@ func _on_sell_pressed(jid: String) -> void:
 	if qty <= 0:
 		return
 	var payout := qty * PlayerData.get_jewelry_sell_value(jid)
+	var jname := str(PlayerData.get_jewelry_def(jid).get("name", jid))
+	if not await SellConfirm.ask(self, SellConfirm.text_for(qty, jname, payout)):
+		return
 	## sell_jewelry pays coins + XP, unequips a sold-out piece, and emits
 	## data_changed (which rebuilds this screen).
 	if PlayerData.sell_jewelry(jid, qty):
@@ -256,7 +260,7 @@ func _make_slot_row(slot: String) -> Control:
 		status.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	else:
 		var def := PlayerData.get_jewelry_def(equipped_id)
-		var held := PlayerData.get_jewelry_count(equipped_id)
+		var held := PlayerData.get_jewelry_bonus_count(equipped_id)
 		var lvl := JewelryBonus.level_for_count(held)
 		var pct := int(round(JewelryBonus.pct_for_level(lvl)))
 		status.text = "%s — Lv.%d (%s +%d%%)  ·  held: %s" % [
@@ -282,7 +286,7 @@ func _make_slot_row(slot: String) -> Control:
 		var jid: String = candidates[i]
 		var cdef := PlayerData.get_jewelry_def(jid)
 		opt.add_item("%s (%s)" % [str(cdef.get("name", jid)),
-			PlayerData.format_number(PlayerData.get_jewelry_count(jid))], i + 1)
+			PlayerData.format_number(PlayerData.get_jewelry_bonus_count(jid))], i + 1)
 		opt.set_item_metadata(i + 1, jid)
 		if jid == equipped_id:
 			sel_idx = i + 1
@@ -327,7 +331,7 @@ func _candidates_for_slot(slot: String) -> Array:
 	var out: Array = []
 	var equipped := PlayerData.equipped_jewelry()
 	for jid in PlayerData.jewelry_ids():
-		if PlayerData.get_jewelry_count(jid) <= 0:
+		if PlayerData.get_jewelry_bonus_count(jid) <= 0:
 			continue
 		## Horseshoes carry jewelry:true (for the guild produce/sell loop) but
 		## equip to a HORSE, not the personal ring/necklace/misc slots — skip them.

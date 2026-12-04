@@ -155,7 +155,7 @@ func fraction_for_bonus(bonus_id: String) -> float:
 		var def := PlayerData.get_jewelry_def(item_id)
 		if str(def.get("bonus", "")) != bonus_id:
 			continue
-		var count := PlayerData.get_jewelry_count(item_id)
+		var count := PlayerData.get_jewelry_bonus_count(item_id)
 		if count <= 0:
 			continue
 		total += fraction_for_level(level_for_count(count))
@@ -175,7 +175,7 @@ func level_for_bonus(bonus_id: String) -> int:
 		var def := PlayerData.get_jewelry_def(item_id)
 		if str(def.get("bonus", "")) != bonus_id:
 			continue
-		best = maxi(best, level_for_count(PlayerData.get_jewelry_count(item_id)))
+		best = maxi(best, level_for_count(PlayerData.get_jewelry_bonus_count(item_id)))
 	return best
 
 
@@ -267,7 +267,7 @@ func _horse_fraction_for_item(item_id: String) -> float:
 	for slot in ["ring", "necklace", "misc"]:
 		if str(PlayerData.equipped_jewelry()[slot]) != item_id:
 			continue
-		var count := PlayerData.get_jewelry_count(item_id)
+		var count := PlayerData.get_jewelry_bonus_count(item_id)
 		if count <= 0:
 			return 0.0
 		return fraction_for_level(level_for_count(count))
@@ -286,13 +286,13 @@ func horse_life_cap_multiplier() -> float:
 
 ## Owned-count LEVEL (0..10) of the emerald across-the-board horse buff.
 func horse_stat_level() -> int:
-	return level_for_count(PlayerData.get_jewelry_count("emerald_necklace")) \
+	return level_for_count(PlayerData.get_jewelry_bonus_count("emerald_necklace")) \
 		if _horse_fraction_for_item("emerald_necklace") > 0.0 else 0
 
 
 ## Owned-count LEVEL (0..10) of the pink life-cap buff.
 func horse_life_cap_level() -> int:
-	return level_for_count(PlayerData.get_jewelry_count("pink_stone_necklace")) \
+	return level_for_count(PlayerData.get_jewelry_bonus_count("pink_stone_necklace")) \
 		if _horse_fraction_for_item("pink_stone_necklace") > 0.0 else 0
 
 

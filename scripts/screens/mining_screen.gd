@@ -379,6 +379,7 @@ func _on_mining_won() -> void:
 
 	# Track mining achievements
 	Achievements.record_mining_win(is_large)
+	Profiles.streak_result("mines_streak", true)
 	MissionBoard.on_expedition_complete()
 
 	# Award XP for mining success
@@ -404,6 +405,7 @@ func _on_mining_lost() -> void:
 	# counts when the safe-tiles prestige pre-reveals tiles at the start.
 	var player_digs: int = _mining_game.get_player_digs() if _mining_game != null and is_instance_valid(_mining_game) else 0
 	Achievements.record_mining_loss(player_digs)
+	Profiles.streak_result("mines_streak", false)
 
 
 ## ── Private: Post-game cleanup ───────────────────────────────────

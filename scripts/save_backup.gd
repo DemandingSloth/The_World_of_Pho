@@ -46,6 +46,8 @@ const SAVE_FILES := {
 	## Which horse-bet / cup-prize payouts were already credited, so a restore
 	## can't pay the same winnings twice.
 	"horse_bets": "user://horse_bets.cfg",
+	## Profile settings: which sections are shown to The Crowd + stable picks.
+	"profile": "user://profile_save.cfg",
 }
 
 ## Files that "Delete All Progress" must NOT touch. The online marketplace

@@ -230,9 +230,12 @@ func _on_chopped(clean: bool, ok_holder: Array) -> void:
 		PlayerData.add_item("timber", t)
 		_session_timber += t
 		_session_splits += 1
+		Profiles.record_best("timber_session", _session_timber)
+		Profiles.streak_result("clean_split_streak", true)
 		_set_status("🪓 Clean split! +%d Timber" % t, Color(0.5, 1.0, 0.5))
 	else:
 		_session_misses += 1
+		Profiles.streak_result("clean_split_streak", false)
 		_set_status("💥 Too crooked — the log shattered.", Color(0.95, 0.55, 0.35))
 	_refresh()
 

@@ -620,12 +620,75 @@ var fertilizer_bags: Dictionary = {}
 ## Items that can NEVER be placed in a WonderVessel (unique / special).
 const VESSEL_EXCLUDED_KEYS := ["tool:tractor", "item:excavator", "item:benjamin_gun"]
 
+## ── Display Gallery (profile) ───────────────────────────────────────────────
+## Safe storage shown on the player's profile: item_key -> qty. Items placed here
+## are REMOVED from their normal store, so they can't be sold, listed,
+## deposited or put in a WonderVessel. Jewelry and horseshoes in the gallery
+## still count toward their bonus (see get_jewelry_bonus_count), and may stay
+## equipped. Up to GALLERY_CAP_PER_ITEM of each item (the max-bonus count).
+const GALLERY_CAP_PER_ITEM := 1_000_000
+var gallery: Dictionary = {}
+
+## Trade items already added to this save but not yet acknowledged to the
+## server ([{key, qty}]). Saved with the inventory so a crash mid-claim can't
+## add the same items twice (see Trades.claim).
+var trade_pending_ack: Array = []
+
+func gallery_count(key: String) -> int:
+	return int(gallery.get(key, 0))
+
+## Gallery keys in a stable order (by display name).
+func gallery_keys() -> Array:
+	var keys: Array = gallery.keys()
+	keys.sort_custom(func(a, b): return ItemKeyRegistry.display_name(str(a)) < ItemKeyRegistry.display_name(str(b)))
+	return keys
+
+## Moves up to `qty` of `key` from inventory into the gallery. Returns
+## { ok, moved } or { ok=false, message }.
+func add_to_gallery(key: String, qty: int) -> Dictionary:
+	if qty <= 0:
+		return {"ok": false, "message": "Pick an amount."}
+	if not ItemKeyRegistry.is_tradeable(key):
+		return {"ok": false, "message": "That item can't go in the gallery."}
+	var room := GALLERY_CAP_PER_ITEM - gallery_count(key)
+	if room <= 0:
+		return {"ok": false, "message": "The gallery already holds the most of that item (%s)." % format_number(GALLERY_CAP_PER_ITEM)}
+	var n := mini(mini(qty, room), market_count_owned(key))
+	if n <= 0:
+		return {"ok": false, "message": "You don't have any of that item."}
+	if not market_remove_owned(key, n):
+		return {"ok": false, "message": "Couldn't move that item."}
+	gallery[key] = gallery_count(key) + n
+	save_data()
+	data_changed.emit()
+	return {"ok": true, "moved": n}
+
+## Moves up to `qty` of `key` from the gallery back to inventory.
+func remove_from_gallery(key: String, qty: int) -> Dictionary:
+	var n := mini(qty, gallery_count(key))
+	if n <= 0:
+		return {"ok": false, "message": "That item isn't in your gallery."}
+	if not market_add_owned(key, n):
+		return {"ok": false, "message": "Couldn't return that item."}
+	gallery[key] = gallery_count(key) - n
+	if int(gallery[key]) <= 0:
+		gallery.erase(key)
+	save_data()
+	data_changed.emit()
+	return {"ok": true, "moved": n}
+
+
 ## ── Jewelry count/add/remove (routes diamond_ring to its legacy counter) ─────
 
 func get_jewelry_count(item_id: String) -> int:
 	if item_id == "diamond_ring":
 		return diamond_ring_count
 	return int(jewelry.get(item_id, 0))
+
+## Count that drives jewelry/horseshoe BONUSES and equip rules: inventory plus
+## any held in the Display Gallery.
+func get_jewelry_bonus_count(item_id: String) -> int:
+	return get_jewelry_count(item_id) + gallery_count("item:%s" % item_id)
 
 
 func add_jewelry(item_id: String, qty: int = 1) -> void:
@@ -710,7 +773,7 @@ func equip_jewelry(slot: String, item_id: String) -> bool:
 
 	if not is_jewelry_id(item_id):
 		return false
-	if get_jewelry_count(item_id) <= 0:
+	if get_jewelry_bonus_count(item_id) <= 0:
 		return false
 
 	var st := jewelry_slot_type(item_id)
@@ -759,7 +822,7 @@ func prune_equipped_jewelry() -> void:
 	var changed := false
 	for slot in ["ring", "necklace", "misc"]:
 		var id := str(equipped_jewelry()[slot])
-		if id != "" and get_jewelry_count(id) <= 0:
+		if id != "" and get_jewelry_bonus_count(id) <= 0:
 			_set_equip_slot(slot, "")
 			changed = true
 	if changed:
@@ -3964,6 +4027,8 @@ func save_data() -> void:
 	config.set_value("items", "wonderstone_count", wonderstone_count)
 	config.set_value("items", "wonder_vessels", wonder_vessels)
 	config.set_value("items", "fertilizer_bags", fertilizer_bags)
+	config.set_value("items", "gallery", gallery)
+	config.set_value("items", "trade_pending_ack", trade_pending_ack)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4259,6 +4324,19 @@ func load_data() -> void:
 			var vc = loaded_vessels[key]
 			if (vc is int or vc is float) and int(vc) > 0:
 				wonder_vessels[int(key)] = int(vc)
+	trade_pending_ack = []
+	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
+	if loaded_ack is Array:
+		for e in loaded_ack:
+			if e is Dictionary and int(e.get("qty", 0)) > 0:
+				trade_pending_ack.append({"key": str(e.get("key", "")), "qty": int(e["qty"])})
+	gallery.clear()
+	var loaded_gal = config.get_value("items", "gallery", {})
+	if loaded_gal is Dictionary:
+		for key in loaded_gal:
+			var gq = loaded_gal[key]
+			if (gq is int or gq is float) and int(gq) > 0:
+				gallery[str(key)] = mini(int(gq), GALLERY_CAP_PER_ITEM)
 	fertilizer_bags.clear()
 	var loaded_fert = config.get_value("items", "fertilizer_bags", {})
 	if loaded_fert is Dictionary:

@@ -69,6 +69,9 @@ func _on_drop() -> void:
 	if not is_inside_tree():
 		return
 	var won: bool = bool(res.get("ok", false)) and bool(res.get("won", false))
+	## High score: consecutive claw wins (only plays that actually went through).
+	if bool(res.get("ok", false)):
+		Profiles.streak_result("claw_streak", won)
 	await _canvas.lift(won)
 	if not is_inside_tree():
 		return

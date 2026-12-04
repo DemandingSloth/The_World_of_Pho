@@ -672,8 +672,19 @@ func _on_sell_piece(piece_type: Piece.Type) -> void:
 	## array plus one save per tile, which froze the app on large stacks.
 	var to_sell := owned if qty == QTY_MAX else mini(qty, owned)
 	if to_sell > 0:
+		if not await _confirm_sale(ItemKeyRegistry.tile_key(piece_type), to_sell):
+			return
 		PlayerData.sell_tiles(piece_type, to_sell)
 	_rebuild_tiles_grid()
+
+
+## Asks "Sell N × Item for X coins?" before any sale back to the game.
+## Returns true if the player confirmed.
+func _confirm_sale(key: String, qty: int) -> bool:
+	var coins := -1
+	if get_node_or_null("/root/Profiles") != null:
+		coins = Profiles.sell_value(key) * qty
+	return await SellConfirm.ask(self, SellConfirm.text_for(qty, ItemKeyRegistry.display_name(key), coins))
 
 
 func _get_qty() -> int:
@@ -965,7 +976,9 @@ func _seed_sell_qty(owned: int) -> int:
 
 func _on_sell_seed(plant_type: int) -> void:
 	var qty := _seed_sell_qty(Garden.get_seed_count(plant_type))
-	if qty > 0 and PlayerData.sell_seed(plant_type, qty) > 0:
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.seed_key(plant_type), qty):
+		return
+	if PlayerData.sell_seed(plant_type, qty) > 0:
 		_rebuild_seed_shop()
 		_refresh_coins_label()
 
@@ -974,7 +987,10 @@ func _on_sell_sapling(tree_type: int) -> void:
 	if get_node_or_null("/root/Orchard") == null:
 		return
 	var qty := _seed_sell_qty(Orchard.get_sapling_count(tree_type))
-	if qty > 0 and Orchard.sell_sapling(tree_type, qty) > 0:
+	var skey := ItemKeyRegistry.sapling_key(str(Orchard.get_tree_def(tree_type).get("id", "")))
+	if qty <= 0 or not await _confirm_sale(skey, qty):
+		return
+	if Orchard.sell_sapling(tree_type, qty) > 0:
 		_rebuild_seed_shop()
 		_refresh_coins_label()
 
@@ -1144,7 +1160,9 @@ func _on_sell_tool(tool_id: int) -> void:
 	if qty == QTY_MAX:
 		qty = owned
 	qty = mini(qty, owned)
-	if qty > 0 and PlayerData.sell_tool(tool_id, qty) > 0:
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.tool_key(tool_id), qty):
+		return
+	if PlayerData.sell_tool(tool_id, qty) > 0:
 		_rebuild_tool_shop()
 		_refresh_coins_label()
 
@@ -1361,7 +1379,9 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 func _on_sell_jewelry(jid: String) -> void:
 	var owned := PlayerData.get_jewelry_count(jid)
 	var qty := _items_sell_qty(owned)
-	if qty > 0 and PlayerData.sell_jewelry(jid, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.item_key(jid), qty):
+		return
+	if PlayerData.sell_jewelry(jid, qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
@@ -1579,7 +1599,9 @@ func _render_crops_section(items_grid: Control) -> bool:
 
 func _on_sell_fruit(fruit_id: String) -> void:
 	var qty := _items_sell_qty(PlayerData.get_fruit_count(fruit_id))
-	if qty > 0 and PlayerData.sell_fruit(fruit_id, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.fruit_key(fruit_id), qty):
+		return
+	if PlayerData.sell_fruit(fruit_id, qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
@@ -1642,7 +1664,7 @@ func _render_presents_section(items_grid: Control) -> bool:
 func _on_sell_present(variant: int) -> void:
 	var owned := PlayerData.get_present_count(variant)
 	var qty := _items_sell_qty(owned)
-	if qty <= 0:
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.present_key(variant), qty):
 		return
 	var sold := 0
 	if qty >= owned:
@@ -1750,7 +1772,9 @@ func _make_icon_btn(tex: Texture2D) -> Button:
 func _on_sell_wonderstone() -> void:
 	var owned := PlayerData.get_wonderstone_count()
 	var qty := _items_sell_qty(owned)
-	if qty > 0 and PlayerData.sell_wonderstone(qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.material_key("wonderstone"), qty):
+		return
+	if PlayerData.sell_wonderstone(qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
@@ -1758,7 +1782,9 @@ func _on_sell_wonderstone() -> void:
 func _on_sell_vessel(tier: int) -> void:
 	var owned := PlayerData.get_vessel_count(tier)
 	var qty := _items_sell_qty(owned)
-	if qty > 0 and PlayerData.sell_vessel(tier, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.vessel_key(tier), qty):
+		return
+	if PlayerData.sell_vessel(tier, qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
@@ -1888,7 +1914,9 @@ func _on_use_recipe(rid: String) -> void:
 func _on_sell_recipe(rid: String) -> void:
 	var owned := PlayerData.get_recipe_count(rid)
 	var qty := _items_sell_qty(owned)
-	if qty > 0 and PlayerData.sell_recipe(rid, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.item_key(rid), qty):
+		return
+	if PlayerData.sell_recipe(rid, qty):
 		_rebuild_food_tab()
 		_refresh_coins_label()
 
@@ -2080,14 +2108,18 @@ func _apply_sort(list: Array, mode: int, name_fn: Callable, cost_fn: Callable, s
 
 func _on_sell_crop(crop_id: String) -> void:
 	var qty := _items_sell_qty(PlayerData.get_crop_count(crop_id))
-	if qty > 0 and PlayerData.sell_crop(crop_id, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.crop_key(crop_id), qty):
+		return
+	if PlayerData.sell_crop(crop_id, qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
 
 func _on_sell_item(item_id: String) -> void:
 	var qty := _items_sell_qty(PlayerData.get_item_count(item_id))
-	if qty > 0 and PlayerData.sell_item(item_id, qty):
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.resource_key(item_id), qty):
+		return
+	if PlayerData.sell_item(item_id, qty):
 		_rebuild_items_tab()
 		_refresh_coins_label()
 
@@ -2284,7 +2316,7 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 func _on_sell_gem(gem_type: String) -> void:
 	var owned := PlayerData.get_gem_count(gem_type)
 	var qty := _resolve_sell_qty(_gems_qty_dropdown, owned)
-	if qty <= 0:
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.gem_key(gem_type), qty):
 		return
 	var sold := 0
 	if qty >= owned:
@@ -2304,7 +2336,7 @@ func _on_sell_gem(gem_type: String) -> void:
 func _on_sell_polished_gem(gem_type: String) -> void:
 	var owned := PlayerData.get_polished_gem_count(gem_type)
 	var qty := _resolve_sell_qty(_gems_qty_dropdown, owned)
-	if qty <= 0:
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.polished_key(gem_type), qty):
 		return
 	var sold := 0
 	if qty >= owned:
