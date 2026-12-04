@@ -157,7 +157,7 @@ func _start_mining_expedition(w: int, h: int, mines: int) -> void:
 	_build_flag_button()
 
 	# Show magnify button if player owns any
-	var magnify_count := PlayerData.get_tool_count(PlayerData.ToolType.MAGNIFYING_GLASS)
+	var magnify_count := TieredTools.total_count(PlayerData.ToolType.MAGNIFYING_GLASS)
 	_build_magnify_button(magnify_count)
 
 	# Create and start the game
@@ -248,6 +248,10 @@ func _build_magnify_button(magnify_count: int) -> void:
 	_refresh_magnify_count_label(magnify_count)
 	row.add_child(_magnify_count_label)
 
+	## Bronze/Silver/Gold glass picker (shows only if you own tiered glasses).
+	_magnify_picker = TieredTools.make_picker(PlayerData.ToolType.MAGNIFYING_GLASS)
+	row.add_child(_magnify_picker)
+
 	# Hide entire row when count is 0 (no tools owned at all)
 	row.visible = magnify_count > 0
 
@@ -255,6 +259,9 @@ func _build_magnify_button(magnify_count: int) -> void:
 	var insert_idx := game_container.get_index() + 1
 	content_vbox.add_child(row)
 	content_vbox.move_child(row, insert_idx)
+
+
+var _magnify_picker: OptionButton = null
 
 
 func _refresh_magnify_count_label(count: int) -> void:
@@ -270,13 +277,18 @@ func _refresh_magnify_count_label(count: int) -> void:
 func _on_mining_use_magnify() -> void:
 	if _mining_game == null or not _mining_game.is_game_active():
 		return
-	if not PlayerData.consume_tool(PlayerData.ToolType.MAGNIFYING_GLASS):
+	## Uses the glass tier chosen in the picker (best owned by default).
+	var tier := TieredTools.pick_tier(PlayerData.ToolType.MAGNIFYING_GLASS)
+	if tier < 0 or not TieredTools.consume(PlayerData.ToolType.MAGNIFYING_GLASS, tier):
 		return
+	var area := TieredTools.magnify_size(tier)
+	_mining_game.magnify_size = area
 	_mining_game._magnify_mode = true
-	var remaining := PlayerData.get_tool_count(PlayerData.ToolType.MAGNIFYING_GLASS)
-	_magnify_btn.tooltip_text = "Magnifying Glass (%d left) — click a tile to reveal 3×3 area" % remaining
+	var remaining := TieredTools.total_count(PlayerData.ToolType.MAGNIFYING_GLASS)
+	_magnify_btn.tooltip_text = "Magnifying Glass (%d left)" % remaining
 	_refresh_magnify_count_label(remaining)
-	status_label.text = "Magnify active! Click a tile to reveal the 3×3 area around it."
+	status_label.text = "%s active! Tap a tile to reveal the %d×%d area around it." % [
+		TieredTools.display_name(PlayerData.ToolType.MAGNIFYING_GLASS, tier), area.x, area.y]
 	if remaining <= 0:
 		_magnify_btn.disabled = true
 
@@ -290,9 +302,11 @@ func _on_magnify_mode_changed(is_active: bool) -> void:
 		_magnify_btn.modulate = Color(0.5, 0.8, 1.0)
 		status_label.text = "🔍 Magnify active! Tap a tile to reveal the 3×3 area around it."
 	else:
-		var remaining := PlayerData.get_tool_count(PlayerData.ToolType.MAGNIFYING_GLASS)
+		var remaining := TieredTools.total_count(PlayerData.ToolType.MAGNIFYING_GLASS)
 		_magnify_btn.disabled = remaining <= 0
 		_magnify_btn.modulate = Color.WHITE
+		if _magnify_picker != null and is_instance_valid(_magnify_picker):
+			TieredTools.refresh_picker(_magnify_picker, PlayerData.ToolType.MAGNIFYING_GLASS)
 
 ## ── Private: Game completion handlers ────────────────────────────
 

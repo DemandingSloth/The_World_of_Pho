@@ -289,18 +289,36 @@ func _apply_tile_visual(btn: Button, row: int, col: int) -> void:
 func _update_info() -> void:
 	if _info_label == null:
 		return
-	var layers := DeepMine.get_layer_count()
-	var depth_per := DeepMine.get_dig_depth_per_action()
-	_info_label.text = "Grid %d×%d  |  Layers: %d  |  Dig depth: %d/tap" % [
-		DeepMine.mine_rows, DeepMine.mine_cols, layers, depth_per]
 	_update_shovel_label()
+	_update_info_after_pick()
 
 
 func _update_shovel_label() -> void:
 	if _shovel_label == null:
 		return
-	var shovels := PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL)
+	var shovels := TieredTools.total_count(PlayerData.ToolType.SHOVEL)
 	_shovel_label.text = "🪏 Shovels: %d" % shovels
+	## Tier picker beside the shovel count (only shows if you own tiered shovels).
+	if _shovel_picker == null or not is_instance_valid(_shovel_picker):
+		var parent := _shovel_label.get_parent()
+		if parent != null:
+			_shovel_picker = TieredTools.make_picker(PlayerData.ToolType.SHOVEL, func(): _update_info_after_pick())
+			parent.add_child(_shovel_picker)
+			parent.move_child(_shovel_picker, _shovel_label.get_index() + 1)
+	else:
+		TieredTools.refresh_picker(_shovel_picker, PlayerData.ToolType.SHOVEL)
+
+
+var _shovel_picker: OptionButton = null
+
+## Dig-depth text follows the chosen shovel tier.
+func _update_info_after_pick() -> void:
+	if _info_label == null:
+		return
+	var tier := TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
+	var depth := DeepMine.get_dig_depth_per_action() + TieredTools.extra_layers(maxi(tier, 0))
+	_info_label.text = "Grid %d×%d  |  Layers: %d  |  Dig depth: %d/tap" % [
+		DeepMine.mine_rows, DeepMine.mine_cols, DeepMine.get_layer_count(), depth]
 
 
 func _update_excavator_btn() -> void:
@@ -347,11 +365,12 @@ func _on_tile_pressed(row: int, col: int) -> void:
 
 	## A pickup tap collects an unearthed gem and consumes no shovel — only a
 	## fresh dig needs a shovel, so check shovels only when nothing is pending.
-	if not DeepMine.has_pending_gem(row, col) and PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL) <= 0:
+	if not DeepMine.has_pending_gem(row, col) and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
 		_status_label.text = "No shovels! Buy some at the Marketplace."
 		return
 
 	var result := DeepMine.dig_tile(row, col)
+	_update_shovel_label()
 	var action := str(result.get("action", "none"))
 	match action:
 		"pickup":

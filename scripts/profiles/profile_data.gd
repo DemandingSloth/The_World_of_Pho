@@ -152,6 +152,8 @@ func base_value(key: String) -> int:
 		"fertilizer":
 			## No shop buys bags; value them at 10 coins per suggested token.
 			return FertilizerData.suggested_tokens(id) * 10
+		"ttool":
+			return TieredTools.sell_value_for_id(id)
 	return 0
 
 ## COIN value of ONE unit at the price THIS player would get selling it back to

@@ -121,6 +121,9 @@ const TOOL_SHOP_POOL_MAX := 35
 var tool_shop_pool: Dictionary = {}  ## tool id (int) -> quantity
 var tool_shop_timestamp: float = 0.0
 var tools: Dictionary = {}           ## tool id (int) -> quantity owned
+## Bronze/Silver/Gold tools from the Miner's Source Forge: "<slug>_<tier>" ->
+## count (e.g. "shovel_2"). Rules live in TieredTools. Tradeable as "ttool:<id>".
+var tiered_tools: Dictionary = {}
 
 ## ── Items ───────────────────────────────────────────────────────
 const DIAMOND_RING_SELL_PRICE := 500_000
@@ -1551,6 +1554,8 @@ func market_count_owned(item_key: String) -> int:
 			return get_vessel_count(int(id)) if id.is_valid_int() else 0
 		"fertilizer":
 			return get_fertilizer_count(id)
+		"ttool":
+			return int(tiered_tools.get(id, 0))
 	return 0
 
 ## Remaining LOCAL storage space for an item key, or -1 if the category is
@@ -1659,6 +1664,14 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 			fertilizer_bags[id] = get_fertilizer_count(id) - qty
 			if int(fertilizer_bags[id]) <= 0:
 				fertilizer_bags.erase(id)
+		"ttool":
+			var tth := int(tiered_tools.get(id, 0))
+			if tth < qty:
+				return false
+			if tth - qty <= 0:
+				tiered_tools.erase(id)
+			else:
+				tiered_tools[id] = tth - qty
 		_:
 			return false
 	save_data()
@@ -1743,6 +1756,10 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 			if not FertilizerData.is_valid_id(id):
 				return false
 			fertilizer_bags[id] = get_fertilizer_count(id) + qty
+		"ttool":
+			if not TieredTools.is_valid_id(id):
+				return false
+			tiered_tools[id] = int(tiered_tools.get(id, 0)) + qty
 		_:
 			return false
 	save_data()
@@ -4029,6 +4046,7 @@ func save_data() -> void:
 	config.set_value("items", "fertilizer_bags", fertilizer_bags)
 	config.set_value("items", "gallery", gallery)
 	config.set_value("items", "trade_pending_ack", trade_pending_ack)
+	config.set_value("items", "tiered_tools", tiered_tools)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4324,6 +4342,13 @@ func load_data() -> void:
 			var vc = loaded_vessels[key]
 			if (vc is int or vc is float) and int(vc) > 0:
 				wonder_vessels[int(key)] = int(vc)
+	tiered_tools.clear()
+	var loaded_tt = config.get_value("items", "tiered_tools", {})
+	if loaded_tt is Dictionary:
+		for key in loaded_tt:
+			var tq = loaded_tt[key]
+			if (tq is int or tq is float) and int(tq) > 0 and TieredTools.is_valid_id(str(key)):
+				tiered_tools[str(key)] = int(tq)
 	trade_pending_ack = []
 	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
 	if loaded_ack is Array:

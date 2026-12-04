@@ -271,12 +271,15 @@ func dig_tile(row: int, col: int) -> Dictionary:
 	## Step 1: dig.
 	if not is_diggable(row, col):
 		return empty
-	if PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL) <= 0:
+	## Uses the shovel tier chosen in the tier picker (best owned by default).
+	## Bronze/Silver/Gold shovels dig +1/+2/+3 extra layers.
+	var shovel_tier := TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
+	if shovel_tier < 0:
 		return empty
-	if not PlayerData.consume_tool(PlayerData.ToolType.SHOVEL):
+	if not TieredTools.consume(PlayerData.ToolType.SHOVEL, shovel_tier):
 		return empty
 
-	var result := _dig_column(row, col, get_dig_depth_per_action())
+	var result := _dig_column(row, col, get_dig_depth_per_action() + TieredTools.extra_layers(shovel_tier))
 	result["action"] = "dig"
 	## Hold any unearthed gems as pending pickup rather than awarding them now.
 	var gems: Dictionary = result.get("gems", {})

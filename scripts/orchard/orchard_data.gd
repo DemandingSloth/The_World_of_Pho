@@ -962,7 +962,8 @@ func is_tree_time_locked(row: int, col: int) -> bool:
 
 ## Removes a tree with shovel, leaving a decaying stump.
 ## Decay duration is 24 to 72 hours depending on how long the tree was planted.
-func remove_tree(row: int, col: int) -> bool:
+## `decay_mult` < 1 shortens the stump's decay (Bronze/Silver/Gold shovels).
+func remove_tree(row: int, col: int, decay_mult: float = 1.0) -> bool:
 	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
 		return false
 	var cell = grid[row][col]
@@ -981,7 +982,7 @@ func remove_tree(row: int, col: int) -> bool:
 	
 	## Scale stump duration between 24 and 72 hours (scaled over 20 days max)
 	var decay_hours := clampf(24.0 + (days_planted / 20.0) * 48.0, 24.0, 72.0)
-	var decay_seconds := decay_hours * 3600.0
+	var decay_seconds := decay_hours * 3600.0 * clampf(decay_mult, 0.0, 1.0)
 	
 	grid[row][col] = {
 		"is_stump": true,

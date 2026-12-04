@@ -303,7 +303,7 @@ func _on_cell_left_click(row: int, col: int) -> void:
  ## Magnifying glass mode: reveal safe cells and flag mines in 3×3 area
 	if _magnify_mode:
 		_magnify_mode = false  ## One-use per purchase
-		_apply_magnify_at(row, col)
+		_apply_magnify_area(row, col, magnify_size)
 		_check_win()
 		return
 		
@@ -342,6 +342,28 @@ func _on_cell_left_click(row: int, col: int) -> void:
 		_player_digs += 1
 		_reveal_cell(row, col)
 		_check_win()
+
+
+## Reveal size of the NEXT magnifying-glass tap (width × height). Set by the
+## mining screen from the glass tier used: 3×3, Bronze 4×3, Silver 4×4, Gold 5×5.
+var magnify_size: Vector2i = Vector2i(3, 3)
+
+## Like _apply_magnify_at, but for any width × height around (row, col).
+func _apply_magnify_area(row: int, col: int, area: Vector2i) -> void:
+	var r0 := row - (area.y - 1) / 2
+	var c0 := col - (area.x - 1) / 2
+	for nr in range(r0, r0 + area.y):
+		for nc in range(c0, c0 + area.x):
+			if nr >= 0 and nr < grid_height and nc >= 0 and nc < grid_width:
+				var neighbor: Dictionary = _cells[nr][nc]
+				if neighbor["state"] == CellState.HIDDEN:
+					if neighbor["is_mine"]:
+						neighbor["state"] = CellState.FLAGGED
+						_flags_placed += 1
+						var nbtn := _get_btn(nr, nc)
+						_apply_flagged_style(nbtn)
+					else:
+						_reveal_cell(nr, nc)
 
 
 ## Reveals safe cells and auto-flags mines in the 3×3 area centred on (row, col).

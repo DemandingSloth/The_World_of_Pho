@@ -444,6 +444,50 @@ func _rebuild_tools_list() -> void:
 
 		tools_grid.add_child(row)
 
+	## Bronze / Silver / Gold tools (Tool Forge) — best tier first.
+	for ttid in TieredTools.TIERED_TOOL_IDS:
+		for tier in range(TieredTools.MAX_TIER, 0, -1):
+			var towned := TieredTools.count(ttid, tier)
+			if towned <= 0:
+				continue
+			has_any = true
+			var trow := HBoxContainer.new()
+			trow.add_theme_constant_override("separation", 10)
+			var ticon := Button.new()
+			ticon.custom_minimum_size = Vector2(48, 48)
+			ticon.focus_mode = Control.FOCUS_NONE
+			ticon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var ttex := TieredTools.icon(ttid, tier)
+			if ttex:
+				var tsprite := TextureRect.new()
+				tsprite.texture = ttex
+				tsprite.custom_minimum_size = Vector2(40, 40)
+				tsprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tsprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				tsprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+				tsprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				ticon.add_child(tsprite)
+			trow.add_child(ticon)
+			var tinfo := VBoxContainer.new()
+			tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var tname := Label.new()
+			tname.text = TieredTools.display_name(ttid, tier)
+			tname.add_theme_font_size_override("font_size", 14)
+			tname.add_theme_color_override("font_color", TieredTools.TINTS[tier])
+			tinfo.add_child(tname)
+			var tdesc := Label.new()
+			tdesc.text = TieredTools.effect_text(ttid, tier)
+			tdesc.add_theme_font_size_override("font_size", 11)
+			tdesc.modulate = Color(0.8, 0.8, 0.8)
+			tdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tinfo.add_child(tdesc)
+			var tcount := Label.new()
+			tcount.text = "Uses remaining: %d" % towned
+			tcount.add_theme_font_size_override("font_size", 11)
+			tinfo.add_child(tcount)
+			trow.add_child(tinfo)
+			tools_grid.add_child(trow)
+
 	## Deep Mine Excavator — a permanent tool owned via DeepMine (not the tools
 	## dict), so it isn't covered by the TOOL_DEFS loop above. Show it as owned.
 	if get_node_or_null("/root/DeepMine") != null and DeepMine.has_excavator():

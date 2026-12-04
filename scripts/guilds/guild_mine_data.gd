@@ -170,12 +170,15 @@ func dig(guild_id: String, row: int, col: int) -> Dictionary:
 	## Fresh dig needs a shovel (pickup is free). Validate + consume locally,
 	## same trust model as the garden's seed spend.
 	var consumed := false
+	var shovel_tier := -1
 	if not picking_up:
 		if get_depth(row, col) >= max_layers:
 			return {"ok": false, "error": "fully_dug", "message": "That tile is fully dug."}
-		if PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL) <= 0:
+		## Uses the tier from the shovel picker (best owned by default).
+		shovel_tier = TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
+		if shovel_tier < 0:
 			return {"ok": false, "error": "no_shovel", "message": "No shovels! Buy some at the Marketplace."}
-		if not PlayerData.consume_tool(PlayerData.ToolType.SHOVEL):
+		if not TieredTools.consume(PlayerData.ToolType.SHOVEL, shovel_tier):
 			return {"ok": false, "error": "no_shovel", "message": "No shovels left."}
 		consumed = true
 
@@ -188,6 +191,10 @@ func dig(guild_id: String, row: int, col: int) -> Dictionary:
 	var dig_depth := 1
 	if not picking_up and get_node_or_null("/root/DeepMine") != null:
 		dig_depth = maxi(DeepMine.get_dig_depth_per_action(), 1)
+	## Bronze/Silver/Gold shovels add +1/+2/+3 layers; never past the guild's
+	## unlocked depth (also clamped server-side).
+	if not picking_up:
+		dig_depth = mini(dig_depth + TieredTools.extra_layers(maxi(shovel_tier, 0)), maxi(max_layers, 1))
 
 	var res := await _rpc("dig_guild_mine", {
 		"p_device_hash": _device_hash(),
@@ -219,10 +226,7 @@ func dig(guild_id: String, row: int, col: int) -> Dictionary:
 		## Rollback exactly the one shovel consume_tool() took (add_tool() would
 		## refund a whole purchase's worth of uses, so restore the dict directly).
 		if consumed:
-			var sid := PlayerData.ToolType.SHOVEL
-			PlayerData.tools[sid] = PlayerData.tools.get(sid, 0) + 1
-			PlayerData.save_data()
-			PlayerData.data_changed.emit()
+			TieredTools.refund(PlayerData.ToolType.SHOVEL, shovel_tier)
 
 	return _friendly(res)
 
