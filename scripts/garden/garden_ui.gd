@@ -382,9 +382,10 @@ func _rebuild_all() -> void:
 
 
 func _update_tool_buttons() -> void:
-	var has_scythe := PlayerData.get_tool_count(PlayerData.ToolType.SCYTHE) > 0
+	var has_scythe := TieredTools.total_count(PlayerData.ToolType.SCYTHE) > 0
 	var has_tractor := PlayerData.get_tool_count(PlayerData.ToolType.TRACTOR) > 0
-	var has_shovel := PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL) > 0
+	var has_shovel := TieredTools.total_count(PlayerData.ToolType.SHOVEL) > 0
+	_ensure_tier_pickers()
 
 	if _scythe_btn:
 		_scythe_btn.disabled = not has_scythe
@@ -405,14 +406,50 @@ func _update_tool_buttons() -> void:
 	_update_tool_status()
 
 
+## `size` consecutive indices containing `center`, centred as evenly as
+## possible and shifted to stay within 0..limit-1.
+func _centered_span(center: int, size: int, limit: int) -> Array[int]:
+	var out: Array[int] = []
+	var n := mini(size, limit)
+	var start := center - (size - 1) / 2
+	start = clampi(start, 0, maxi(limit - n, 0))
+	for i in range(n):
+		out.append(start + i)
+	return out
+
+
+## Bronze/Silver/Gold tier pickers placed right after the Scythe and Shovel
+## buttons (hidden unless you own tiered tools of that kind).
+var _scythe_picker: OptionButton = null
+var _shovel_picker: OptionButton = null
+
+func _ensure_tier_pickers() -> void:
+	if _scythe_btn != null and is_instance_valid(_scythe_btn):
+		if _scythe_picker == null or not is_instance_valid(_scythe_picker):
+			_scythe_picker = TieredTools.make_picker(PlayerData.ToolType.SCYTHE, func(): _update_tool_status())
+			_scythe_btn.get_parent().add_child(_scythe_picker)
+			_scythe_btn.get_parent().move_child(_scythe_picker, _scythe_btn.get_index() + 1)
+		else:
+			TieredTools.refresh_picker(_scythe_picker, PlayerData.ToolType.SCYTHE)
+	if _shovel_btn != null and is_instance_valid(_shovel_btn):
+		if _shovel_picker == null or not is_instance_valid(_shovel_picker):
+			_shovel_picker = TieredTools.make_picker(PlayerData.ToolType.SHOVEL)
+			_shovel_btn.get_parent().add_child(_shovel_picker)
+			_shovel_btn.get_parent().move_child(_shovel_picker, _shovel_btn.get_index() + 1)
+		else:
+			TieredTools.refresh_picker(_shovel_picker, PlayerData.ToolType.SHOVEL)
+
+
 func _update_tool_status() -> void:
 	if _tool_status_label == null:
 		return
 	var parts: Array = []
+	var st := maxi(TieredTools.pick_tier(PlayerData.ToolType.SCYTHE), 0)
+	var sq := TieredTools.scythe_square(st)
 	if _scythe_active:
-		parts.append("Scythe ON (3×3 harvest)")
+		parts.append("%s ON (%d×%d harvest)" % [TieredTools.display_name(PlayerData.ToolType.SCYTHE, st), sq, sq])
 	if _tractor_active and _scythe_active:
-		parts.append("Tractor ON (3 rows)")
+		parts.append("Tractor ON (%d rows)" % TieredTools.scythe_rows(st))
 	elif _tractor_active:
 		parts.append("Tractor ON (full row)")
 	if _shovel_mode:
@@ -963,7 +1000,7 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 		if cell == null:
 			_status_label.text = "Nothing to remove here."
 			return
-		if not PlayerData.consume_tool(PlayerData.ToolType.SHOVEL):
+		if not TieredTools.consume(PlayerData.ToolType.SHOVEL, TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)):
 			_status_label.text = "No shovels left!"
 			_shovel_mode = false
 			_shovel_btn.button_pressed = false
@@ -979,12 +1016,11 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 	## ── Tractor mode: harvest full row(s) ──
 	if _tractor_active:
 		var rows_to_harvest: Array[int] = [row]
-		if _scythe_active:
-			## Scythe + Tractor: harvest 3 rows (row-1, row, row+1)
-			if row - 1 >= 0:
-				rows_to_harvest.append(row - 1)
-			if row + 1 < Garden.garden_rows:
-				rows_to_harvest.append(row + 1)
+		var scythe_tier := TieredTools.pick_tier(PlayerData.ToolType.SCYTHE)
+		if _scythe_active and scythe_tier >= 0:
+			## Scythe + Tractor: 3 rows (Bronze 4, Silver 6, Gold 10), centred on
+			## the tapped row and kept inside the garden.
+			rows_to_harvest = _centered_span(row, TieredTools.scythe_rows(scythe_tier), Garden.garden_rows)
 		var cells: Array = []
 		for r in rows_to_harvest:
 			for c in range(Garden.garden_cols):
@@ -992,8 +1028,8 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 					cells.append(Vector2i(r, c))
 		var result := Garden.harvest_batch(cells)
 		if result["count"] > 0:
-			if _scythe_active:
-				PlayerData.consume_tool(PlayerData.ToolType.SCYTHE)
+			if _scythe_active and scythe_tier >= 0:
+				TieredTools.consume(PlayerData.ToolType.SCYTHE, scythe_tier)
 				_update_tool_buttons()
 			_status_label.text = "Tractor harvested %d crops! Sell them at the Marketplace." % result["count"]
 			coins_changed.emit()
@@ -1001,19 +1037,22 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 			_status_label.text = "No harvestable crops in that row."
 		return
 
-	## ── Scythe mode: harvest 3×3 area ──
+	## ── Scythe mode: harvest a square (3×3; Bronze 4×4, Silver 5×5, Gold 6×6) ──
 	if _scythe_active:
+		var tier := TieredTools.pick_tier(PlayerData.ToolType.SCYTHE)
+		if tier < 0:
+			_status_label.text = "No scythes left!"
+			_update_tool_buttons()
+			return
+		var side := TieredTools.scythe_square(tier)
 		var cells: Array = []
-		for dr in range(-1, 2):
-			for dc in range(-1, 2):
-				var nr := row + dr
-				var nc := col + dc
-				if nr >= 0 and nr < Garden.garden_rows and nc >= 0 and nc < Garden.garden_cols:
-					if Garden.is_harvestable(nr, nc):
-						cells.append(Vector2i(nr, nc))
+		for nr in _centered_span(row, side, Garden.garden_rows):
+			for nc in _centered_span(col, side, Garden.garden_cols):
+				if Garden.is_harvestable(nr, nc):
+					cells.append(Vector2i(nr, nc))
 		var result := Garden.harvest_batch(cells)
 		if result["count"] > 0:
-			PlayerData.consume_tool(PlayerData.ToolType.SCYTHE)
+			TieredTools.consume(PlayerData.ToolType.SCYTHE, tier)
 			_update_tool_buttons()
 			_status_label.text = "Scythe harvested %d crops! Sell them at the Marketplace." % result["count"]
 			coins_changed.emit()

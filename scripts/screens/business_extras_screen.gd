@@ -123,6 +123,19 @@ func _build_ui() -> void:
 		fz_text += " (%s bags)" % PlayerData.format_number(bags)
 	_button(fz_text, func(): _get_navigator().navigate_to("fertilizer"))
 
+	## ── Tool Forge (Miner's Source) ──
+	_section("⛏ Tool Forge")
+	var tf_text := "⛏ Miner's Source"
+	if not TieredTools.tier_unlocked(1):
+		tf_text += " (unlocks at Miner's Source Level 1)"
+	else:
+		var n := 0
+		for tid in TieredTools.TIERED_TOOL_IDS:
+			for t in range(1, TieredTools.MAX_TIER + 1):
+				n += TieredTools.count(tid, t)
+		tf_text += " (%s tiered tools)" % PlayerData.format_number(n)
+	_button(tf_text, func(): _get_navigator().navigate_to("tool_forge"))
+
 
 func _section(text: String) -> void:
 	var lbl := Label.new()

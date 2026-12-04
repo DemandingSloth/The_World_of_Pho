@@ -451,6 +451,11 @@ func _on_sapling_selected(tree_type: int) -> void:
 
 
 func _on_shovel_toggled(pressed: bool) -> void:
+	## Removing a tree now uses up a shovel, so you need one to switch it on.
+	if pressed and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
+		_shovel_btn.set_pressed_no_signal(false)
+		_status_label.text = "No shovels! Buy some at the Marketplace."
+		return
 	_shovel_mode = pressed
 	if pressed:
 		_selected_sapling = -1
@@ -465,10 +470,24 @@ func _on_shovel_toggled(pressed: bool) -> void:
 func _update_tool_status() -> void:
 	if _tool_status_label == null:
 		return
+	## Shovel tier picker beside the Shovel button (shows only with tiered shovels).
+	if _shovel_btn != null and is_instance_valid(_shovel_btn):
+		if _shovel_picker == null or not is_instance_valid(_shovel_picker):
+			_shovel_picker = TieredTools.make_picker(PlayerData.ToolType.SHOVEL, func(): _update_tool_status())
+			_shovel_btn.get_parent().add_child(_shovel_picker)
+			_shovel_btn.get_parent().move_child(_shovel_picker, _shovel_btn.get_index() + 1)
+		else:
+			TieredTools.refresh_picker(_shovel_picker, PlayerData.ToolType.SHOVEL)
+	var shovels := TieredTools.total_count(PlayerData.ToolType.SHOVEL)
 	if _shovel_mode:
-		_tool_status_label.text = "⛏ Shovel Active — Click tree to remove"
+		var tier := maxi(TieredTools.pick_tier(PlayerData.ToolType.SHOVEL), 0)
+		_tool_status_label.text = "⛏ %s Active — tap a tree to remove (uses 1, %d left)" % [
+			TieredTools.display_name(PlayerData.ToolType.SHOVEL, tier), shovels]
 	else:
 		_tool_status_label.text = ""
+
+
+var _shovel_picker: OptionButton = null
 
 
 func _rebuild_grid() -> void:
@@ -809,14 +828,25 @@ func _on_cell_pressed(row: int, col: int) -> void:
 			_status_label.text = str(res.get("message", "Couldn't fertilize."))
 		return
 
-	## Case 1: Shovel Mode
+	## Case 1: Shovel Mode — uses up one shovel (tier from the picker). Bronze /
+	## Silver / Gold shovels make the stump clear 25% / 50% / 75% faster.
 	if _shovel_mode:
 		if cell != null and not cell.get("is_stump", false):
 			var def := Orchard.get_tree_def(cell.get("tree_type", 0))
+			var tier := TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
 			if Orchard.is_tree_time_locked(row, col):
 				_status_label.text = "This tree was harvested ahead of time (device clock changed). It can't be removed until real time catches up."
-			elif Orchard.remove_tree(row, col):
-				_status_label.text = "Removed %s. Left a decaying stump." % def.get("name", "tree")
+			elif tier < 0:
+				_status_label.text = "No shovels! Buy some at the Marketplace."
+				_shovel_mode = false
+				if _shovel_btn:
+					_shovel_btn.button_pressed = false
+				_update_tool_status()
+			elif TieredTools.consume(PlayerData.ToolType.SHOVEL, tier) \
+					and Orchard.remove_tree(row, col, TieredTools.stump_decay_mult(tier)):
+				_status_label.text = "Removed %s with a %s. Left a decaying stump." % [
+					def.get("name", "tree"), TieredTools.display_name(PlayerData.ToolType.SHOVEL, tier)]
+				_update_tool_status()
 		elif cell != null and cell.get("is_stump", false):
 			_status_label.text = "Stump is still decomposing."
 		return

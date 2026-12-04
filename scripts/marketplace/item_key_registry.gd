@@ -38,6 +38,7 @@ const CAT_SAPLING := "sapling"
 const CAT_MATERIAL := "material"   ## rare crafting materials (WonderStone)
 const CAT_VESSEL := "vessel"       ## WonderVessels (single-use duplicators)
 const CAT_FERTILIZER := "fertilizer"  ## Seed Shop fertilizer bags, e.g. fertilizer:ultra_7
+const CAT_TTOOL := "ttool"            ## Bronze/Silver/Gold tools, e.g. ttool:shovel_2
 
 ## Stable per-tool slugs, keyed by PlayerData.ToolType int id. Kept explicit (not
 ## derived from the display name) so renaming a tool's label never changes its key.
@@ -173,6 +174,8 @@ static func is_valid(key: String) -> bool:
 			return id.is_valid_int() and int(id) >= 1 and int(id) <= 10
 		CAT_FERTILIZER:
 			return FertilizerData.is_valid_id(id)
+		CAT_TTOOL:
+			return TieredTools.is_valid_id(id)
 	return false
 
 
@@ -234,6 +237,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 			words.append_array(["vessel", "wondervessel", "wonder", "duplicate"])
 		CAT_FERTILIZER:
 			words.append_array(["fertilizer", "fertiliser", "fert", "bag", "garden", "orchard"])
+		CAT_TTOOL:
+			words.append_array(["tool", "tools", "bronze", "silver", "gold", "tiered", "forge"])
 	return words
 
 
@@ -311,6 +316,8 @@ static func display_name(key: String) -> String:
 			return "WonderVessel (Tier %s)" % id if id.is_valid_int() else "WonderVessel"
 		CAT_FERTILIZER:
 			return FertilizerData.display_name_for_id(id)
+		CAT_TTOOL:
+			return TieredTools.display_name_for_id(id)
 	return _prettify(id)
 
 
@@ -396,6 +403,9 @@ static func get_texture(key: String) -> Texture2D:
 		CAT_FERTILIZER:
 			## Pre-scaled icon (the raw sheet frame is 129×228 and would inflate rows).
 			return FertilizerData.get_icon_for_id(id)
+		CAT_TTOOL:
+			## The standard tool sprite tinted bronze / silver / gold.
+			return TieredTools.icon_for_id(id)
 	return null
 
 
@@ -489,6 +499,9 @@ static func all_keys() -> Array[String]:
 	## Fertilizer bags: 3 kinds × 10 tiers.
 	for bag_id in FertilizerData.all_ids():
 		keys.append(fertilizer_key(bag_id))
+	## Bronze / Silver / Gold tools: 3 tools × 3 tiers.
+	for tt_id in TieredTools.all_ids():
+		keys.append("%s:%s" % [CAT_TTOOL, tt_id])
 	return keys
 
 

@@ -165,9 +165,21 @@ func _build_ui() -> void:
 func _update_shovel_label() -> void:
 	if not is_instance_valid(_shovel_lbl):
 		return
-	var shovels := PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL)
+	var shovels := TieredTools.total_count(PlayerData.ToolType.SHOVEL)
 	_shovel_lbl.text = "🪏 Your shovels: %d   |   Depth reach: %d / %d layers" \
 		% [shovels, GuildMine.max_layers, 11]
+	## Shovel tier picker beside the label (only shows if you own tiered shovels).
+	if _shovel_picker == null or not is_instance_valid(_shovel_picker):
+		var parent := _shovel_lbl.get_parent()
+		if parent != null:
+			_shovel_picker = TieredTools.make_picker(PlayerData.ToolType.SHOVEL)
+			parent.add_child(_shovel_picker)
+			parent.move_child(_shovel_picker, _shovel_lbl.get_index() + 1)
+	else:
+		TieredTools.refresh_picker(_shovel_picker, PlayerData.ToolType.SHOVEL)
+
+
+var _shovel_picker: OptionButton = null
 
 
 ## ── Grid ─────────────────────────────────────────────────────────
@@ -462,7 +474,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		_set_status("That tile is fully dug.", Color(0.8, 0.8, 0.8))
 		return
 	## Guard: no shovel for a fresh dig.
-	if not picking_up and PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL) <= 0:
+	if not picking_up and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
 		_set_status("No shovels! Buy some at the Marketplace.", Color(0.9, 0.5, 0.3))
 		return
 

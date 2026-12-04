@@ -115,6 +115,9 @@ func _suggested_list_price(key: String) -> int:
 			var coin_value := PlayerData.get_vessel_sell_value(int(tier_txt))
 			if coin_value > 0:
 				return coin_value / 10 + 1
+	## Bronze/Silver/Gold tools: same coin→token rule as above (sell value / 10 + 1).
+	if key.begins_with("%s:" % ItemKeyRegistry.CAT_TTOOL):
+		return TieredTools.sell_value_for_id(ItemKeyRegistry.id_of(key)) / 10 + 1
 	## Fertilizer bags: (kind 1..3) × tier × 50 tokens (Basic T1 = 50, Ultra T10 = 1,500).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_FERTILIZER):
 		return FertilizerData.suggested_tokens(ItemKeyRegistry.id_of(key))

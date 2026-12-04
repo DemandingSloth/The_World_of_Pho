@@ -1108,6 +1108,77 @@ func _rebuild_tool_shop() -> void:
 
 		tool_grid.add_child(row)
 
+	## Bronze / Silver / Gold tools you own (made at the Tool Forge). Sell-only
+	## here; they're made from standard tools at the Miner's Source.
+	_add_tiered_tool_rows(tool_grid)
+
+
+## Sell rows for owned tiered tools (uses the top Qty dropdown, like tools).
+func _add_tiered_tool_rows(tool_grid: Control) -> void:
+	var any := false
+	for tid in TieredTools.TIERED_TOOL_IDS:
+		for tier in range(TieredTools.MAX_TIER, 0, -1):
+			var owned := TieredTools.count(tid, tier)
+			if owned <= 0:
+				continue
+			if not any:
+				var hdr := Label.new()
+				hdr.text = "⛏ Forged tools (Bronze / Silver / Gold)"
+				hdr.add_theme_font_size_override("font_size", 12)
+				hdr.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+				tool_grid.add_child(hdr)
+				any = true
+			var unit := TieredTools.sell_value(tid, tier)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			var icon_btn := Button.new()
+			icon_btn.custom_minimum_size = Vector2(40, 40)
+			icon_btn.focus_mode = Control.FOCUS_NONE
+			icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tex := TieredTools.icon(tid, tier)
+			if tex:
+				var sprite := TextureRect.new()
+				sprite.texture = tex
+				sprite.custom_minimum_size = Vector2(32, 32)
+				sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+				sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				icon_btn.add_child(sprite)
+			row.add_child(icon_btn)
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var name_lbl := Label.new()
+			name_lbl.text = TieredTools.display_name(tid, tier)
+			name_lbl.add_theme_font_size_override("font_size", 12)
+			name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
+			info.add_child(name_lbl)
+			var desc_lbl := Label.new()
+			desc_lbl.text = "%s  |  Owned: %d  |  Sells for %s each" % [
+				TieredTools.effect_text(tid, tier), owned, PlayerData.format_number(unit)]
+			desc_lbl.add_theme_font_size_override("font_size", 9)
+			desc_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
+			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			info.add_child(desc_lbl)
+			row.add_child(info)
+			var sell_btn := Button.new()
+			sell_btn.text = _sell_btn_text(_resolve_sell_qty(_qty_dropdown, owned), unit)
+			sell_btn.add_theme_font_size_override("font_size", 11)
+			sell_btn.custom_minimum_size = Vector2(60, 48)
+			sell_btn.pressed.connect(_on_sell_tiered_tool.bind(tid, tier))
+			row.add_child(sell_btn)
+			tool_grid.add_child(row)
+
+
+func _on_sell_tiered_tool(tool_id: int, tier: int) -> void:
+	var owned := TieredTools.count(tool_id, tier)
+	var qty := _resolve_sell_qty(_qty_dropdown, owned)
+	if qty <= 0 or not await _confirm_sale(TieredTools.key(tool_id, tier), qty):
+		return
+	if TieredTools.sell(tool_id, tier, qty) > 0:
+		_rebuild_tool_shop()
+		_refresh_coins_label()
+
 
 func _on_buy_tool(tool_id: int) -> void:
 	var def: Dictionary = PlayerData.TOOL_DEFS[tool_id]
