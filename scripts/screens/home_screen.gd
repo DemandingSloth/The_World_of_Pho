@@ -67,6 +67,9 @@ func enter(params: Dictionary = {}) -> void:
 	# Active Bonuses overview — built dynamically (no scene edit).
 	_build_active_bonuses_button()
 
+	# Pending-trades icon (shown to both players while a trade is open).
+	_build_trades_button()
+
 	# Build dynamic UI elements safely
 	_build_xp_bar()
 	_build_daily_bonus_section()
@@ -94,6 +97,8 @@ func exit() -> void:
 	# Disconnect all autoload signals (Req 1.6, 10.2)
 	if PlayerData.data_changed.is_connected(_refresh_display):
 		PlayerData.data_changed.disconnect(_refresh_display)
+	if get_node_or_null("/root/Trades") != null and Trades.trades_changed.is_connected(_update_trades_button):
+		Trades.trades_changed.disconnect(_update_trades_button)
 	if get_node_or_null("/root/MarketplaceAccount") != null \
 			and MarketplaceAccount.name_needs_change.is_connected(_on_name_needs_change):
 		MarketplaceAccount.name_needs_change.disconnect(_on_name_needs_change)
@@ -159,6 +164,41 @@ func _build_active_bonuses_button() -> void:
 
 func _on_active_bonuses_pressed() -> void:
 	_get_navigator().navigate_to("active_bonuses")
+
+
+## "🤝 Trades" button at the top of the home column. Visible only while you have
+## an open trade (started by you OR by another player); highlights when the
+## other player has accepted and it's your turn.
+func _build_trades_button() -> void:
+	if get_node_or_null("/root/Trades") == null:
+		return
+	var btn := vbox.get_node_or_null("TradesBtn") as Button
+	if btn == null:
+		btn = Button.new()
+		btn.name = "TradesBtn"
+		if town_btn:
+			btn.size_flags_horizontal = town_btn.size_flags_horizontal
+			btn.custom_minimum_size = town_btn.custom_minimum_size
+		btn.pressed.connect(func(): _get_navigator().navigate_to("trades"))
+		vbox.add_child(btn)
+		vbox.move_child(btn, 0)
+	if not Trades.trades_changed.is_connected(_update_trades_button):
+		Trades.trades_changed.connect(_update_trades_button)
+	_update_trades_button()
+	Trades.refresh()
+
+
+func _update_trades_button() -> void:
+	if not is_instance_valid(vbox):
+		return
+	var btn := vbox.get_node_or_null("TradesBtn") as Button
+	if btn == null:
+		return
+	var n := Trades.open_count()
+	btn.visible = n > 0
+	var waiting := Trades.waiting_on_me_count()
+	btn.text = "🤝 Trades (%d open)%s" % [n, "  •  %d waiting for you!" % waiting if waiting > 0 else ""]
+	btn.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5) if waiting > 0 else Color(1.0, 0.9, 0.5))
 
 
 ## Adds a Guilds button below Settings (matches the other nav buttons' look).

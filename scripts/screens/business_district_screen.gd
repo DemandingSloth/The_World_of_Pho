@@ -430,6 +430,52 @@ func _build_deposit_row(slot: int, shop_id: String) -> Control:
 			_on_deposit(slot, shop_id, key, int(amount.value)))
 	row.add_child(deposit_btn)
 	box.add_child(row)
+
+	## Max: fill the amount with everything you own of the selected item.
+	var set_max := func():
+		var idx := dd.get_selected()
+		if idx < 0:
+			return
+		var key = dd.get_item_metadata(idx)
+		if key is String:
+			amount.value = maxi(1, PlayerData.market_count_owned(key))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 8)
+	var max_btn := Button.new()
+	max_btn.text = "Max"
+	max_btn.tooltip_text = "Set the amount to all of the selected item you own."
+	max_btn.custom_minimum_size = Vector2(80, 40)
+	max_btn.add_theme_font_size_override("font_size", 12)
+	max_btn.pressed.connect(set_max)
+	row2.add_child(max_btn)
+	## Picking an item pre-fills its full owned amount.
+	dd.item_selected.connect(func(_i: int): set_max.call())
+	set_max.call()
+
+	## Deposit All: every accepted item you own, in one go. Deposits are
+	## permanent, so it needs a second tap to confirm.
+	var all_btn := Button.new()
+	all_btn.text = "Deposit All"
+	all_btn.tooltip_text = "Deposit every item this shop accepts that you own."
+	all_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	all_btn.custom_minimum_size = Vector2(0, 40)
+	all_btn.add_theme_font_size_override("font_size", 12)
+	all_btn.set_meta("armed", false)
+	all_btn.pressed.connect(func():
+		var total := 0
+		for key in accepted:
+			total += PlayerData.market_count_owned(key)
+		if total <= 0:
+			_status.text = "You don't have anything this shop accepts."
+			return
+		if not bool(all_btn.get_meta("armed", false)):
+			all_btn.set_meta("armed", true)
+			all_btn.text = "Tap again: deposit %s items" % PlayerData.format_number(total)
+			_status.text = "Deposits are permanent. Tap again to deposit everything this shop accepts."
+			return
+		_on_deposit_all(slot, shop_id, accepted))
+	row2.add_child(all_btn)
+	box.add_child(row2)
 	return box
 
 
@@ -501,6 +547,26 @@ func _on_deposit(slot: int, shop_id: String, item_key: String, qty: int) -> void
 		PlayerData.format_number(int(res.get("deposited", 0))),
 		ItemKeyRegistry.display_name(item_key)]
 	_rebuild_card(slot)  ## refresh progress + list + have-counts
+
+
+## Deposits everything the player owns of every item the shop accepts.
+func _on_deposit_all(slot: int, shop_id: String, accepted: Array) -> void:
+	var total := 0
+	var kinds := 0
+	for key in accepted:
+		var have := PlayerData.market_count_owned(str(key))
+		if have <= 0:
+			continue
+		var res: Dictionary = BusinessDistrict.deposit(shop_id, str(key), have)
+		if res.get("ok", false):
+			total += int(res.get("deposited", 0))
+			kinds += 1
+	if total > 0:
+		_status.text = "Deposited %s items (%d kind%s)." % [
+			PlayerData.format_number(total), kinds, "" if kinds == 1 else "s"]
+	else:
+		_status.text = "Nothing was deposited."
+	_rebuild_card(slot)  ## also resets the Deposit All confirm state
 
 
 func _on_change_shop(slot: int) -> void:

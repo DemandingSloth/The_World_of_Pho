@@ -898,7 +898,11 @@ func recent_results() -> Dictionary:
 	if not res.get("ok", false):
 		return _friendly(res)
 	var data = res.get("data", {})
-	return {"ok": true, "races": _parse_recent_results(data.get("races", []) if data is Dictionary else [])}
+	var parsed := _parse_recent_results(data.get("races", []) if data is Dictionary else [])
+	## Profile high score: race win streak (each of your races counted once).
+	if get_node_or_null("/root/Profiles") != null:
+		Profiles.note_race_results(parsed)
+	return {"ok": true, "races": parsed}
 
 
 func _parse_recent_results(raw: Variant) -> Array:
@@ -1009,7 +1013,7 @@ func horseshoe_count(hs_type: String) -> int:
 	var iid := horseshoe_item_id(hs_type)
 	if iid == "":
 		return 0
-	return PlayerData.get_jewelry_count(iid)
+	return PlayerData.get_jewelry_bonus_count(iid)
 
 
 ## The owned-count bonus LEVEL (0..10) for a horseshoe type, via the shared

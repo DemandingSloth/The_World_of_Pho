@@ -27,6 +27,9 @@ const SCREEN_PARENTS := {
 	"bank_investments": "business_extras",    ## Investments
 	"wood_splitting": "business_extras",      ## Carpenter's Shop
 	"fertilizer": "business_extras",          ## Seed Shop
+	"profile": "town",                        ## The Crowd: a profile (yours or another player's)
+	"crowd": "profile",                       ## The Crowd: player list
+	"trades": "home",                         ## The Crowd: player-to-player trades
 	"setup": "games",
 	"prep": "setup",
 	"battle": "prep",
@@ -94,6 +97,9 @@ const SCREEN_PATHS: Dictionary = {
 	"bank_investments": "res://scenes/screens/bank_investments_screen.tscn",
 	"wood_splitting": "res://scenes/screens/wood_splitting_screen.tscn",
 	"fertilizer": "res://scenes/screens/fertilizer_screen.tscn",
+	"profile": "res://scenes/screens/profile_screen.tscn",
+	"crowd": "res://scenes/screens/crowd_screen.tscn",
+	"trades": "res://scenes/screens/trades_screen.tscn",
 	"deep_mine": "res://scenes/screens/deep_mine_screen.tscn",
 	"workshop": "res://scenes/screens/workshop_screen.tscn",
 	"guilds": "res://scenes/screens/guilds_screen.tscn",

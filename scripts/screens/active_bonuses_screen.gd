@@ -188,11 +188,7 @@ func _add_prestige_section() -> void:
 	if xp_hr > 0:
 		any = true
 		_add_row("🕯️ Passive XP  (Lv.%d)" % PlayerData.get_prestige_level("passive_xp"),
-			"+%s XP/hr (+%s + %.3f%%)" % [
-				PlayerData.format_number(xp_hr),
-				PlayerData.format_number(PlayerData.get_passive_xp_flat_per_hour()),
-				PlayerData.get_passive_xp_percent(),
-			])
+			"+%s XP/hr" % PlayerData.format_number(xp_hr))
 	if PlayerData.get_prestige_level("horse_training_cap") > 0:
 		any = true
 		_add_row("🏇 Training Cap  (Lv.%d)" % PlayerData.get_prestige_level("horse_training_cap"),
@@ -308,7 +304,7 @@ func _add_other_section() -> void:
 				continue
 			var def := PlayerData.get_jewelry_def(jid)
 			var bonus := str(def.get("bonus", ""))
-			var lvl := JewelryBonus.level_for_count(PlayerData.get_jewelry_count(jid))
+			var lvl := JewelryBonus.level_for_count(PlayerData.get_jewelry_bonus_count(jid))
 			if lvl <= 0:
 				continue
 			any = true

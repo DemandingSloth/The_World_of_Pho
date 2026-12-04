@@ -155,6 +155,7 @@ func collect(inv: Dictionary) -> Dictionary:
 				PlayerData.save_data()
 				PlayerData.data_changed.emit()
 				investments_changed.emit()
+				Profiles.record_best("bank_payout_coins", payout)
 				return {"ok": true, "payout": payout}
 		return _err("Investment not found.")
 	var res := await _rpc("bank_token_claim", {
@@ -166,7 +167,9 @@ func collect(inv: Dictionary) -> Dictionary:
 		return _err(_message(str(res.get("error", "unknown"))))
 	_set_token_balance(int(res["data"].get("balance", MarketplaceAccount.token_balance)))
 	await refresh_tokens()
-	return {"ok": true, "payout": int(res["data"].get("payout", 0))}
+	var tpay := int(res["data"].get("payout", 0))
+	Profiles.record_best("bank_payout_tokens", tpay)
+	return {"ok": true, "payout": tpay}
 
 
 ## ── Server token list ────────────────────────────────────────────

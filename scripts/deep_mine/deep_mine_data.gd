@@ -285,6 +285,8 @@ func dig_tile(row: int, col: int) -> Dictionary:
 	## Ring (bottom layer) is awarded immediately; only gems use the pickup step.
 	if bool(result.get("ring", false)):
 		PlayerData.add_diamond_ring()
+	## WonderStones (rolled on the two deepest layers) are awarded immediately too.
+	_award_wonderstones(int(result.get("materials", 0)))
 	## Mission progress for tiles dug.
 	var tiles := int(result.get("tiles", 0))
 	if tiles > 0 and get_node_or_null("/root/MissionBoard") != null:
@@ -309,6 +311,17 @@ func regenerate_if_exhausted() -> bool:
 		deep_mine_updated.emit()
 		return true
 	return false
+
+
+## Grants WonderStones found while digging (1/250 per layer-10 dig, 1/100 per
+## layer-11 dig; rolled in _dig_column) and tells the player.
+func _award_wonderstones(qty: int) -> void:
+	if qty <= 0:
+		return
+	PlayerData.add_wonderstone(qty)
+	if get_node_or_null("/root/GameNotification") != null:
+		GameNotification.show_message("💎 WonderStone found!",
+			"You dug up %d WonderStone%s in the depths of the mine." % [qty, "" if qty == 1 else "s"])
 
 
 ## True if a treasure id is a mined ore (goes to the item store, not gemstones).
@@ -406,6 +419,8 @@ func excavate_row(start_row: int) -> Dictionary:
 				## Ring is awarded immediately (not part of the harvest step).
 				if bool(col_result.get("ring", false)):
 					PlayerData.add_diamond_ring()
+				## WonderStones too (two deepest layers).
+				_award_wonderstones(int(col_result.get("materials", 0)))
 				## Mission progress per tile actually dug.
 				result["dug"] += int(col_result.get("dug", 0))
 				result["tiles"] += int(col_result.get("tiles", 0))

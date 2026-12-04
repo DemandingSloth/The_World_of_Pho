@@ -29,6 +29,7 @@ func _ready() -> void:
 	business_district_btn.pressed.connect(_on_business_district_pressed)
 	equestrian_btn.pressed.connect(_on_equestrian_pressed)
 	## Money Gun + Jewelry (equipment) now live on the Inventory screen.
+	_add_crowd_section()
 	_apply_level_locks()
 	_clamp_width()
 	get_viewport().size_changed.connect(_clamp_width)
@@ -51,6 +52,18 @@ func _apply_level_locks() -> void:
 	games_btn.text = "Games" if lvl >= 4 else "🔒 Games — Lv.4"
 	business_district_btn.disabled = lvl < 25
 	business_district_btn.text = "🏢 Business District" if lvl >= 25 else "🔒 Business District — Lv.25"
+
+
+## "The Crowd" button (player profiles), added in code just above Back.
+func _add_crowd_section() -> void:
+	var vbox := back_btn.get_parent()
+	var crowd_btn := Button.new()
+	crowd_btn.text = "The Crowd"
+	crowd_btn.custom_minimum_size = back_btn.custom_minimum_size
+	crowd_btn.pressed.connect(func(): _get_navigator().navigate_to("profile"))
+	vbox.add_child(crowd_btn)
+	## Keep Back as the last button.
+	vbox.move_child(crowd_btn, back_btn.get_index())
 
 
 func get_screen_name() -> String:
