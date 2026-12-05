@@ -717,9 +717,12 @@ func _rebuild_seed_shop() -> void:
 	shop_grid.add_child(seed_sort_parts[0])
 
 	## Build a sorted list of seed indices per the selected sort mode.
+	## Locked Flower Shop flowers are hidden until the shop reaches their level
+	## (still listed if you already own some of those seeds, so you can sell them).
 	var seed_indices: Array = []
 	for si in range(GardenData.PLANT_DEFS.size()):
-		seed_indices.append(si)
+		if Garden.is_plant_unlocked(si) or Garden.get_seed_count(si) > 0:
+			seed_indices.append(si)
 	_apply_sort(seed_indices, _sort_mode_seeds,
 		func(idx): return str(GardenData.PLANT_DEFS[idx].get("name", "")),
 		func(idx): return int(GardenData.PLANT_DEFS[idx].get("seed_cost", 0)),
@@ -1357,6 +1360,8 @@ func _rebuild_items_tab() -> void:
 		has_any = true
 	if _render_wonder_sell_section(items_grid):
 		has_any = true
+	if _render_bouquet_section(items_grid):
+		has_any = true
 
 	if not has_any:
 		var empty_label := Label.new()
@@ -1819,6 +1824,94 @@ func _render_wonder_sell_section(items_grid: Control) -> bool:
 		items_grid.add_child(row)
 
 	return rendered
+
+
+## Flower Shop: the vase shop (buy) and owned bouquets (sell). The vase shop
+## shows once the Flower Shop reaches Level 1, or if you already own vases /
+## bouquets (e.g. from a trade).
+func _render_bouquet_section(items_grid: Control) -> bool:
+	var owned_ids := Bouquets.owned_ids()
+	var any_vase := false
+	for t in range(1, Bouquets.MAX_VASE + 1):
+		if Bouquets.vase_count(t) > 0:
+			any_vase = true
+	if not Bouquets.unlocked() and not any_vase and owned_ids.is_empty():
+		return false
+	_add_category_header(items_grid, "Vases & Bouquets")
+	for t in range(1, Bouquets.MAX_VASE + 1):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_icon_btn(Bouquets.vase_icon(t)))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_lbl := Label.new()
+		name_lbl.text = Bouquets.VASE_NAMES[t]
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		info.add_child(name_lbl)
+		var cl := Label.new()
+		cl.text = "Owned: %s  |  Price: %s" % [PlayerData.format_number(Bouquets.vase_count(t)),
+			PlayerData.format_coins(Bouquets.VASE_PRICES[t])]
+		cl.add_theme_font_size_override("font_size", 11)
+		cl.modulate = Color(1.0, 0.9, 0.5)
+		info.add_child(cl)
+		row.add_child(info)
+		var buy_btn := Button.new()
+		buy_btn.text = "Buy 1"
+		buy_btn.add_theme_font_size_override("font_size", 12)
+		buy_btn.custom_minimum_size = Vector2(64, 48)
+		buy_btn.disabled = PlayerData.coins < Bouquets.VASE_PRICES[t]
+		buy_btn.pressed.connect(_on_buy_vase.bind(t))
+		row.add_child(buy_btn)
+		items_grid.add_child(row)
+
+	owned_ids.sort_custom(func(a, b): return Bouquets.sell_value(a) > Bouquets.sell_value(b))
+	for id in owned_ids:
+		var n := Bouquets.count(id)
+		var unit := Bouquets.sell_value(id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_icon_btn(Bouquets.icon(id)))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_lbl := Label.new()
+		name_lbl.text = Bouquets.display_name_for_id(id)
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		info.add_child(name_lbl)
+		var fl := Label.new()
+		fl.text = Bouquets.flowers_text(str(Bouquets.parse_id(id)[1]))
+		fl.add_theme_font_size_override("font_size", 10)
+		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(fl)
+		var cl := Label.new()
+		cl.text = "Owned: %d  |  Total Value: %s" % [n, PlayerData.format_coins(n * unit)]
+		cl.add_theme_font_size_override("font_size", 11)
+		cl.modulate = Color(1.0, 0.9, 0.5)
+		info.add_child(cl)
+		row.add_child(info)
+		var sell_btn := Button.new()
+		sell_btn.text = _sell_btn_text(_items_sell_qty(n), unit)
+		sell_btn.add_theme_font_size_override("font_size", 12)
+		sell_btn.custom_minimum_size = Vector2(64, 48)
+		sell_btn.pressed.connect(_on_sell_bouquet.bind(id))
+		row.add_child(sell_btn)
+		items_grid.add_child(row)
+	return true
+
+
+func _on_buy_vase(tier: int) -> void:
+	var res: Dictionary = Bouquets.buy_vase(tier, 1)
+	if res.get("ok", false):
+		_rebuild_items_tab()
+		_refresh_coins_label()
+
+
+func _on_sell_bouquet(id: String) -> void:
+	var qty := _items_sell_qty(Bouquets.count(id))
+	if qty <= 0 or not await _confirm_sale(Bouquets.CAT + ":" + id, qty):
+		return
+	if Bouquets.sell(id, qty) > 0:
+		_rebuild_items_tab()
+		_refresh_coins_label()
 
 
 ## Builds a 48×48 icon button holding `tex` (centered, non-interactive). Shared

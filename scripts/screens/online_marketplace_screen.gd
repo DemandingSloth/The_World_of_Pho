@@ -76,6 +76,13 @@ const SUGGESTED_LIST_PRICE := {
 	"crop:cauliflower":  24,
 	"crop:pineapple":    27,
 	"crop:watermelon":   31,
+	# Flowers (sell value / 10 + 1)
+	"crop:lavender":      25,
+	"crop:purple_lotus":  30,
+	"crop:pink_clover":   35,
+	"crop:cactus_flower": 40,
+	"crop:violink":       45,
+	"crop:zappodills":    51,
 	# Orchard fruit
 	"fruit:plum":        51,
 	"fruit:lemon":       101,
@@ -118,6 +125,9 @@ func _suggested_list_price(key: String) -> int:
 	## Bronze/Silver/Gold tools: same coin→token rule as above (sell value / 10 + 1).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_TTOOL):
 		return TieredTools.sell_value_for_id(ItemKeyRegistry.id_of(key)) / 10 + 1
+	## Bouquets and vases: same coin→token rule (sell value / vase price ÷ 10 + 1).
+	if key.begins_with("%s:" % ItemKeyRegistry.CAT_BOUQUET) or key.begins_with("%s:" % ItemKeyRegistry.CAT_VASE):
+		return Profiles.base_value(key) / 10 + 1
 	## Fertilizer bags: (kind 1..3) × tier × 50 tokens (Basic T1 = 50, Ultra T10 = 1,500).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_FERTILIZER):
 		return FertilizerData.suggested_tokens(ItemKeyRegistry.id_of(key))
@@ -1404,7 +1414,7 @@ func _render_sell() -> void:
 	## Collect the item-keys the player currently owns AND is allowed to trade.
 	## (Unique permanent tools like the Tractor are excluded — see is_tradeable.)
 	_sell_owned_keys.clear()
-	for key in ItemKeyRegistry.all_keys():
+	for key in ItemKeyRegistry.all_keys_with_owned():
 		if ItemKeyRegistry.is_tradeable(key) and PlayerData.market_count_owned(key) > 0:
 			_sell_owned_keys.append(key)
 

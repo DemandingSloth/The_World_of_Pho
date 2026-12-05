@@ -483,6 +483,16 @@ func claim_escrow() -> Dictionary:
 	## back items we can actually add. Unknown-to-us items stay in escrow for a
 	## future updated build — never dropped. (Forward-compatible across APKs.)
 	var supported := ItemKeyRegistry.all_keys()
+	## Bouquets aren't in all_keys() (5 × 7^5 combinations), so peek at what's
+	## held and add the bouquet keys this build understands.
+	var held: Dictionary = await get_escrow()
+	if held.get("ok", false) and held.get("items", []) is Array:
+		for it in held["items"]:
+			if it is Dictionary:
+				var hk := str(it.get("item_key", ""))
+				if ItemKeyRegistry.category_of(hk) == ItemKeyRegistry.CAT_BOUQUET \
+						and ItemKeyRegistry.is_valid(hk) and not supported.has(hk):
+					supported.append(hk)
 	## Capacity gating: pass free space for each CAPPED pool so the server only
 	## hands back what we can hold and LEAVES the rest in escrow (claim it later
 	## after freeing space). Tiles share the inventory slot pool; seeds+saplings

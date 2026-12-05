@@ -293,7 +293,7 @@ static func icon(tool_id: int, tier: int) -> Texture2D:
 	var img: Image = base.get_image()
 	if img == null:
 		return base
-	img = img.duplicate()
+	img = img.duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)

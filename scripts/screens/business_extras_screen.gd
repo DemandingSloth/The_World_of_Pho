@@ -5,6 +5,8 @@ extends BaseScreen
 ##   🏦 Investments — The Bank of Pho
 ##   🪓 Wood Splitting — Carpenter's Shop
 ##   🧪 Fertilizer  — Seed Shop
+##   ⛏ Tool Forge  — Miner's Source
+##   💐 Bouquets    — Flower Shop
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -135,6 +137,18 @@ func _build_ui() -> void:
 				n += TieredTools.count(tid, t)
 		tf_text += " (%s tiered tools)" % PlayerData.format_number(n)
 	_button(tf_text, func(): _get_navigator().navigate_to("tool_forge"))
+
+	## ── Bouquets (Flower Shop) ──
+	_section("💐 Bouquets")
+	var bq_text := "💐 Flower Shop"
+	if not Bouquets.unlocked():
+		bq_text += " (unlocks at Flower Shop Level 1)"
+	else:
+		var nb := 0
+		for id in Bouquets.owned_ids():
+			nb += Bouquets.count(id)
+		bq_text += " (%s bouquets)" % PlayerData.format_number(nb)
+	_button(bq_text, func(): _get_navigator().navigate_to("bouquets"))
 
 
 func _section(text: String) -> void:

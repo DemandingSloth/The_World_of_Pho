@@ -56,7 +56,10 @@ var seed_shop_timestamp: float = 0.0
 
 ## Plant definitions: name, seed_cost, harvest_time_seconds, harvest_reward
 ## Ordered cheapest to most expensive
-enum PlantType { BEANS, CUCUMBERS, PEPPERS, SQUASH, GRAPES, SUNFLOWER, CAULIFLOWER, PINEAPPLE, WATERMELON }
+## NEW TYPES MUST BE APPENDED (saves and seed:<name> keys use these positions).
+## Indices 9..14 are the Flower Shop flowers.
+enum PlantType { BEANS, CUCUMBERS, PEPPERS, SQUASH, GRAPES, SUNFLOWER, CAULIFLOWER, PINEAPPLE, WATERMELON,
+	LAVENDER, PURPLE_LOTUS, PINK_CLOVER, CACTUS_FLOWER, VIOLINK, ZAPPODILLS }
 
 const PLANT_DEFS: Array[Dictionary] = [
 	{ "name": "Beans", "seed_cost": 1, "harvest_time": 300, "reward": 15, "sprite": "res://Assets/Plants/beans.png" },
@@ -68,7 +71,40 @@ const PLANT_DEFS: Array[Dictionary] = [
 	{ "name": "Cauliflower", "seed_cost": 15, "harvest_time": 10800, "reward": 225, "sprite": "res://Assets/Plants/cauliflower.png" },
 	{ "name": "Pineapple", "seed_cost": 18, "harvest_time": 16200, "reward": 264, "sprite": "res://Assets/Plants/pineapple.png" },
 	{ "name": "Watermelon", "seed_cost": 20, "harvest_time": 21600, "reward": 300, "sprite": "res://Assets/Plants/Watermelon.png" },
+	## ── Flowers (Flower Shop). Ramp from Sunflower (195c, 2h) to Zappodills (500c, 10h).
+	{ "name": "Lavender",      "seed_cost": 15, "harvest_time": 12000, "reward": 246, "sprite": "res://Assets/Plants/lavender.png",        "flower": true },
+	{ "name": "Purple Lotus",  "seed_cost": 18, "harvest_time": 16800, "reward": 297, "sprite": "res://Assets/Plants/purple_lotus.png",    "flower": true },
+	{ "name": "Pink Clover",   "seed_cost": 21, "harvest_time": 21600, "reward": 348, "sprite": "res://Assets/Plants/pink_clover.png",     "flower": true },
+	{ "name": "Cactus Flower", "seed_cost": 24, "harvest_time": 26400, "reward": 398, "sprite": "res://Assets/Plants/cactus_flower.png",   "flower": true },
+	{ "name": "Violink",       "seed_cost": 27, "harvest_time": 31200, "reward": 449, "sprite": "res://Assets/Plants/violink_flowers.png", "flower": true },
+	{ "name": "Zappodills",    "seed_cost": 30, "harvest_time": 36000, "reward": 500, "sprite": "res://Assets/Plants/Zappodills.png",      "flower": true },
 ]
+
+## Flower Shop level needed before a plant appears in the seed shop and in
+## random seed rewards (0 = always). Lavender is available from the start;
+## Purple Lotus + Pink Clover at Flower Shop L1, Cactus Flower + Violink at L5,
+## Zappodills at L10. The level is the shop's permanent deposit level.
+const PLANT_UNLOCK_FLOWER_LEVEL: Dictionary = {
+	PlantType.PURPLE_LOTUS: 1, PlantType.PINK_CLOVER: 1,
+	PlantType.CACTUS_FLOWER: 5, PlantType.VIOLINK: 5,
+	PlantType.ZAPPODILLS: 10,
+}
+
+func is_plant_unlocked(plant_type: int) -> bool:
+	var need := int(PLANT_UNLOCK_FLOWER_LEVEL.get(plant_type, 0))
+	if need <= 0:
+		return true
+	if get_node_or_null("/root/BusinessDistrict") == null:
+		return false
+	return BusinessDistrict.get_level("flower") >= need
+
+## Plant types currently available (seed shop / random seed rewards).
+func unlocked_plant_types() -> Array[int]:
+	var out: Array[int] = []
+	for i in range(PLANT_DEFS.size()):
+		if is_plant_unlocked(i):
+			out.append(i)
+	return out
 
 const PLANT_FRAMES := 4  ## Each plant sprite has 4 animation frames (horizontal strip)
 
@@ -381,11 +417,19 @@ func _generate_seed_shop_pool() -> void:
 	if seed_shop_timestamp <= 0.0:
 		seed_shop_timestamp = TrustedClock.now()
 
-	## Weights: cheaper seeds more common
-	var weights: Array[int] = [25, 20, 16, 13, 10, 8, 6, 4, 3]
+	## Weights: cheaper seeds more common. Flowers (9..14) only appear once
+	## their Flower Shop level is reached (locked plants get weight 0).
+	var weights: Array[int] = [25, 20, 16, 13, 10, 8, 6, 4, 3, 7, 6, 5, 4, 3, 2]
+	while weights.size() < PLANT_DEFS.size():
+		weights.append(2)
+	for wi in range(weights.size()):
+		if wi >= PLANT_DEFS.size() or not is_plant_unlocked(wi):
+			weights[wi] = 0
 	var total_weight: int = 0
 	for w in weights:
 		total_weight += w
+	if total_weight <= 0:
+		return
 
 	var pool_size: int = randi_range(SEED_SHOP_POOL_MIN, SEED_SHOP_POOL_MAX)
 	for i in range(pool_size):

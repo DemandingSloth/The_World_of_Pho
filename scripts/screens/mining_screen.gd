@@ -499,7 +499,8 @@ func _generate_mining_rewards(treasure_count: int) -> Array:
 					break
 		else:
 			# Random seeds (1-3)
-			var seed_type := randi() % GardenData.PLANT_DEFS.size()
+			var unlocked_pts := Garden.unlocked_plant_types()
+			var seed_type: int = unlocked_pts[randi() % unlocked_pts.size()]
 			var seed_qty := randi_range(1, 3)
 			rewards.append({"type": "seed", "plant_type": seed_type, "quantity": seed_qty})
 	return rewards

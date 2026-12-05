@@ -341,7 +341,7 @@ func _open_add_items() -> void:
 	box.add_child(title)
 
 	var keys: Array[String] = []
-	for k in ItemKeyRegistry.all_keys():
+	for k in ItemKeyRegistry.all_keys_with_owned():
 		if ItemKeyRegistry.is_tradeable(k) and PlayerData.market_count_owned(k) > 0:
 			keys.append(k)
 	keys.sort_custom(func(a, b): return ItemKeyRegistry.display_name(a) < ItemKeyRegistry.display_name(b))

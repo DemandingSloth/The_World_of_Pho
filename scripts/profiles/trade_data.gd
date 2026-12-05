@@ -154,9 +154,11 @@ func claim() -> Array:
 		if not await _ack(PlayerData.trade_pending_ack):
 			_busy_claim = false
 			return []   ## try again later; never add those items twice
-	## 2. Peek and add.
+	## 2. Peek and add. Keys = null lists everything waiting (bouquets can't be
+	## enumerated in all_keys()). Anything this build doesn't know fails
+	## market_add_owned, so it's never acked and keeps waiting for an update.
 	var res := await _rpc("trade_claim_peek", {"p_device_hash": MarketplaceAccount._device_hash(),
-		"p_supported_keys": ItemKeyRegistry.all_keys()})
+		"p_supported_keys": null})
 	if res.get("ok", false) and res["data"] is Dictionary:
 		var items = res["data"].get("items", [])
 		if items is Array:

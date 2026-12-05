@@ -18,6 +18,7 @@ const SECTIONS := [
 	["net_worth", "Net Worth"],
 	["stable", "Stable"],
 	["gallery", "Display Gallery"],
+	["bouquets", "Bouquets"],
 	["pets", "Pet Gallery"],
 	["high_scores", "High Scores"],
 	["achievements", "Achievements"],
@@ -154,6 +155,11 @@ func base_value(key: String) -> int:
 			return FertilizerData.suggested_tokens(id) * 10
 		"ttool":
 			return TieredTools.sell_value_for_id(id)
+		"bouquet":
+			return Bouquets.sell_value(id)
+		"vase":
+			## Vases don't sell back to the game; value them at their shop price.
+			return Bouquets.VASE_PRICES[int(id)] if Bouquets.is_valid_vase_id(id) else 0
 	return 0
 
 ## COIN value of ONE unit at the price THIS player would get selling it back to
@@ -194,7 +200,7 @@ func horse_value(h: Dictionary) -> int:
 ## tokens are NOT included.
 func net_worth() -> int:
 	var total: int = PlayerData.coins
-	for key in ItemKeyRegistry.all_keys():
+	for key in ItemKeyRegistry.all_keys_with_owned():
 		var n := PlayerData.market_count_owned(key)
 		if n > 0:
 			total += n * sell_value(key)
@@ -304,6 +310,19 @@ func gallery_snapshot() -> Array:
 		out.append({"key": str(key), "qty": PlayerData.gallery_count(str(key))})
 	return out
 
+## Owned bouquets as [{id, qty}], most valuable first. Capped so the upload
+## stays well under the server's 64 KB profile limit.
+const MAX_PROFILE_BOUQUETS := 50
+func bouquet_snapshot() -> Array:
+	var ids := Bouquets.owned_ids()
+	ids.sort_custom(func(a, b): return Bouquets.sell_value(a) > Bouquets.sell_value(b))
+	var out: Array = []
+	for id in ids:
+		if out.size() >= MAX_PROFILE_BOUQUETS:
+			break
+		out.append({"id": id, "qty": Bouquets.count(id)})
+	return out
+
 
 ## ── Snapshot for the server ──────────────────────────────────────
 
@@ -333,6 +352,7 @@ func build_local_profile() -> Dictionary:
 		"data": {
 			"stable": horses,
 			"gallery": gallery_snapshot(),
+			"bouquets": bouquet_snapshot(),
 			"high_scores": high_scores(),
 			"achievements": achievement_lines(),
 		},
@@ -355,7 +375,7 @@ func publish(force: bool = false) -> void:
 	var p := build_local_profile()
 	var full: Dictionary = p["data"]
 	var data := {}
-	for id in ["stable", "gallery", "high_scores", "achievements"]:
+	for id in ["stable", "gallery", "bouquets", "high_scores", "achievements"]:
 		if is_section_visible(id):
 			data[id] = full.get(id, [])
 	data["pets_visible"] = is_section_visible("pets")
