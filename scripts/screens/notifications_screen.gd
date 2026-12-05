@@ -1,0 +1,173 @@
+extends BaseScreen
+## Notifications — every banner the game has shown, newest first (up to
+## GameNotification.LOG_MAX). Opened from the 🔔 in the top bar. New ones are
+## marked, and opening the screen marks them all read. Tap an entry that links
+## somewhere to go there.
+
+var _list: VBoxContainer
+var _status: Label
+
+
+func get_screen_name() -> String:
+	return "notifications"
+
+
+func show_top_bar() -> bool:
+	return true
+
+
+func enter(_params: Dictionary = {}) -> void:
+	## Remember which were new BEFORE marking them read, to highlight them.
+	var unread: Array[bool] = []
+	for e in GameNotification.log_entries:
+		unread.append(not bool(e.get("read", false)))
+	_build_ui()
+	_fill(unread)
+	GameNotification.mark_all_read()
+
+
+func exit() -> void:
+	for child in get_children():
+		child.queue_free()
+
+
+func _build_ui() -> void:
+	var bg := PanelContainer.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg_style := StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.08, 0.08, 0.12, 0.92)
+	bg_style.set_corner_radius_all(6)
+	bg_style.content_margin_left = 8; bg_style.content_margin_right = 8
+	bg_style.content_margin_top = 6; bg_style.content_margin_bottom = 6
+	bg.add_theme_stylebox_override("panel", bg_style)
+	var th := Theme.new()
+	th.set_color("font_color", "Label", Color(0.92, 0.92, 0.92))
+	bg.theme = th
+	add_child(bg)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bg.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 6)
+	scroll.add_child(content)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	var back_btn := Button.new()
+	back_btn.text = "< Back"
+	back_btn.custom_minimum_size = Vector2(100, 44)
+	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.pressed.connect(func(): _get_navigator().navigate_back())
+	top.add_child(back_btn)
+	var title := Label.new()
+	title.text = "🔔 Notifications"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	top.add_child(title)
+	var clear := Button.new()
+	clear.text = "Clear all"
+	clear.custom_minimum_size = Vector2(90, 44)
+	clear.add_theme_font_size_override("font_size", 12)
+	clear.pressed.connect(_on_clear)
+	top.add_child(clear)
+	content.add_child(top)
+
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_font_size_override("font_size", 11)
+	_status.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
+	content.add_child(_status)
+
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 6)
+	content.add_child(_list)
+
+
+func _fill(unread: Array[bool] = []) -> void:
+	for c in _list.get_children():
+		c.queue_free()
+	var entries: Array = GameNotification.log_entries
+	_status.text = "No notifications yet." if entries.is_empty() else \
+		"Your last %d notifications (newest first, up to %d are kept)." % [entries.size(), GameNotification.LOG_MAX]
+	for i in range(entries.size()):
+		var is_new := i < unread.size() and unread[i]
+		_list.add_child(_entry_row(entries[i], is_new))
+
+
+func _entry_row(e: Dictionary, is_new: bool) -> Control:
+	var panel := PanelContainer.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.16, 0.16, 0.24) if is_new else Color(0.12, 0.12, 0.17)
+	ps.set_corner_radius_all(6)
+	ps.content_margin_left = 10; ps.content_margin_right = 10
+	ps.content_margin_top = 6; ps.content_margin_bottom = 6
+	if is_new:
+		ps.border_color = Color(1.0, 0.8, 0.3)
+		ps.border_width_left = 3
+	panel.add_theme_stylebox_override("panel", ps)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+
+	var head := HBoxContainer.new()
+	var t := Label.new()
+	t.text = str(e.get("title", ""))
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_theme_font_size_override("font_size", 13)
+	t.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	head.add_child(t)
+	var when := Label.new()
+	when.text = ("NEW • " if is_new else "") + _ago(float(e.get("ts", 0.0)))
+	when.add_theme_font_size_override("font_size", 10)
+	when.add_theme_color_override("font_color", Color(0.7, 0.72, 0.78))
+	head.add_child(when)
+	box.add_child(head)
+
+	var desc := str(e.get("desc", ""))
+	if desc != "":
+		var d := Label.new()
+		d.text = desc
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.add_theme_font_size_override("font_size", 11)
+		box.add_child(d)
+
+	var target := str(e.get("target", ""))
+	if target != "":
+		var go := Button.new()
+		go.text = "Go there →"
+		go.custom_minimum_size = Vector2(0, 34)
+		go.size_flags_horizontal = Control.SIZE_SHRINK_END
+		go.add_theme_font_size_override("font_size", 11)
+		go.pressed.connect(func(): GameNotification.open_target(target))
+		box.add_child(go)
+	return panel
+
+
+## "just now", "5m ago", "3h ago", "2d ago".
+func _ago(ts: float) -> String:
+	if ts <= 0.0:
+		return ""
+	var s := maxf(0.0, Time.get_unix_time_from_system() - ts)
+	if s < 60.0:
+		return "just now"
+	if s < 3600.0:
+		return "%dm ago" % int(s / 60.0)
+	if s < 86400.0:
+		return "%dh ago" % int(s / 3600.0)
+	return "%dd ago" % int(s / 86400.0)
+
+
+func _on_clear() -> void:
+	if GameNotification.log_entries.is_empty():
+		return
+	if not await SellConfirm.ask(self, "Delete all saved notifications?", "Clear notifications", "Clear"):
+		return
+	GameNotification.clear_log()
+	_fill()

@@ -17,13 +17,57 @@ extends PanelContainer
 @onready var guilds_btn: Button = get_node_or_null("VBox/HotbarHBox/GuildsBtn")
 
 var _current_active_screen: String = ""
+var _bell_btn: Button = null
+var _bell_badge: Label = null
 
 
 func _ready() -> void:
 	PlayerData.data_changed.connect(refresh)
 	PlayerData.leveled_up.connect(_on_player_leveled_up)
 	_connect_hotbar_buttons()
+	_build_bell()
 	refresh()
+
+
+## 🔔 Notifications button with a red unread-count badge (top-right corner).
+func _build_bell() -> void:
+	var stats := get_node_or_null("VBox/StatsHBox")
+	if stats == null or get_node_or_null("/root/GameNotification") == null:
+		return
+	_bell_btn = Button.new()
+	_bell_btn.name = "BellBtn"
+	_bell_btn.text = "🔔"
+	_bell_btn.custom_minimum_size = Vector2(40, 32)
+	_bell_btn.focus_mode = Control.FOCUS_NONE
+	_bell_btn.tooltip_text = "Notifications"
+	_bell_btn.pressed.connect(_on_hotbar_pressed.bind("notifications"))
+	stats.add_child(_bell_btn)
+
+	_bell_badge = Label.new()
+	_bell_badge.add_theme_font_size_override("font_size", 9)
+	_bell_badge.add_theme_color_override("font_color", Color.WHITE)
+	_bell_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bell_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.85, 0.15, 0.15)
+	bs.set_corner_radius_all(8)
+	bs.content_margin_left = 3; bs.content_margin_right = 3
+	_bell_badge.add_theme_stylebox_override("normal", bs)
+	_bell_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bell_badge.position = Vector2(24, -4)   ## over the bell's top-right corner
+	_bell_badge.custom_minimum_size = Vector2(16, 16)
+	_bell_btn.add_child(_bell_badge)
+
+	GameNotification.log_changed.connect(_update_bell)
+	_update_bell()
+
+
+func _update_bell() -> void:
+	if _bell_badge == null or not is_instance_valid(_bell_badge):
+		return
+	var n: int = GameNotification.unread_count()
+	_bell_badge.visible = n > 0
+	_bell_badge.text = "99+" if n > 99 else str(n)
 
 
 func _on_player_leveled_up(_new_level: int, _rewards: Array) -> void:
