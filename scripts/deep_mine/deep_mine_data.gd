@@ -333,21 +333,21 @@ func _is_ore(treasure_id: String) -> bool:
 
 ## Awards a collected treasure to the correct inventory: ores -> item store,
 ## everything else -> gemstones. Collecting treasure also grants XP equal to the
-## raw sell value of each item (unpolished gem value for gems/gold, resource
-## sell value for ores), rewarding digging the mine.
+## player's current sell price of each item, bonuses included (unpolished gem
+## price for gems/gold, resource price for ores), rewarding digging the mine.
 func _award_treasure(treasure_id: String, count: int) -> void:
 	if count <= 0:
 		return
 	var xp := 0
+	## XP = what each item would sell for right now, with EVERY sell bonus that
+	## applies to it (prestige, guild perks, equipped jewelry).
 	if _is_ore(treasure_id):
 		PlayerData.add_item(treasure_id, count)
-		## XP = raw sell value of each ore collected.
-		xp = PlayerData.get_resource_sell_value(treasure_id) * count
+		xp = PlayerData.get_resource_sell_price(treasure_id) * count
 	else:
 		PlayerData.add_gemstones(treasure_id, count)
-		## XP = unpolished sell value of each gem collected (gold included — it's
-		## a gemstone). Prestige/perk-scaled via get_gem_value.
-		xp = PlayerData.get_gem_value(treasure_id) * count
+		## Gems (gold included — it's a gemstone) at their unpolished price.
+		xp = PlayerData.get_gem_sell_price(treasure_id) * count
 	## award_xp handles save + level-up + data_changed.
 	if xp > 0:
 		PlayerData.award_xp(xp)
