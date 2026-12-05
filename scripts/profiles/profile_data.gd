@@ -156,7 +156,7 @@ func base_value(key: String) -> int:
 		"ttool":
 			return TieredTools.sell_value_for_id(id)
 		"bouquet":
-			return Bouquets.sell_value(id)
+			return Bouquets.base_value(id)
 		"vase":
 			## Vases don't sell back to the game; value them at their shop price.
 			return Bouquets.VASE_PRICES[int(id)] if Bouquets.is_valid_vase_id(id) else 0
@@ -188,6 +188,8 @@ func sell_value(key: String) -> int:
 		"vessel":
 			if id.is_valid_int():
 				return int(PlayerData.get_vessel_sell_value(int(id)) * PlayerData._jewelry_sell_mult())
+		"bouquet":
+			return Bouquets.sell_value(id)
 	return base_value(key)
 
 ## Sell-back value of a horse (stat total × 50,000).

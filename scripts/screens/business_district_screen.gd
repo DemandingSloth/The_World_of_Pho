@@ -223,7 +223,7 @@ func _build_empty_card(slot: int) -> Control:
 	return box
 
 
-## "Flower Shop — Sunflowers sell for more. (feed: Sunflower)" for the picker.
+## "Flower Shop — Flowers sell for more. (feed: Sunflower, Lavender +5 more)" for the picker.
 ## The Valentine's Valor keeps its effect a surprise, matching its preview.
 func _shop_dropdown_label(s: Dictionary) -> String:
 	var sid := str(s.get("id", ""))

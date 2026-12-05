@@ -10,7 +10,7 @@ extends RefCounted
 ## Bouquets are items: key "bouquet:<vase>_<code>" (e.g. bouquet:3_45246),
 ## stacked per identical bouquet. They can be shown on the profile, gifted /
 ## traded, kept in the Display Gallery, and sold back to the game for
-## (base value of all 50 flowers × 10) + the vase's price.
+## (your sell price of all 50 flowers, bonuses included, × 10) + the vase's price.
 ## Making them needs the Flower Shop at Level 1+ and slotted, unless maxed.
 ##
 ## The art is generated: the vase (Assets/business_district/vases/vase_<n>.png,
@@ -203,14 +203,35 @@ static func make(vase: int, code: String) -> Dictionary:
 	PlayerData.data_changed.emit()
 	return {"ok": true, "id": id}
 
-## Sell value: (base value of all 50 flowers) × 10 + the vase's price.
+## Sell value: (YOUR sell price of all 50 flowers, with every selling bonus —
+## prestige, Flower Shop, guild, jewelry) × 10 + the vase's price. Computed live,
+## so it always matches what selling pays right now.
 static func sell_value(id: String) -> int:
+	return _value(id, 2)
+
+## Same, but with each flower's sell value BEFORE the jewelry bonus (XP basis,
+## matching how crop sales award XP).
+static func sell_value_pre_jewelry(id: String) -> int:
+	return _value(id, 1)
+
+## No bonuses at all (base flower values). Used for trades.
+static func base_value(id: String) -> int:
+	return _value(id, 0)
+
+## mode 0 = base, 1 = bonuses without jewelry, 2 = all bonuses.
+static func _value(id: String, mode: int) -> int:
 	var p := parse_id(id)
 	if int(p[0]) <= 0:
 		return 0
 	var flowers := 0
 	for ch in str(p[1]):
-		flowers += flower_base_value(int(ch)) * FLOWERS_PER_SLOT
+		var cid := flower_crop_id(int(ch))
+		var unit: int
+		match mode:
+			2: unit = PlayerData.get_crop_sell_price(cid)
+			1: unit = PlayerData.get_crop_sell_value(cid)
+			_: unit = flower_base_value(int(ch))
+		flowers += unit * FLOWERS_PER_SLOT
 	return flowers * SELL_MULT + VASE_PRICES[int(p[0])]
 
 static func count(id: String) -> int:
@@ -232,9 +253,10 @@ static func sell(id: String, qty: int) -> int:
 	PlayerData.bouquets[id] = count(id) - qty
 	if int(PlayerData.bouquets[id]) <= 0:
 		PlayerData.bouquets.erase(id)
-	var total := sell_value(id) * qty
-	PlayerData.coins += total
-	PlayerData.award_xp(total / 2)   ## saves + emits
+	## Price worked out at the moment of sale, with the bonuses active now.
+	PlayerData.coins += sell_value(id) * qty
+	## XP from the pre-jewelry value, like crop sales.
+	PlayerData.award_xp(sell_value_pre_jewelry(id) * qty / 2)   ## saves + emits
 	return qty
 
 
