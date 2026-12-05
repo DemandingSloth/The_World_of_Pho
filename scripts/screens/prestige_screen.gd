@@ -310,6 +310,8 @@ func _build_ui() -> void:
 	_checkout_btn.pressed.connect(_on_checkout_pressed)
 	_vbox.add_child(_checkout_btn)
 
+	_build_respec_section()
+
 	_refresh_cart_ui()
 
 
@@ -370,6 +372,15 @@ func _build_upgrade_row(def: Dictionary) -> PanelContainer:
 	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.75))
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	info.add_child(desc_lbl)
+
+	if PlayerData.PRESTIGE_RESPEC_EXCLUDED.has(str(def["id"])):
+		var perm_lbl := Label.new()
+		perm_lbl.text = "⚠️ Permanent: Respec can't reset this one."
+		perm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		perm_lbl.add_theme_font_size_override("font_size", 10)
+		perm_lbl.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+		perm_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+		info.add_child(perm_lbl)
 
 	var effect_lbl := Label.new()
 	effect_lbl.name = "EffectLabel"
@@ -604,7 +615,16 @@ func _on_checkout_pressed() -> void:
 	## Show warning popup before completing purchase
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "⚠️ Prestige Warning"
-	dialog.dialog_text = "Prestiging resets your level in exchange for powerful permanent boosts.\n\nAre you sure you want to continue?"
+	var text := "Prestiging resets your level in exchange for powerful permanent boosts."
+	## Upgrades a respec can't refund (server-side): warn before buying them.
+	var locked: Array[String] = []
+	for id in _cart:
+		if PlayerData.PRESTIGE_RESPEC_EXCLUDED.has(str(id)):
+			locked.append(str(_get_def(str(id)).get("title", id)))
+	if not locked.is_empty():
+		text += "\n\n⚠️ %s can NOT be reset with Respec. XP spent on %s is gone for good." % [
+			", ".join(locked), "it" if locked.size() == 1 else "them"]
+	dialog.dialog_text = text + "\n\nAre you sure you want to continue?"
 	dialog.ok_button_text = "Confirm Purchase"
 	dialog.cancel_button_text = "Cancel"
 	dialog.min_size = Vector2(300, 0)
@@ -671,6 +691,65 @@ func _on_checkout_confirmed() -> void:
 	_cart = {}
 
 	## Rebuild UI to show new levels
+	for child in get_children():
+		child.queue_free()
+	_vbox = null
+	_cart_label = null
+	_checkout_btn = null
+	_xp_label = null
+	_build_ui()
+
+
+## ── Respec (all or nothing) ────────────────────────────────────
+
+
+func _build_respec_section() -> void:
+	_vbox.add_child(HSeparator.new())
+	var hdr := Label.new()
+	hdr.text = "♻️ Respec"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 15)
+	hdr.add_theme_color_override("font_color", Color(0.55, 0.95, 0.55))
+	_vbox.add_child(hdr)
+
+	var refund := PlayerData.get_prestige_respec_refund()
+	var fee := PlayerData.get_prestige_respec_fee()
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 11)
+	info.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
+	info.text = "Reset ALL your prestige upgrades at once and get back every XP you spent on them, to reinvest however you like. It's all or nothing.\n" \
+		+ "The Money Gun and the two horse upgrades aren't reset (they're kept on the server).\n\n" \
+		+ "XP back: %s  •  Fee: %s coins (rises ×1.3 each respec)" % [
+			PlayerData.format_number(refund), PlayerData.format_number(fee)]
+	_vbox.add_child(info)
+
+	var btn := Button.new()
+	btn.text = "♻️ Respec all (%s coins)" % PlayerData.format_number(fee)
+	btn.custom_minimum_size = Vector2(240, 48)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.disabled = refund <= 0 or PlayerData.coins < fee
+	btn.pressed.connect(_on_respec_pressed)
+	_vbox.add_child(btn)
+
+
+func _on_respec_pressed() -> void:
+	var refund := PlayerData.get_prestige_respec_refund()
+	var fee := PlayerData.get_prestige_respec_fee()
+	var text := "Reset EVERY prestige upgrade to level 0 (except the Money Gun and horse upgrades)?\n\nYou pay %s coins and get %s XP back to spend again. Your level goes back up to match." % [
+		PlayerData.format_number(fee), PlayerData.format_number(refund)]
+	if not await SellConfirm.ask(self, text, "♻️ Respec prestige", "Respec"):
+		return
+	var res: Dictionary = PlayerData.respec_prestige()
+	if not res.get("ok", false):
+		GameNotification.show_message("Respec", str(res.get("message", "")))
+		return
+	GameNotification.show_message("♻️ Respec done",
+		"%s XP refunded for %s coins. Spend it on new upgrades!" % [
+			PlayerData.format_number(int(res["refund"])), PlayerData.format_number(int(res["fee"]))])
+	_cart = {}
 	for child in get_children():
 		child.queue_free()
 	_vbox = null

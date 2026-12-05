@@ -3794,6 +3794,55 @@ func get_prestige_upgrade_cost(upgrade_id: String) -> int:
 func get_prestige_level(upgrade_id: String) -> int:
 	return prestige_levels.get(upgrade_id, 0)
 
+## ── Prestige respec (all or nothing) ────────────────────────────
+## Pay a coin fee to reset EVERY prestige track to 0 and get back all the XP
+## spent on them, to reinvest differently. Fee: 5B coins, ×1.3 per respec done.
+## Tracks whose level lives on the server can't be refunded locally and keep
+## their levels: the Money Gun and the two horse tracks (training cap + stable
+## size — lowering those could strand horses / trained stats).
+const PRESTIGE_RESPEC_BASE_FEE := 5_000_000_000
+const PRESTIGE_RESPEC_FEE_SCALE := 1.3
+const PRESTIGE_RESPEC_EXCLUDED: Array[String] = ["money_gun", "horse_training_cap", "horse_stable_size"]
+var prestige_respec_count: int = 0
+
+func get_prestige_respec_fee() -> int:
+	return int(float(PRESTIGE_RESPEC_BASE_FEE) * pow(PRESTIGE_RESPEC_FEE_SCALE, prestige_respec_count))
+
+## XP you'd get back: the full current-curve cost of every refundable level.
+func get_prestige_respec_refund() -> int:
+	var total := 0
+	for id in prestige_levels:
+		if PRESTIGE_RESPEC_EXCLUDED.has(str(id)):
+			continue
+		total += _cumulative_prestige_cost(_prestige_cost_curve(str(id)), int(prestige_levels[id]))
+	return total
+
+## Resets all refundable tracks and refunds their XP. Returns { ok, refund, fee }
+## or { ok=false, message }.
+func respec_prestige() -> Dictionary:
+	var refund := get_prestige_respec_refund()
+	if refund <= 0:
+		return {"ok": false, "message": "You have no prestige levels to reset."}
+	var fee := get_prestige_respec_fee()
+	if coins < fee:
+		return {"ok": false, "message": "A respec costs %s coins." % format_number(fee)}
+	## Bank passive XP at the OLD rate before levels change (as checkout does).
+	accrue_passive_xp()
+	if xp + refund > XP_HARD_CAP:
+		return {"ok": false, "message": "That refund would go over the XP cap. Spend some XP first."}
+	coins -= fee
+	for id in prestige_levels.keys():
+		if not PRESTIGE_RESPEC_EXCLUDED.has(str(id)):
+			prestige_levels[id] = 0
+	## Refunded XP is spendable again; lifetime XP is unchanged (it was never
+	## removed when the levels were bought).
+	xp += refund
+	prestige_respec_count += 1
+	recalculate_level()
+	save_data()
+	data_changed.emit()
+	return {"ok": true, "refund": refund, "fee": fee}
+
 ## ── Prestige Multipliers (read these wherever the effect applies) ─
 
 ## Crop harvest time multiplier (1.0 = normal, 0.5 = 50% faster at max)
@@ -4020,6 +4069,7 @@ func save_data() -> void:
 	config.set_value("prestige", "reprice_migrated", prestige_reprice_migrated)
 	config.set_value("prestige", "reprice_100b_migrated", prestige_100b_migrated)
 	config.set_value("prestige", "reprice_100b_v2_migrated", prestige_100b_v2_migrated)
+	config.set_value("prestige", "respec_count", prestige_respec_count)
 	config.set_value("player", "name_changes", name_changes)
 
 	## Serialize inventory (tiles only — gemstones stored separately).
@@ -4246,6 +4296,7 @@ func load_data() -> void:
 	## Straggler pass: five tracks were missing from the initial 100B migration
 	## (Orchard Baron, Green Thumb, Scholar, Merchant's Ledger, Quartermaster).
 	## This pass catches them on existing saves. Runs exactly once per save.
+	prestige_respec_count = maxi(0, int(config.get_value("prestige", "respec_count", 0)))
 	prestige_100b_v2_migrated = bool(config.get_value("prestige", "reprice_100b_v2_migrated", false))
 	if not prestige_100b_v2_migrated:
 		_migrate_prestige_100b_v2()
