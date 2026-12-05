@@ -117,6 +117,8 @@ class _ClawCanvas extends Control:
 
 	func set_prizes(list: Array) -> void:
 		_prizes = list.duplicate()
+		## Random belt order (the pool arrives sorted by how prizes were added).
+		_prizes.shuffle()
 		clip_contents = true
 		for ic in _icons:
 			ic.queue_free()
