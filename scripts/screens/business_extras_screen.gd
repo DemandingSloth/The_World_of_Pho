@@ -7,6 +7,8 @@ extends BaseScreen
 ##   🧪 Fertilizer  — Seed Shop
 ##   ⛏ Tool Forge  — Miner's Source
 ##   💐 Bouquets    — Flower Shop
+##   🏠 Houses      — Carl's Construction (population)
+##   🌾 Farmers     — Farmer's Stand
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -149,6 +151,28 @@ func _build_ui() -> void:
 			nb += Bouquets.count(id)
 		bq_text += " (%s bouquets)" % PlayerData.format_number(nb)
 	_button(bq_text, func(): _get_navigator().navigate_to("bouquets"))
+
+	## ── Houses (Carl's Construction) ──
+	_section("🏠 Houses")
+	var hs_text := "🏠 Carl's Construction"
+	if Population.carl_level() < 1:
+		hs_text += " (unlocks at Carl's Level 1)"
+	else:
+		hs_text += " (👥 %s)" % Population.display_text()
+	_button(hs_text, func(): _get_navigator().navigate_to("houses"))
+
+	## ── Farmers (Farmer's Stand) ──
+	_section("🌾 Farmers")
+	var fm_text := "🌾 Farmer's Stand"
+	if Population.farm_level() < 1:
+		fm_text += " (unlocks at Farmer's Stand Level 1)"
+	else:
+		var waiting := 0
+		for cid in Population.farm_stock:
+			waiting += Population.stock(str(cid))
+		fm_text += " (%d/%d farmers" % [Population.farmers.size(), Population.farmer_slots()]
+		fm_text += ", %s crops ready)" % PlayerData.format_number(waiting) if waiting > 0 else ")"
+	_button(fm_text, func(): _get_navigator().navigate_to("farmers"))
 
 
 func _section(text: String) -> void:

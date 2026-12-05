@@ -29,6 +29,8 @@ const SCREEN_PARENTS := {
 	"fertilizer": "business_extras",          ## Seed Shop
 	"tool_forge": "business_extras",          ## Miner's Source
 	"bouquets": "business_extras",            ## Flower Shop
+	"houses": "business_extras",              ## Carl's Construction
+	"farmers": "business_extras",             ## Farmer's Stand
 	"profile": "town",                        ## The Crowd: a profile (yours or another player's)
 	"crowd": "profile",                       ## The Crowd: player list
 	"trades": "home",                         ## The Crowd: player-to-player trades
@@ -101,6 +103,8 @@ const SCREEN_PATHS: Dictionary = {
 	"fertilizer": "res://scenes/screens/fertilizer_screen.tscn",
 	"tool_forge": "res://scenes/screens/tool_forge_screen.tscn",
 	"bouquets": "res://scenes/screens/bouquet_screen.tscn",
+	"houses": "res://scenes/screens/houses_screen.tscn",
+	"farmers": "res://scenes/screens/farmers_screen.tscn",
 	"profile": "res://scenes/screens/profile_screen.tscn",
 	"crowd": "res://scenes/screens/crowd_screen.tscn",
 	"trades": "res://scenes/screens/trades_screen.tscn",

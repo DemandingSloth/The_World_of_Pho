@@ -111,6 +111,15 @@ func _build_ui(collected: Dictionary) -> void:
 	coins_label.add_theme_font_size_override("font_size", 12)
 	vbox.add_child(coins_label)
 
+	# Population (each prospector needs a home — Carl's Construction houses)
+	var pop_label := Label.new()
+	pop_label.name = "PopLabel"
+	pop_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pop_label.add_theme_font_size_override("font_size", 11)
+	vbox.add_child(pop_label)
+	_update_pop_label()
+
 	# Separator
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
@@ -172,7 +181,7 @@ func _rebuild_prospector_list() -> void:
 		buy_btn.text = "Buy\n%s" % PlayerData.format_number(price)
 		buy_btn.add_theme_font_size_override("font_size", 10)
 		buy_btn.custom_minimum_size = Vector2(64, 48)
-		buy_btn.disabled = PlayerData.coins < price
+		buy_btn.disabled = PlayerData.coins < price or Population.free_space() <= 0
 		buy_btn.pressed.connect(_on_buy_prospector.bind(gem_type))
 		row.add_child(buy_btn)
 
@@ -186,7 +195,10 @@ func _on_buy_prospector(gem_type: String) -> void:
 		_update_coins_label()
 	else:
 		if _status_label:
-			_status_label.text = "Not enough coins!"
+			if Population.free_space() <= 0:
+				_status_label.text = "No room! Build more houses at Carl's Construction (Business Extras)."
+			else:
+				_status_label.text = "Not enough coins!"
 			_status_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5))
 
 
@@ -210,6 +222,18 @@ func _update_coins_label() -> void:
 	var coins_lbl = find_child("CoinsLabel", true, false)
 	if coins_lbl:
 		coins_lbl.text = "Coins: %s" % PlayerData.format_number(PlayerData.coins)
+	_update_pop_label()
+
+
+func _update_pop_label() -> void:
+	var pop_lbl = find_child("PopLabel", true, false)
+	if pop_lbl == null:
+		return
+	var room := Population.free_space()
+	pop_lbl.text = "👥 Population: %s  —  room for %s more" % [Population.display_text(), PlayerData.format_number(room)]
+	if room <= 0:
+		pop_lbl.text += "\nEvery prospector needs a home. Build houses at Carl's Construction (Business Extras)."
+	pop_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0) if room > 0 else Color(1.0, 0.6, 0.5))
 
 
 func _show_collection_report(collected: Dictionary) -> void:

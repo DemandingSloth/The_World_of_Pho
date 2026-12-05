@@ -16,6 +16,7 @@ const SECTIONS := [
 	["level", "Level"],
 	["lifetime_xp", "Lifetime XP"],
 	["net_worth", "Net Worth"],
+	["population", "Population"],
 	["stable", "Stable"],
 	["gallery", "Display Gallery"],
 	["bouquets", "Bouquets"],
@@ -355,6 +356,7 @@ func build_local_profile() -> Dictionary:
 			"stable": horses,
 			"gallery": gallery_snapshot(),
 			"bouquets": bouquet_snapshot(),
+			"population": {"used": Population.used(), "capacity": Population.capacity()},
 			"high_scores": high_scores(),
 			"achievements": achievement_lines(),
 		},
@@ -377,7 +379,7 @@ func publish(force: bool = false) -> void:
 	var p := build_local_profile()
 	var full: Dictionary = p["data"]
 	var data := {}
-	for id in ["stable", "gallery", "bouquets", "high_scores", "achievements"]:
+	for id in ["stable", "gallery", "bouquets", "population", "high_scores", "achievements"]:
 		if is_section_visible(id):
 			data[id] = full.get(id, [])
 	data["pets_visible"] = is_section_visible("pets")

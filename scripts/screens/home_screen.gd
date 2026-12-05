@@ -786,6 +786,9 @@ func _on_restore_confirmed(code: String, backup_msg: Label, confirm: Confirmatio
 func _refresh_display() -> void:
 	player_info_label.text = "   %s  —  Level %d/%d" % [PlayerData.player_name, PlayerData.level, PlayerData.peak_level]
 	coin_label.text = "   Coins: %s" % PlayerData.format_number(PlayerData.coins)
+	## Population: prospectors + farmers / what your houses allow.
+	if get_node_or_null("/root/Population") != null:
+		coin_label.text += "     👥 Population: %s" % Population.display_text()
 
 	var consumable_tools := PlayerData.get_tool_count(PlayerData.ToolType.MAGNIFYING_GLASS) + PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL)
 	inventory_label.text = "   Inventory:\n     Pho tiles: %d\n     Seeds/Saplings: %d\n     Tools: %d" % [
