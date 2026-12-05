@@ -577,6 +577,8 @@ func _rebuild_items_list() -> void:
 		has_any = true
 	if _render_fertilizer_section():
 		has_any = true
+	if _render_bouquet_section():
+		has_any = true
 
 	if not has_any:
 		var empty_lbl := Label.new()
@@ -1226,6 +1228,62 @@ func _render_fertilizer_section() -> bool:
 		info.add_child(desc_lbl)
 		var count_lbl := Label.new()
 		count_lbl.text = "Owned: %s" % PlayerData.format_number(PlayerData.get_fertilizer_count(id))
+		count_lbl.add_theme_font_size_override("font_size", 11)
+		count_lbl.modulate = Color(1.0, 0.9, 0.5)
+		info.add_child(count_lbl)
+		row.add_child(info)
+		items_grid.add_child(row)
+	return true
+
+
+## ── Items tab: Vases & Bouquets (Flower Shop extra) ─────────────
+## View-only rows; bouquets are made / sold from Business Extras → Bouquets
+## and the Marketplace, vases are bought at the Marketplace.
+func _render_bouquet_section() -> bool:
+	var rows: Array = []   ## [texture, name, desc, count]
+	for t in range(1, Bouquets.MAX_VASE + 1):
+		var vc := Bouquets.vase_count(t)
+		if vc > 0:
+			rows.append([Bouquets.vase_icon(t), Bouquets.VASE_NAMES[t],
+				"For making bouquets (Business Extras → Bouquets).", vc])
+	for id in Bouquets.owned_ids():
+		rows.append([Bouquets.icon(id), Bouquets.display_name_for_id(id),
+			"%s. Sells for %s." % [Bouquets.flowers_text(str(Bouquets.parse_id(id)[1])),
+				PlayerData.format_coins(Bouquets.sell_value(id))], Bouquets.count(id)])
+	if rows.is_empty():
+		return false
+	_add_category_header(items_grid, "Vases & Bouquets")
+	for r in rows:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var icon_btn := Button.new()
+		icon_btn.custom_minimum_size = Vector2(48, 48)
+		icon_btn.focus_mode = Control.FOCUS_NONE
+		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if r[0] != null:
+			var sprite := TextureRect.new()
+			sprite.texture = r[0]
+			sprite.custom_minimum_size = Vector2(40, 40)
+			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_btn.add_child(sprite)
+		row.add_child(icon_btn)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_lbl := Label.new()
+		name_lbl.text = str(r[1])
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		info.add_child(name_lbl)
+		var desc_lbl := Label.new()
+		desc_lbl.text = str(r[2])
+		desc_lbl.add_theme_font_size_override("font_size", 11)
+		desc_lbl.modulate = Color(0.8, 0.8, 0.8)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(desc_lbl)
+		var count_lbl := Label.new()
+		count_lbl.text = "Owned: %s" % PlayerData.format_number(int(r[3]))
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)

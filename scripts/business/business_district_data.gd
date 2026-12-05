@@ -34,8 +34,9 @@ const THRESHOLDS: Array[int] = [
 ## (see design.md); Milestone 2 consumes it.
 const SHOPS: Array[Dictionary] = [
 	{ "id": "flower",    "name": "Flower Shop",          "sprite": "res://Assets/business_district/flower_shop.png",
-	  "bonus_type": "crop_sell",      "rate": 0.03, "desc": "Sunflowers sell for more.",
-	  "accepted_keys": ["crop:sunflower"] },
+	  "bonus_type": "crop_sell",      "rate": 0.03, "desc": "Flowers sell for more.",
+	  "accepted_keys": ["crop:sunflower", "crop:lavender", "crop:purple_lotus", "crop:pink_clover",
+		"crop:cactus_flower", "crop:violink", "crop:zappodills"] },
 	{ "id": "farmer",    "name": "Farmer's Stand",       "sprite": "res://Assets/business_district/farmers_stand.png",
 	  "bonus_type": "crop_sell",      "rate": 0.03, "desc": "Vegetables sell for more.",
 	  "accepted_keys": ["crop:beans", "crop:cucumbers", "crop:peppers", "crop:cauliflower", "crop:squash"] },

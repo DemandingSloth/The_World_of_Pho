@@ -39,6 +39,8 @@ const CAT_MATERIAL := "material"   ## rare crafting materials (WonderStone)
 const CAT_VESSEL := "vessel"       ## WonderVessels (single-use duplicators)
 const CAT_FERTILIZER := "fertilizer"  ## Seed Shop fertilizer bags, e.g. fertilizer:ultra_7
 const CAT_TTOOL := "ttool"            ## Bronze/Silver/Gold tools, e.g. ttool:shovel_2
+const CAT_BOUQUET := "bouquet"        ## Flower Shop bouquets, e.g. bouquet:3_45246 (not in all_keys)
+const CAT_VASE := "vase"              ## Bouquet vases, tiers 1..5, e.g. vase:2
 
 ## Stable per-tool slugs, keyed by PlayerData.ToolType int id. Kept explicit (not
 ## derived from the display name) so renaming a tool's label never changes its key.
@@ -176,6 +178,10 @@ static func is_valid(key: String) -> bool:
 			return FertilizerData.is_valid_id(id)
 		CAT_TTOOL:
 			return TieredTools.is_valid_id(id)
+		CAT_BOUQUET:
+			return Bouquets.is_valid_id(id)
+		CAT_VASE:
+			return Bouquets.is_valid_vase_id(id)
 	return false
 
 
@@ -239,6 +245,13 @@ static func search_keywords(key: String) -> PackedStringArray:
 			words.append_array(["fertilizer", "fertiliser", "fert", "bag", "garden", "orchard"])
 		CAT_TTOOL:
 			words.append_array(["tool", "tools", "bronze", "silver", "gold", "tiered", "forge"])
+		CAT_BOUQUET:
+			words.append_array(["bouquet", "bouquets", "flower", "flowers", "vase"])
+			var bp := Bouquets.parse_id(id_of(key))
+			if int(bp[0]) > 0:
+				words.append(Bouquets.flowers_text(str(bp[1])).to_lower())
+		CAT_VASE:
+			words.append_array(["vase", "vases", "bouquet", "flower"])
 	return words
 
 
@@ -318,6 +331,10 @@ static func display_name(key: String) -> String:
 			return FertilizerData.display_name_for_id(id)
 		CAT_TTOOL:
 			return TieredTools.display_name_for_id(id)
+		CAT_BOUQUET:
+			return Bouquets.display_name_for_id(id)
+		CAT_VASE:
+			return Bouquets.vase_display_name(id)
 	return _prettify(id)
 
 
@@ -406,6 +423,11 @@ static func get_texture(key: String) -> Texture2D:
 		CAT_TTOOL:
 			## The standard tool sprite tinted bronze / silver / gold.
 			return TieredTools.icon_for_id(id)
+		CAT_BOUQUET:
+			## Generated art (vase + flowers + turtle stems), 48 px tall.
+			return Bouquets.icon(id)
+		CAT_VASE:
+			return Bouquets.vase_icon(int(id)) if Bouquets.is_valid_vase_id(id) else null
 	return null
 
 
@@ -502,6 +524,19 @@ static func all_keys() -> Array[String]:
 	## Bronze / Silver / Gold tools: 3 tools × 3 tiers.
 	for tt_id in TieredTools.all_ids():
 		keys.append("%s:%s" % [CAT_TTOOL, tt_id])
+	## Bouquet vases: 5 tiers. Bouquets themselves are NOT listed (5 × 7^5
+	## combinations) — use all_keys_with_owned() / is_valid() for those.
+	for vt in range(1, Bouquets.MAX_VASE + 1):
+		keys.append(Bouquets.vase_key(vt))
+	return keys
+
+
+## all_keys() plus the bouquets the player currently owns. For lists of things
+## the player can sell / list / offer.
+static func all_keys_with_owned() -> Array[String]:
+	var keys := all_keys()
+	for bid in Bouquets.owned_ids():
+		keys.append(Bouquets.CAT + ":" + bid)
 	return keys
 
 

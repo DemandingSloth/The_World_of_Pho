@@ -124,6 +124,11 @@ var tools: Dictionary = {}           ## tool id (int) -> quantity owned
 ## Bronze/Silver/Gold tools from the Miner's Source Forge: "<slug>_<tier>" ->
 ## count (e.g. "shovel_2"). Rules live in TieredTools. Tradeable as "ttool:<id>".
 var tiered_tools: Dictionary = {}
+## Flower Shop bouquets: vase tier (int 1..5) -> count, and bouquet id
+## ("<vase>_<code>", e.g. "3_45246") -> count. Rules live in Bouquets.
+## Tradeable as "vase:<tier>" / "bouquet:<id>".
+var vases: Dictionary = {}
+var bouquets: Dictionary = {}
 
 ## ── Items ───────────────────────────────────────────────────────
 const DIAMOND_RING_SELL_PRICE := 500_000
@@ -878,6 +883,13 @@ const CROP_DEFS: Array[Dictionary] = [
 	{ "id": "cauliflower", "name": "Cauliflower", "plant_type": 6, "base_price": 225, "sprite": "res://Assets/Plants/cauliflower_collected.png" },
 	{ "id": "pineapple",   "name": "Pineapple",   "plant_type": 7, "base_price": 264, "sprite": "res://Assets/Plants/pineapple_collected.png" },
 	{ "id": "watermelon",  "name": "Watermelon",  "plant_type": 8, "base_price": 300, "sprite": "res://Assets/Plants/Watermelon_collected.png" },
+	## Flowers (Flower Shop). Ids match GardenData.PlantType names (lowercased).
+	{ "id": "lavender",      "name": "Lavender",      "plant_type": 9,  "base_price": 246, "sprite": "res://Assets/Plants/lavender_collected.png" },
+	{ "id": "purple_lotus",  "name": "Purple Lotus",  "plant_type": 10, "base_price": 297, "sprite": "res://Assets/Plants/purple_lotus_collected.png" },
+	{ "id": "pink_clover",   "name": "Pink Clover",   "plant_type": 11, "base_price": 348, "sprite": "res://Assets/Plants/pink_clover_collected.png" },
+	{ "id": "cactus_flower", "name": "Cactus Flower", "plant_type": 12, "base_price": 398, "sprite": "res://Assets/Plants/cactus_flower_collected.png" },
+	{ "id": "violink",       "name": "Violink",       "plant_type": 13, "base_price": 449, "sprite": "res://Assets/Plants/violink_flowers_collected.png" },
+	{ "id": "zappodills",    "name": "Zappodills",    "plant_type": 14, "base_price": 500, "sprite": "res://Assets/Plants/Zappodills_collected.png" },
 ]
 
 ## Dictionary: crop_id (String) -> count (int)
@@ -1556,6 +1568,10 @@ func market_count_owned(item_key: String) -> int:
 			return get_fertilizer_count(id)
 		"ttool":
 			return int(tiered_tools.get(id, 0))
+		"bouquet":
+			return int(bouquets.get(id, 0))
+		"vase":
+			return int(vases.get(int(id), 0)) if id.is_valid_int() else 0
 	return 0
 
 ## Remaining LOCAL storage space for an item key, or -1 if the category is
@@ -1672,6 +1688,24 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 				tiered_tools.erase(id)
 			else:
 				tiered_tools[id] = tth - qty
+		"bouquet":
+			var bh := int(bouquets.get(id, 0))
+			if bh < qty:
+				return false
+			if bh - qty <= 0:
+				bouquets.erase(id)
+			else:
+				bouquets[id] = bh - qty
+		"vase":
+			if not id.is_valid_int():
+				return false
+			var vh := int(vases.get(int(id), 0))
+			if vh < qty:
+				return false
+			if vh - qty <= 0:
+				vases.erase(int(id))
+			else:
+				vases[int(id)] = vh - qty
 		_:
 			return false
 	save_data()
@@ -1760,6 +1794,14 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 			if not TieredTools.is_valid_id(id):
 				return false
 			tiered_tools[id] = int(tiered_tools.get(id, 0)) + qty
+		"bouquet":
+			if not Bouquets.is_valid_id(id):
+				return false
+			bouquets[id] = int(bouquets.get(id, 0)) + qty
+		"vase":
+			if not Bouquets.is_valid_vase_id(id):
+				return false
+			vases[int(id)] = int(vases.get(int(id), 0)) + qty
 		_:
 			return false
 	save_data()
@@ -3279,7 +3321,7 @@ func _grant_starter_pack() -> void:
 		rewards.append({"type": "piece", "piece_type": t, "count": 5})
 
 	# Grant 5 of each seed type
-	for plant_type in range(GardenData.PLANT_DEFS.size()):
+	for plant_type in Garden.unlocked_plant_types():
 		Garden.add_seeds(plant_type, 5, false)
 		rewards.append({"type": "seed", "plant_type": plant_type, "quantity": 5})
 
@@ -4047,6 +4089,8 @@ func save_data() -> void:
 	config.set_value("items", "gallery", gallery)
 	config.set_value("items", "trade_pending_ack", trade_pending_ack)
 	config.set_value("items", "tiered_tools", tiered_tools)
+	config.set_value("items", "vases", vases)
+	config.set_value("items", "bouquets", bouquets)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4349,6 +4393,20 @@ func load_data() -> void:
 			var tq = loaded_tt[key]
 			if (tq is int or tq is float) and int(tq) > 0 and TieredTools.is_valid_id(str(key)):
 				tiered_tools[str(key)] = int(tq)
+	vases.clear()
+	var loaded_vases = config.get_value("items", "vases", {})
+	if loaded_vases is Dictionary:
+		for key in loaded_vases:
+			var vq = loaded_vases[key]
+			if (vq is int or vq is float) and int(vq) > 0 and Bouquets.is_valid_vase_id(str(key)):
+				vases[int(str(key))] = int(vq)
+	bouquets.clear()
+	var loaded_bq = config.get_value("items", "bouquets", {})
+	if loaded_bq is Dictionary:
+		for key in loaded_bq:
+			var bq = loaded_bq[key]
+			if (bq is int or bq is float) and int(bq) > 0 and Bouquets.is_valid_id(str(key)):
+				bouquets[str(key)] = int(bq)
 	trade_pending_ack = []
 	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
 	if loaded_ack is Array:
@@ -5462,9 +5520,10 @@ func _pick_gems(pool: Array[String], qty: int) -> Array:
 ## then gives each a quantity between qty_min and qty_max.
 func _pick_seeds(count: int, qty_min: int, qty_max: int) -> Array:
 	var out: Array = []
-	var total: int = GardenData.PLANT_DEFS.size()
+	## Only plants whose seeds are unlocked (Flower Shop flowers unlock by level).
+	var indices: Array = Garden.unlocked_plant_types() if get_node_or_null("/root/Garden") != null else range(9)
+	var total: int = indices.size()
 	count = mini(count, total)
-	var indices: Array = range(total)
 	indices.shuffle()
 	for i in range(count):
 		out.append({"seed_type": indices[i], "quantity": randi_range(qty_min, qty_max)})
@@ -5672,7 +5731,8 @@ func _generate_legacy_budget_rewards(budget: int) -> Array:
 			rewards.append({"gem_type": chosen_gem, "value": gem_values[chosen_gem]})
 			budget -= gem_values[chosen_gem]
 		else:
-			var seed_type := randi() % GardenData.PLANT_DEFS.size()
+			var unlocked_pts: Array = Garden.unlocked_plant_types() if get_node_or_null("/root/Garden") != null else range(9)
+			var seed_type: int = int(unlocked_pts[randi() % unlocked_pts.size()])
 			var seed_def: Dictionary = GardenData.PLANT_DEFS[seed_type]
 			var seed_cost: int = maxi(int(seed_def["seed_cost"]), 1)
 			var max_qty := mini(5, int(budget / seed_cost))

@@ -256,7 +256,8 @@ func _rebuild_seed_bar() -> void:
 		child.queue_free()
 
 	var any := false
-	for i in range(GardenData.PLANT_DEFS.size()):
+	## Only crops the Community Garden server knows (not the Flower Shop flowers).
+	for i in range(GuildGarden.HARVEST_TIMES.size()):
 		var count: int = Garden.get_seed_count(i)
 		if count <= 0:
 			continue
@@ -333,7 +334,7 @@ func _advance_to_next_seed_if_needed() -> void:
 	if Garden.get_seed_count(_selected_seed) > 0:
 		return
 
-	var total_types: int = GardenData.PLANT_DEFS.size()
+	var total_types: int = GuildGarden.HARVEST_TIMES.size()
 	var found_next := false
 	if Garden.auto_select_next_seed:
 		for offset in range(1, total_types):

@@ -211,6 +211,24 @@ func _render(p: Dictionary, own: bool) -> void:
 			add.pressed.connect(_open_gallery_add)
 			_content.add_child(add)
 
+	## Bouquets (Flower Shop).
+	if own or data.has("bouquets"):
+		_section("bouquets", "💐 Bouquets", own)
+		var bqs: Array = data.get("bouquets", [])
+		if bqs.is_empty():
+			_small("No bouquets yet." if not own else "Make bouquets in Business Extras → Bouquets (Flower Shop Level 1+).")
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		for e in bqs:
+			if e is Dictionary and Bouquets.is_valid_id(str(e.get("id", ""))):
+				grid.add_child(_bouquet_card(str(e["id"]), int(e.get("qty", 1))))
+		if grid.get_child_count() > 0:
+			_content.add_child(grid)
+		else:
+			grid.queue_free()
+
 	## Pets.
 	if own or bool(data.get("pets_visible", false)):
 		_section("pets", "🐾 Pet Gallery", own)
@@ -340,12 +358,35 @@ func _gallery_row(key: String, qty: int, own: bool) -> Control:
 	return row
 
 
+## One bouquet: the generated art, vase name, flowers and count.
+func _bouquet_card(id: String, qty: int) -> Control:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 2)
+	var art := TextureRect.new()
+	art.custom_minimum_size = Vector2(96, 120)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.texture = Bouquets.texture(id)
+	box.add_child(art)
+	var p := Bouquets.parse_id(id)
+	var lbl := Label.new()
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.text = "%s%s\n%s" % [Bouquets.VASE_NAMES[int(p[0])], (" ×%d" % qty) if qty > 1 else "",
+		Bouquets.flowers_text(str(p[1]))]
+	box.add_child(lbl)
+	return box
+
+
 ## Popup: pick an owned item + amount to place in the gallery.
 func _open_gallery_add() -> void:
 	var layer := _modal("Add to Display Gallery")
 	var box: VBoxContainer = layer.get_meta("box")
 	var keys: Array[String] = []
-	for k in ItemKeyRegistry.all_keys():
+	for k in ItemKeyRegistry.all_keys_with_owned():
 		if ItemKeyRegistry.is_tradeable(k) and PlayerData.market_count_owned(k) > 0 \
 				and PlayerData.gallery_count(k) < PlayerData.GALLERY_CAP_PER_ITEM:
 			keys.append(k)
