@@ -408,7 +408,7 @@ func _bonus_frac(shop_id: String) -> float:
 
 ## ── Sell-price multipliers (increase) ───────────────────────────
 
-## Multiplier for a crop's sell value. Sunflower → Flower Shop; the five
+## Multiplier for a crop's sell value. All 7 flowers → Flower Shop; the five
 ## vegetables → Farmer's Stand; grapes/pineapple/watermelon → Smoothie Shop.
 ## Returns 1.0 when no relevant shop is active.
 func crop_sell_multiplier(crop_id: String) -> float:

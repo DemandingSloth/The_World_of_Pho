@@ -976,7 +976,7 @@ func _render_crops_section() -> bool:
 	var crop_defs: Array = PlayerData.CROP_DEFS.duplicate()
 	_apply_sort(crop_defs, _sort_mode_items,
 		func(d): return str(d.get("name", "")),
-		func(d): return PlayerData.get_crop_sell_value(str(d.get("id", ""))),
+		func(d): return PlayerData.get_crop_sell_price(str(d.get("id", ""))),
 		func(d): return PlayerData.get_crop_count(str(d.get("id", ""))))
 	var rendered := false
 	for c_def in crop_defs:
@@ -1013,8 +1013,9 @@ func _render_crops_section() -> bool:
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		info.add_child(name_lbl)
 
-		## Show the effective (prestige-scaled) per-crop sell value and total.
-		var unit_value := PlayerData.get_crop_sell_value(c_id)
+		## Show the actual per-crop coin price (prestige, business, guild AND
+		## jewelry bonuses — what selling pays) and the total.
+		var unit_value := PlayerData.get_crop_sell_price(c_id)
 		var count_lbl := Label.new()
 		count_lbl.text = "Owned: %d  |  Total Value: %s" % [c_count, PlayerData.format_coins(c_count * unit_value)]
 		count_lbl.add_theme_font_size_override("font_size", 11)

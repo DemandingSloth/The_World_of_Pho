@@ -215,7 +215,7 @@ func _add_business_section() -> void:
 	## Sell / reward multipliers — show when the backing shop is active.
 	## [shop_id, label, value-string]
 	var mult_rows := [
-		["flower",    "🌻 Flower Shop — Sunflower sell",   _pct(BusinessDistrict.crop_sell_multiplier("sunflower"))],
+		["flower",    "🌻 Flower Shop — Flower sell",      _pct(BusinessDistrict.crop_sell_multiplier("sunflower"))],
 		["farmer",    "🥦 Farmer's Stand — Veg sell",      _pct(BusinessDistrict.crop_sell_multiplier("beans"))],
 		["smoothie",  "🍹 Smoothie Shop — Fruit sell",     _pct(BusinessDistrict.fruit_sell_multiplier("apple"))],
 		["lemonaid",  "🍋 Lemonaid Stand — Lemon sell",    _pct(BusinessDistrict.fruit_sell_multiplier("lemon"))],
@@ -358,7 +358,7 @@ func _add_totals_section() -> void:
 	## crop, so show the two representative buckets the shops cover.
 	_add_total_row("🌾 Crop Sell (vegetables)",
 		PlayerData.get_garden_profit_multiplier() * bd_crop_veg * guild_crop)
-	_add_total_row("🌻 Crop Sell (sunflower)",
+	_add_total_row("🌻 Crop Sell (flowers)",
 		PlayerData.get_garden_profit_multiplier() * bd_crop_sun * guild_crop)
 
 	## Fruit sell value: prestige × business (smoothie/lemonaid).

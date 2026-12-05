@@ -772,7 +772,7 @@ func _rebuild_seed_shop() -> void:
 		## value including the garden-profit prestige, so players see what one
 		## harvested crop will fetch.
 		var crop_id: String = PlayerData.get_crop_id_for_plant_type(i)
-		var sell_value: int = PlayerData.get_crop_sell_value(crop_id) if crop_id != "" \
+		var sell_value: int = PlayerData.get_crop_sell_price(crop_id) if crop_id != "" \
 				else int(def["reward"] * PlayerData.get_garden_profit_multiplier())
 		## "Crop:" = what one harvested crop sells for (prestige-scaled).
 		## "Sellback:" = what this seed sells back for (half its buy price).

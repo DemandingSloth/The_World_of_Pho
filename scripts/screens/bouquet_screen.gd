@@ -324,10 +324,12 @@ func _owned_row(id: String) -> Control:
 	sell.custom_minimum_size = Vector2(70, 40)
 	sell.add_theme_font_size_override("font_size", 11)
 	sell.pressed.connect(func():
-		if not await SellConfirm.ask(self, SellConfirm.text_for(1, Bouquets.display_name_for_id(id), price)):
+		## Re-read the price at tap time so it matches the bonuses active now.
+		var now_price := Bouquets.sell_value(id)
+		if not await SellConfirm.ask(self, SellConfirm.text_for(1, Bouquets.display_name_for_id(id), now_price)):
 			return
 		if Bouquets.sell(id, 1) > 0:
-			_set_status("Sold a bouquet for %s." % PlayerData.format_coins(price), Color(0.9, 0.9, 0.6))
+			_set_status("Sold a bouquet for %s." % PlayerData.format_coins(now_price), Color(0.9, 0.9, 0.6))
 		_refresh())
 	row.add_child(sell)
 	return row
