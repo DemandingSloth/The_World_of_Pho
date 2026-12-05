@@ -1117,6 +1117,9 @@ func buy_prospector(gem_type: String) -> bool:
 	var price := get_prospector_price(gem_type)
 	if coins < price:
 		return false
+	## Each prospector needs a home (1 population, Carl's Construction houses).
+	if get_node_or_null("/root/Population") != null and Population.free_space() <= 0:
+		return false
 	coins -= price
 	prospectors[gem_type] = get_prospector_count(gem_type) + 1
 	if prospector_last_tick <= 0.0:
@@ -5624,7 +5627,25 @@ func _generate_level_rewards_from_budget(budget: int, max_pieces: int = 999, che
 	if chest_level == 9 and randf() < 0.5:
 		rewards.append({"type": "material", "item_id": "wonderstone", "quantity": randi_range(1, 20)})
 
-	return _apply_chest_multiplier(rewards)
+	return _cap_prospector_rewards(_apply_chest_multiplier(rewards))
+
+
+## Prospectors need housing: a chest never gives more prospectors than you have
+## free population for (rewards with no room are dropped).
+func _cap_prospector_rewards(rewards: Array) -> Array:
+	if get_node_or_null("/root/Population") == null:
+		return rewards
+	var room := Population.free_space()
+	var out: Array = []
+	for r in rewards:
+		if r is Dictionary and str(r.get("type", "")) == "prospector":
+			var q := mini(int(r.get("quantity", 1)), room)
+			if q <= 0:
+				continue
+			room -= q
+			r["quantity"] = q
+		out.append(r)
+	return out
 
 
 ## Chest reward multiplier: (level + peak_level) / 2, never below 1.

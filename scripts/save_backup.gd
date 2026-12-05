@@ -48,6 +48,10 @@ const SAVE_FILES := {
 	"horse_bets": "user://horse_bets.cfg",
 	## Profile settings: which sections are shown to The Crowd + stable picks.
 	"profile": "user://profile_save.cfg",
+	## Bank of Pho COIN investments (token investments live on the server).
+	"bank_investments": "user://bank_investments.cfg",
+	## Houses (Carl's Construction) + hired farmers and their stockpile.
+	"population": "user://population_save.cfg",
 }
 
 ## Files that "Delete All Progress" must NOT touch. The online marketplace

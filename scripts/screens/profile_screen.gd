@@ -174,6 +174,15 @@ func _render(p: Dictionary, own: bool) -> void:
 			_line("%s marketplace tokens" % PlayerData.format_number(int(p.get("tokens", 0))))
 		_small("Coins plus every item, horse and gallery piece at its sell price, including this player's bonuses. Tokens are shown separately.")
 
+	## Population (prospectors + farmers / housing capacity).
+	if own or data.has("population"):
+		_section("population", "👥 Population", own)
+		var pop = data.get("population", {})
+		if pop is Dictionary:
+			_line("Population: %s/%s" % [PlayerData.format_number(int(pop.get("used", 0))),
+				PlayerData.format_number(int(pop.get("capacity", 0)))])
+		_small("Prospectors and hired farmers, out of the room their houses allow.")
+
 	## Stable (up to 3 horses).
 	if own or data.has("stable"):
 		_section("stable", "🐴 Stable", own)
