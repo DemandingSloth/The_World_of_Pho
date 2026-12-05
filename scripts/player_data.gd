@@ -2962,8 +2962,8 @@ func _run_marketplace_register() -> void:
 		if bool(res.get("created", false)):
 			GameNotification.show_message("Marketplace ✅", "Account created: %s" % MarketplaceAccount.username)
 		else:
-			GameNotification.show_message("Marketplace ✅", "Signed in as %s (%d tokens)" % [
-				MarketplaceAccount.username, MarketplaceAccount.token_balance])
+			GameNotification.show_message("Marketplace ✅", "Signed in as %s (%s tokens)" % [
+				MarketplaceAccount.username, format_number(MarketplaceAccount.token_balance)])
 	else:
 		GameNotification.show_message("Marketplace ❌", str(res.get("error", "Registration failed")))
 

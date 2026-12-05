@@ -346,7 +346,7 @@ func _rebuild_warehouse() -> void:
 		var can_deposit := mini(amount, need)
 		if can_deposit > 0:
 			var dep_btn := Button.new()
-			dep_btn.text = "→ Mission (%d)" % can_deposit
+			dep_btn.text = "→ Mission (%s)" % PlayerData.format_number(can_deposit)
 			dep_btn.add_theme_font_size_override("font_size", 10)
 			dep_btn.custom_minimum_size = Vector2(110, 26)
 			dep_btn.pressed.connect(
@@ -455,7 +455,7 @@ func _on_warehouse_deposit_pressed(item_key: String, amount: int, btn: Button) -
 		_set_status(str(res.get("message", "Deposit failed.")), Color(0.9, 0.4, 0.3))
 		if is_instance_valid(btn):
 			btn.disabled = false
-			btn.text = "→ Mission (%d)" % amount
+			btn.text = "→ Mission (%s)" % PlayerData.format_number(amount)
 
 
 func _on_cell_pressed(row: int, col: int) -> void:

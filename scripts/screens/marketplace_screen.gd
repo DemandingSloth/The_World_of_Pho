@@ -1072,8 +1072,8 @@ func _rebuild_tool_shop() -> void:
 		if is_permanent:
 			desc_lbl.text = "%s" % def["description"]
 		else:
-			desc_lbl.text = "%s  |  Stock: %d  |  Owned: %d" % [
-				def["description"], stock, owned]
+			desc_lbl.text = "%s  |  Stock: %s  |  Owned: %s" % [
+				def["description"], PlayerData.format_number(stock), PlayerData.format_number(owned)]
 		desc_lbl.add_theme_font_size_override("font_size", 9)
 		desc_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1157,8 +1157,8 @@ func _add_tiered_tool_rows(tool_grid: Control) -> void:
 			name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 			info.add_child(name_lbl)
 			var desc_lbl := Label.new()
-			desc_lbl.text = "%s  |  Owned: %d  |  Sells for %s each" % [
-				TieredTools.effect_text(tid, tier), owned, PlayerData.format_number(unit)]
+			desc_lbl.text = "%s  |  Owned: %s  |  Sells for %s each" % [
+				TieredTools.effect_text(tid, tier), PlayerData.format_number(owned), PlayerData.format_number(unit)]
 			desc_lbl.add_theme_font_size_override("font_size", 9)
 			desc_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1434,7 +1434,7 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 		info.add_child(name_lbl)
 		var unit := PlayerData.get_jewelry_sell_value(jid)
 		var detail_lbl := Label.new()
-		detail_lbl.text = "Owned: %d  |  Sell: %s each" % [count, PlayerData.format_coins(unit)]
+		detail_lbl.text = "Owned: %s  |  Sell: %s each" % [PlayerData.format_number(count), PlayerData.format_coins(unit)]
 		detail_lbl.add_theme_font_size_override("font_size", 10)
 		detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		info.add_child(detail_lbl)
@@ -1517,7 +1517,7 @@ func _render_fruit_section(items_grid: Control) -> bool:
 			name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 			info.add_child(name_lbl)
 			var detail_lbl := Label.new()
-			detail_lbl.text = "Sell: %s  |  Owned: %d" % [PlayerData.format_coins(value), count]
+			detail_lbl.text = "Sell: %s  |  Owned: %s" % [PlayerData.format_coins(value), PlayerData.format_number(count)]
 			detail_lbl.add_theme_font_size_override("font_size", 10)
 			detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 			info.add_child(detail_lbl)
@@ -1585,7 +1585,7 @@ func _render_resources_section(items_grid: Control) -> bool:
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 		info.add_child(name_lbl)
 		var detail_lbl := Label.new()
-		detail_lbl.text = "Sell: %s  |  Owned: %d" % [PlayerData.format_coins(value), r_count]
+		detail_lbl.text = "Sell: %s  |  Owned: %s" % [PlayerData.format_coins(value), PlayerData.format_number(r_count)]
 		detail_lbl.add_theme_font_size_override("font_size", 10)
 		detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		info.add_child(detail_lbl)
@@ -1656,7 +1656,7 @@ func _render_crops_section(items_grid: Control) -> bool:
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 		info.add_child(name_lbl)
 		var detail_lbl := Label.new()
-		detail_lbl.text = "Sell: %s  |  Owned: %d" % [PlayerData.format_coins(value), c_count]
+		detail_lbl.text = "Sell: %s  |  Owned: %s" % [PlayerData.format_coins(value), PlayerData.format_number(c_count)]
 		detail_lbl.add_theme_font_size_override("font_size", 10)
 		detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		info.add_child(detail_lbl)
@@ -1720,7 +1720,7 @@ func _render_presents_section(items_grid: Control) -> bool:
 		info.add_child(name_lbl)
 		var unit := PlayerData.get_present_sell_value()
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d  |  Total Value: %s" % [count, PlayerData.format_coins(count * unit)]
+		count_lbl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(count), PlayerData.format_coins(count * unit)]
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -1777,7 +1777,7 @@ func _render_wonder_sell_section(items_grid: Control) -> bool:
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		info.add_child(name_lbl)
 		var cl := Label.new()
-		cl.text = "Owned: %d  |  Total Value: %s" % [ws_count, PlayerData.format_coins(ws_count * unit)]
+		cl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(ws_count), PlayerData.format_coins(ws_count * unit)]
 		cl.add_theme_font_size_override("font_size", 11)
 		cl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(cl)
@@ -1810,7 +1810,7 @@ func _render_wonder_sell_section(items_grid: Control) -> bool:
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		info.add_child(name_lbl)
 		var cl := Label.new()
-		cl.text = "Owned: %d  |  Total Value: %s" % [vc, PlayerData.format_coins(vc * unit)]
+		cl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(vc), PlayerData.format_coins(vc * unit)]
 		cl.add_theme_font_size_override("font_size", 11)
 		cl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(cl)
@@ -1883,7 +1883,7 @@ func _render_bouquet_section(items_grid: Control) -> bool:
 		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(fl)
 		var cl := Label.new()
-		cl.text = "Owned: %d  |  Total Value: %s" % [n, PlayerData.format_coins(n * unit)]
+		cl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(n), PlayerData.format_coins(n * unit)]
 		cl.add_theme_font_size_override("font_size", 11)
 		cl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(cl)
@@ -2028,7 +2028,7 @@ func _make_recipe_row(rid: String, count: int) -> Control:
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(desc_lbl)
 	var count_lbl := Label.new()
-	count_lbl.text = "Owned: %d  |  Total Value: %s" % [count, PlayerData.format_coins(count * unit)]
+	count_lbl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(count), PlayerData.format_coins(count * unit)]
 	count_lbl.add_theme_font_size_override("font_size", 11)
 	count_lbl.modulate = Color(1.0, 0.9, 0.5)
 	info.add_child(count_lbl)
@@ -2456,7 +2456,7 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 	name_lbl.add_theme_color_override("font_color", Color(0.7, 0.95, 1.0) if polished else Color(1.0, 0.9, 0.5))
 	info.add_child(name_lbl)
 	var detail_lbl := Label.new()
-	detail_lbl.text = "Owned: %d  |  Sell: %s each" % [count, PlayerData.format_number(value)]
+	detail_lbl.text = "Owned: %s  |  Sell: %s each" % [PlayerData.format_number(count), PlayerData.format_number(value)]
 	detail_lbl.add_theme_font_size_override("font_size", 10)
 	detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 	info.add_child(detail_lbl)

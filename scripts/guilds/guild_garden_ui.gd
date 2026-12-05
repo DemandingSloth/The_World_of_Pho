@@ -503,7 +503,7 @@ func _rebuild_silo() -> void:
 
 			if can_deposit > 0:
 				var dep_btn := Button.new()
-				dep_btn.text = "→ Mission (%d)" % can_deposit
+				dep_btn.text = "→ Mission (%s)" % PlayerData.format_number(can_deposit)
 				dep_btn.add_theme_font_size_override("font_size", 10)
 				dep_btn.custom_minimum_size = Vector2(110, 26)
 				dep_btn.pressed.connect(
@@ -661,7 +661,7 @@ func _on_silo_deposit_pressed(crop_id: String, amount: int, btn: Button) -> void
 		_set_status(str(res.get("message", "Deposit failed.")), Color(0.9, 0.4, 0.3))
 		if is_instance_valid(btn):
 			btn.disabled = false
-			btn.text = "→ Mission (%d)" % amount
+			btn.text = "→ Mission (%s)" % PlayerData.format_number(amount)
 
 
 ## ── Helpers ──────────────────────────────────────────────────────
@@ -704,8 +704,8 @@ func _refresh_tool_buttons() -> void:
 			else:
 				var def: Dictionary = GardenData.PLANT_DEFS[_selected_seed]
 				var seeds_left := Garden.get_seed_count(_selected_seed)
-				_autoplant_btn.text = "🤖 Auto-Plant %d row(s) of %s (%d)" % [
-					ap_rows, def.get("name", "?"), seeds_left]
+				_autoplant_btn.text = "🤖 Auto-Plant %d row(s) of %s (%s)" % [
+					ap_rows, def.get("name", "?"), PlayerData.format_number(seeds_left)]
 				_autoplant_btn.disabled = seeds_left <= 0 or _is_autoplanting
 
 	## Tractor — requires owning the (permanent) tractor tool.

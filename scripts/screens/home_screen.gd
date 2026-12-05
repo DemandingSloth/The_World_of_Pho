@@ -940,7 +940,8 @@ func _on_claim_daily_bonus() -> void:
 	if reward > 0:
 		var popup := AcceptDialog.new()
 		popup.title = "Daily Bonus!"
-		popup.dialog_text = "Day %d streak! +%d coins!" % [PlayerData.get_daily_streak(), reward]
+		popup.dialog_text = "Day %d streak! +%s coins!" % [PlayerData.get_daily_streak(), PlayerData.format_number(reward)]
+		popup.get_label().add_theme_color_override("font_color", Color(0.96, 0.93, 0.82))
 		popup.confirmed.connect(func():
 			popup.queue_free()
 			_refresh_display()

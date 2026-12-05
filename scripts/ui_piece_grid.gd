@@ -116,8 +116,8 @@ static func build_grid(
 		tile.add_child(count_lbl)
 
 		## Tooltip
-		tile.tooltip_text = "%s (%d pt)\n%s\nOwned: %d" % [
-			def.display_name, def.base_points, def.description, count]
+		tile.tooltip_text = "%s (%d pt)\n%s\nOwned: %s" % [
+			def.display_name, def.base_points, def.description, PlayerData.format_number(count)]
 
 		## Touch group + piece meta for long-press tooltips
 		tile.add_to_group("hand_tiles")
