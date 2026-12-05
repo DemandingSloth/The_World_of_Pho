@@ -4,6 +4,10 @@ extends BaseScreen
 ##
 ## Requirements: 1.2, 1.3, 1.5, 1.6
 
+## Every School title / header uses the same green as the profile section
+## headers. Set as a font_color override (modulate tinted the theme's dark font
+## and made headers unreadable).
+const SCHOOL_HEADER_COLOR := Color(0.55, 0.95, 0.55)
 
 @onready var back_btn: Button = $VBox/TopBar/BackBtn
 @onready var tutorial_btn: Button = $VBox/TutorialBtn
@@ -115,14 +119,14 @@ func _show_mining_guide() -> void:
 	title.text = "⛏ Mining Guide"
 	title.add_theme_font_size_override("font_size", 16)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.modulate = Color(1.0, 0.85, 0.3)
+	title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(title)
 
 	# Rules
 	var rules_title := Label.new()
 	rules_title.text = "── Rules ──"
 	rules_title.add_theme_font_size_override("font_size", 13)
-	rules_title.modulate = Color(1.0, 0.85, 0.3)
+	rules_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(rules_title)
 
 	var rules := Label.new()
@@ -146,7 +150,7 @@ Large Mine: 16×16 grid, 40 treasures (300c entry)"""
 	var tips_title := Label.new()
 	tips_title.text = "── Tips ──"
 	tips_title.add_theme_font_size_override("font_size", 13)
-	tips_title.modulate = Color(0.7, 0.9, 0.7)
+	tips_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(tips_title)
 
 	var tips := Label.new()
@@ -167,7 +171,7 @@ Large Mine: 16×16 grid, 40 treasures (300c entry)"""
 	var rewards_title := Label.new()
 	rewards_title.text = "── Rewards ──"
 	rewards_title.add_theme_font_size_override("font_size", 13)
-	rewards_title.modulate = Color(0.7, 0.8, 1.0)
+	rewards_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(rewards_title)
 
 	var rewards := Label.new()
@@ -256,14 +260,14 @@ func _show_garden_guide() -> void:
 	title.text = "🌱 Gardening Guide"
 	title.add_theme_font_size_override("font_size", 16)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.modulate = Color(0.5, 1.0, 0.5)
+	title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(title)
 
 	# Basics
 	var basics_title := Label.new()
 	basics_title.text = "── Basics ──"
 	basics_title.add_theme_font_size_override("font_size", 13)
-	basics_title.modulate = Color(0.5, 1.0, 0.5)
+	basics_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(basics_title)
 
 	var basics := Label.new()
@@ -286,7 +290,7 @@ Max garden: 16 rows × 16 columns"""
 	var expand_title := Label.new()
 	expand_title.text = "── Expanding ──"
 	expand_title.add_theme_font_size_override("font_size", 13)
-	expand_title.modulate = Color(1.0, 0.85, 0.3)
+	expand_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(expand_title)
 
 	var expand := Label.new()
@@ -305,7 +309,7 @@ Max garden: 16 rows × 16 columns"""
 	var crops_title := Label.new()
 	crops_title.text = "── Seeds & Crops ──"
 	crops_title.add_theme_font_size_override("font_size", 13)
-	crops_title.modulate = Color(0.7, 0.8, 1.0)
+	crops_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(crops_title)
 
 	var crops := Label.new()
@@ -335,7 +339,7 @@ Crop list (cost → time → reward):
 	var tools_title := Label.new()
 	tools_title.text = "── Garden Tools ──"
 	tools_title.add_theme_font_size_override("font_size", 13)
-	tools_title.modulate = Color(0.9, 0.7, 1.0)
+	tools_title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(tools_title)
 
 	var tools := Label.new()
@@ -405,21 +409,21 @@ func _make_guide_panel(node_name: String) -> VBoxContainer:
 
 
 ## Adds a centered colored title label to a guide content box.
-func _guide_title(content: Control, text: String, color: Color) -> void:
+func _guide_title(content: Control, text: String, _color: Color) -> void:
 	var title := Label.new()
 	title.text = text
 	title.add_theme_font_size_override("font_size", 16)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.modulate = color
+	title.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(title)
 
 
 ## Adds a "── Header ──" sub-header label.
-func _guide_header(content: Control, text: String, color: Color) -> void:
+func _guide_header(content: Control, text: String, _color: Color) -> void:
 	var h := Label.new()
 	h.text = "── %s ──" % text
 	h.add_theme_font_size_override("font_size", 13)
-	h.modulate = color
+	h.add_theme_color_override("font_color", SCHOOL_HEADER_COLOR)
 	content.add_child(h)
 
 

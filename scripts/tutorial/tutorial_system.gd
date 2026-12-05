@@ -37,12 +37,13 @@ var _granted_steps: Dictionary = {}
 
 ## Step sequence matching user specification:
 var STEP_SEQUENCE: Array[Dictionary] = [
-	# ── Step 0: Welcome / Choose your name / Register for the online market ──
+	# ── Step 0: Welcome / Choose your name (this also creates your online
+	#    marketplace account automatically) ──
 	{
 		"id": "welcome_name_market",
 		"screen": "home",
 		"target_path": "",
-		"text": "Welcome: Choose your name.\nRegister for the online market.",
+		"text": "Welcome: Choose your name.\nYour name also sets up your online market account, so you can trade with other players right away.",
 		"action_required": false,
 		"navigate_to": "",
 		"continue_text": "Continue",
@@ -134,7 +135,7 @@ var STEP_SEQUENCE: Array[Dictionary] = [
 		"id": "marketplace_intro",
 		"screen": "marketplace",
 		"target_path": "",
-		"text": "Here you can buy Pho tiles, Seeds or tools to help you out.\n\nEnter code SlothRegisterMarket in the cheat code section to register for the online marketplace and trade goods with others.",
+		"text": "Here you can buy Pho tiles, Seeds or tools to help you out.\n\nTap 🌐 Online Player Market to trade goods with other players. Your account is already set up.",
 		"action_required": false,
 		"navigate_to": "marketplace",
 		"continue_text": "Next",
@@ -164,7 +165,7 @@ var STEP_SEQUENCE: Array[Dictionary] = [
 		"id": "town_overview",
 		"screen": "town",
 		"target_path": "",
-		"text": "This is the main Town screen. It's where most of the fun stuff lives.\n\nSome things are locked until you level up.\n\nSelling Items and playing games, doing missions all earns you XP. When you get enough you can spend it in the prestige screen to unlock powerful boosts, but at the expense of your xp and level.\n\nEnter code SlothsFreshStart in the cheat code section of Settings for a small boost to help you get started.",
+		"text": "This is the main Town screen. It's where most of the fun stuff lives.\n\nSome things are locked until you level up.\n\nSelling Items and playing games, doing missions all earns you XP. When you get enough you can spend it in the prestige screen to unlock powerful boosts, but at the expense of your xp and level.\n\nEnter code SlothsStarterPack in the cheat code section of Settings for a small boost to help you get started.",
 		"action_required": false,
 		"navigate_to": "town",
 		"continue_text": "Finish Tutorial",
