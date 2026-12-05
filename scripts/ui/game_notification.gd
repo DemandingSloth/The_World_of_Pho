@@ -19,6 +19,23 @@ const SCROLL_SPEED := 60.0         ## Marquee speed (px/sec)
 const SCROLL_START_HOLD := 0.8     ## Pause before scrolling starts
 const SCROLL_END_HOLD := 1.0       ## Hold after the last word is visible
 
+## ── Notification log (🔔 in the top bar → Notifications screen) ──
+## Every message is also saved to a small log so a burst (e.g. coming back
+## online) can be read later. Newest first, capped at LOG_MAX entries.
+## Not part of backup codes (it's just a history).
+const LOG_PATH := "user://notification_log.cfg"
+const LOG_MAX := 100
+## At most this many banners wait in line; the rest go straight to the log and
+## are summed up in one "🔔 N more notifications" banner.
+const MAX_QUEUED_BANNERS := 3
+
+signal log_changed
+
+## [{ "title", "desc", "target", "ts" (unix), "read" (bool) }], newest first.
+var log_entries: Array = []
+var _overflow := 0
+var _save_queued := false
+
 var _panel: PanelContainer = null
 var _tween: Tween = null
 var _queue: Array = []  ## Pending messages: [{title, desc, icon, target}]
@@ -30,12 +47,19 @@ var _scroll_distance: float = 0.0
 
 func _ready() -> void:
 	layer = 100  ## Render above all other UI
+	_load_log()
 
 
 ## Public entry point. icon_path is optional (path to a Texture2D).
 ## target_screen is an optional ScreenNavigator screen name; when set, tapping
 ## the banner navigates there (e.g. "garden", "orchard", "workshop", "home").
 func show_message(title: String, desc: String = "", icon_path: String = "", target_screen: String = "") -> void:
+	_log(title, desc, target_screen)
+	## A burst of messages: keep only a few banners in line; the rest are in
+	## the log and get one summary banner at the end.
+	if _queue.size() >= MAX_QUEUED_BANNERS:
+		_overflow += 1
+		return
 	_queue.append({"title": title, "desc": desc, "icon": icon_path, "target": target_screen})
 	## If nothing is showing, start immediately.
 	if _panel == null or not is_instance_valid(_panel):
@@ -44,6 +68,12 @@ func show_message(title: String, desc: String = "", icon_path: String = "", targ
 
 func _show_next() -> void:
 	if _queue.is_empty():
+		if _overflow > 0:
+			var n := _overflow
+			_overflow = 0
+			_current_target = "notifications"
+			_build_panel("🔔 %d more notification%s" % [n, "" if n == 1 else "s"],
+				"Tap to read them all.", "")
 		return
 	var msg: Dictionary = _queue.pop_front()
 	_current_target = str(msg.get("target", ""))
@@ -200,6 +230,70 @@ func _on_panel_gui_input(event: InputEvent) -> void:
 	_cleanup_and_advance()
 	if target != "":
 		_navigate_to(target)
+
+
+## ── Log ──────────────────────────────────────────────────────────
+
+func _log(title: String, desc: String, target: String) -> void:
+	log_entries.push_front({"title": title, "desc": desc, "target": target,
+		"ts": Time.get_unix_time_from_system(), "read": false})
+	while log_entries.size() > LOG_MAX:
+		log_entries.pop_back()
+	log_changed.emit()
+	_queue_save()
+
+func unread_count() -> int:
+	var n := 0
+	for e in log_entries:
+		if not bool(e.get("read", false)):
+			n += 1
+	return n
+
+func mark_all_read() -> void:
+	var changed := false
+	for e in log_entries:
+		if not bool(e.get("read", false)):
+			e["read"] = true
+			changed = true
+	if changed:
+		log_changed.emit()
+		_queue_save()
+
+func clear_log() -> void:
+	log_entries.clear()
+	log_changed.emit()
+	_queue_save()
+
+## Opens a logged notification's screen (same as tapping its banner).
+func open_target(target: String) -> void:
+	if target != "":
+		_navigate_to(target)
+
+## Saves once per frame at most, so a burst of messages is one disk write.
+func _queue_save() -> void:
+	if _save_queued:
+		return
+	_save_queued = true
+	call_deferred("_save_log")
+
+func _save_log() -> void:
+	_save_queued = false
+	var c := ConfigFile.new()
+	c.set_value("log", "entries", log_entries)
+	c.save(LOG_PATH)
+
+func _load_log() -> void:
+	log_entries = []
+	var c := ConfigFile.new()
+	if c.load(LOG_PATH) != OK:
+		return
+	var arr = c.get_value("log", "entries", [])
+	if arr is Array:
+		for e in arr:
+			if e is Dictionary and log_entries.size() < LOG_MAX:
+				log_entries.append({"title": str(e.get("title", "")), "desc": str(e.get("desc", "")),
+					"target": str(e.get("target", "")), "ts": float(e.get("ts", 0.0)),
+					"read": bool(e.get("read", false))})
 
 
 ## Navigates to a screen via the active ScreenNavigator (sibling of the current

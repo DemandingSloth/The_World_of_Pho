@@ -34,6 +34,7 @@ const SCREEN_PARENTS := {
 	"profile": "town",                        ## The Crowd: a profile (yours or another player's)
 	"crowd": "profile",                       ## The Crowd: player list
 	"trades": "home",                         ## The Crowd: player-to-player trades
+	"notifications": "home",                  ## 🔔 notification history
 	"setup": "games",
 	"prep": "setup",
 	"battle": "prep",
@@ -108,6 +109,7 @@ const SCREEN_PATHS: Dictionary = {
 	"profile": "res://scenes/screens/profile_screen.tscn",
 	"crowd": "res://scenes/screens/crowd_screen.tscn",
 	"trades": "res://scenes/screens/trades_screen.tscn",
+	"notifications": "res://scenes/screens/notifications_screen.tscn",
 	"deep_mine": "res://scenes/screens/deep_mine_screen.tscn",
 	"workshop": "res://scenes/screens/workshop_screen.tscn",
 	"guilds": "res://scenes/screens/guilds_screen.tscn",
