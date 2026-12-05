@@ -513,9 +513,9 @@ func _add_browse_row(l: Dictionary) -> void:
 	var detail := Label.new()
 	var limit_txt := "no limit" if int(l.get("per_buyer_daily_limit", 0)) <= 0 \
 			else "%d/day" % int(l.get("per_buyer_daily_limit", 0))
-	detail.text = "%s tokens each  |  %d available  |  limit: %s" % [
+	detail.text = "%s tokens each  |  %s available  |  limit: %s" % [
 		PlayerData.format_number(int(l.get("unit_price", 0))),
-		int(l.get("quantity_remaining", 0)), limit_txt]
+		PlayerData.format_number(int(l.get("quantity_remaining", 0))), limit_txt]
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 	info.add_child(detail)
@@ -798,9 +798,9 @@ func _add_front_row(l: Dictionary) -> void:
 	info.add_child(guild_lbl)
 
 	var detail := Label.new()
-	detail.text = "%s tokens each  |  %d available" % [
+	detail.text = "%s tokens each  |  %s available" % [
 		PlayerData.format_number(int(l.get("unit_price", 0))),
-		int(l.get("quantity_remaining", 0))]
+		PlayerData.format_number(int(l.get("quantity_remaining", 0)))]
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 	info.add_child(detail)
@@ -864,8 +864,8 @@ func _on_front_buy_pressed(l: Dictionary, qty_box: SpinBox) -> void:
 		return
 	var total_cost := unit_price * qty
 	if MarketplaceAccount.token_balance < total_cost:
-		_status_label.text = "You can't afford %d × %s (%s tokens)." % [
-			qty, ItemKeyRegistry.display_name(str(l.get("item_key", ""))),
+		_status_label.text = "You can't afford %s × %s (%s tokens)." % [
+			PlayerData.format_number(qty), ItemKeyRegistry.display_name(str(l.get("item_key", ""))),
 			PlayerData.format_number(total_cost)]
 		return
 
@@ -892,8 +892,8 @@ func _on_front_buy_pressed(l: Dictionary, qty_box: SpinBox) -> void:
 	panel.add_child(vbox)
 
 	var msg := Label.new()
-	msg.text = "Buy %d × %s\nfrom %s\nfor 🎟 %s tokens?" % [
-		qty, ItemKeyRegistry.display_name(str(l.get("item_key", ""))),
+	msg.text = "Buy %s × %s\nfrom %s\nfor 🎟 %s tokens?" % [
+		PlayerData.format_number(qty), ItemKeyRegistry.display_name(str(l.get("item_key", ""))),
 		str(l.get("guild_name", "the guild")),
 		PlayerData.format_number(total_cost)]
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -994,8 +994,8 @@ func _on_buy_pressed(l: Dictionary) -> void:
 	## dialog's OK/Cancel button row off the bottom (see the reprice dialog fix).
 	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var info := Label.new()
-	info.text = "%s tokens each  •  %d available%s%s" % [
-		PlayerData.format_number(unit_price), stock,
+	info.text = "%s tokens each  •  %s available%s%s" % [
+		PlayerData.format_number(unit_price), PlayerData.format_number(stock),
 		("  •  limit %d/day" % limit) if limit > 0 else "",
 		("  •  room for %d" % space) if space >= 0 else ""]
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1083,8 +1083,8 @@ func _do_buy(listing_id: String, quantity: int, item_key: String = "") -> void:
 	var spent_txt := PlayerData.format_number(int(res.get("spent", 0)))
 	if item_key != "" and claimed_qty < quantity:
 		var held_qty := quantity - claimed_qty
-		_status_label.text = "Purchased! Spent %s tokens. %d added; %d are held (storage full) — see Held items under My Listings." % [
-			spent_txt, claimed_qty, held_qty]
+		_status_label.text = "Purchased! Spent %s tokens. %s added; %s are held (storage full) — see Held items under My Listings." % [
+			spent_txt, PlayerData.format_number(claimed_qty), PlayerData.format_number(held_qty)]
 	else:
 		_status_label.text = "Purchased! Spent %s tokens. Items added to your inventory." % spent_txt
 	## Refresh Browse so stock/availability reflect the purchase.
@@ -1337,9 +1337,9 @@ func _add_my_listing_row(l: Dictionary) -> void:
 	var detail := Label.new()
 	var limit_txt := "no limit" if int(l.get("per_buyer_daily_limit", 0)) <= 0 \
 			else "%d/day" % int(l.get("per_buyer_daily_limit", 0))
-	detail.text = "%s tokens each  |  %d remaining  |  limit: %s" % [
+	detail.text = "%s tokens each  |  %s remaining  |  limit: %s" % [
 		PlayerData.format_number(int(l.get("unit_price", 0))),
-		int(l.get("quantity_remaining", 0)), limit_txt]
+		PlayerData.format_number(int(l.get("quantity_remaining", 0))), limit_txt]
 	detail.add_theme_font_size_override("font_size", 11)
 	detail.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 	info.add_child(detail)
@@ -1676,8 +1676,8 @@ func _do_list(key: String, qty: int, price: int, limit: int) -> void:
 	if not res.get("ok", false):
 		_status_label.text = "Listing failed: %s" % str(res.get("error", ""))
 		return
-	_status_label.text = "Listed %d %s at %s tokens each!" % [
-		qty, ItemKeyRegistry.display_name(key), PlayerData.format_number(price)]
+	_status_label.text = "Listed %s %s at %s tokens each!" % [
+		PlayerData.format_number(qty), ItemKeyRegistry.display_name(key), PlayerData.format_number(price)]
 	if _current_tab == "sell":
 		_clear_body()
 		_render_sell()

@@ -283,7 +283,7 @@ func _on_buy_feed_pressed() -> void:
 
 func _refresh_feed() -> void:
 	if _feed_label != null:
-		_feed_label.text = "Owned: %d" % HorseRacing.feed_count()
+		_feed_label.text = "Owned: %s" % PlayerData.format_number(HorseRacing.feed_count())
 
 
 func _selected_breed() -> String:

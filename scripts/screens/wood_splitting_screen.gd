@@ -172,9 +172,9 @@ func _refresh() -> void:
 			_lock_dd.select(i)
 
 	var wood := BusinessDistrict.carpenter_splittable_wood()
-	_wood_lbl.text = "🪵 Wood ready to split: %s   •   This session: %s Timber (%d split / %d shattered)" % [
+	_wood_lbl.text = "🪵 Wood ready to split: %s   •   This session: %s Timber (%s split / %s shattered)" % [
 		PlayerData.format_number(wood), PlayerData.format_number(_session_timber),
-		_session_splits, _session_misses]
+		PlayerData.format_number(_session_splits), PlayerData.format_number(_session_misses)]
 	_canvas.active = usable and BusinessDistrict.carpenter_splitting_unlocked()
 	_canvas.speed = 45.0 + 5.0 * float(lvl)   ## conveyor speeds up with level
 	_rebuild_employees()
@@ -232,7 +232,7 @@ func _on_chopped(clean: bool, ok_holder: Array) -> void:
 		_session_splits += 1
 		Profiles.record_best("timber_session", _session_timber)
 		Profiles.streak_result("clean_split_streak", true)
-		_set_status("🪓 Clean split! +%d Timber" % t, Color(0.5, 1.0, 0.5))
+		_set_status("🪓 Clean split! +%s Timber" % PlayerData.format_number(t), Color(0.5, 1.0, 0.5))
 	else:
 		_session_misses += 1
 		Profiles.streak_result("clean_split_streak", false)

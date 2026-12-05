@@ -630,7 +630,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 	var pts: int     = int(m.get("reward_upgrade_points", 0))
 	if tokens > 0 or pts > 0:
 		var reward_lbl := Label.new()
-		reward_lbl.text = "Reward: %d tokens  +%d upgrade pts" % [tokens, pts]
+		reward_lbl.text = "Reward: %s tokens  +%d upgrade pts" % [PlayerData.format_number(tokens), pts]
 		reward_lbl.add_theme_font_size_override("font_size", 10)
 		reward_lbl.add_theme_color_override("font_color", Color(0.55, 0.35, 0.0))
 		vb.add_child(reward_lbl)
@@ -812,7 +812,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 			## Crop/Fruit label — shows name and how many the player owns.
 			var icon_str := "🍎" if PlayerData.is_orchard_fruit(crop_id) else "🌿"
 			var crop_lbl := Label.new()
-			crop_lbl.text = "%s %s  (you have: %d)" % [icon_str, crop_name, owned]
+			crop_lbl.text = "%s %s  (you have: %s)" % [icon_str, crop_name, PlayerData.format_number(owned)]
 			crop_lbl.add_theme_font_size_override("font_size", 10)
 			crop_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			crop_lbl.add_theme_color_override("font_color",
@@ -1091,7 +1091,7 @@ func _on_deposit_mining_pressed(
 		## DIAGNOSTIC (temporary): capture the mismatch when a player can't
 		## deposit an item they believe they own.
 		_log_mining_deposit_diag(mission_key, kind, [item_id])
-		GameNotification.show_message("Deposit Failed", "You only have %d %s." % [owned, item_name])
+		GameNotification.show_message("Deposit Failed", "You only have %s %s." % [PlayerData.format_number(owned), item_name])
 		return
 
 	deposit_btn.disabled = true
@@ -1137,7 +1137,7 @@ func _on_deposit_crops_pressed(
 	var owned: int = PlayerData.get_crop_or_fruit_count(crop_id)
 	if qty > owned:
 		GameNotification.show_message("Deposit Failed",
-			"You only have %d %s." % [owned, crop_name])
+			"You only have %s %s." % [PlayerData.format_number(owned), crop_name])
 		return
 
 	deposit_btn.disabled = true
@@ -1186,7 +1186,7 @@ func _on_deposit_fruit_pressed(
 	var owned: int = PlayerData.get_fruit_count(fruit_id)
 	if qty > owned:
 		GameNotification.show_message("Deposit Failed",
-			"You only have %d %s." % [owned, fname])
+			"You only have %s %s." % [PlayerData.format_number(owned), fname])
 		return
 
 	deposit_btn.disabled = true
@@ -1234,7 +1234,7 @@ func _on_deposit_produce_pressed(
 	var owned: int = PlayerData.get_crop_or_fruit_count(item_id)
 	if qty > owned:
 		GameNotification.show_message("Deposit Failed",
-			"You only have %d %s." % [owned, pname])
+			"You only have %s %s." % [PlayerData.format_number(owned), pname])
 		return
 
 	deposit_btn.disabled = true
@@ -3352,7 +3352,7 @@ func _rebuild_store() -> void:
 		if owned <= 0:
 			continue
 		var def := PlayerData.get_jewelry_def(jid)
-		_store_jewelry_opt.add_item("%s (%d)" % [str(def.get("name", jid)), owned], opt_idx)
+		_store_jewelry_opt.add_item("%s (%s)" % [str(def.get("name", jid)), PlayerData.format_number(owned)], opt_idx)
 		_store_jewelry_opt.set_item_metadata(opt_idx, "item:%s" % jid)
 		any_owned = true
 		opt_idx += 1
@@ -3365,7 +3365,7 @@ func _rebuild_store() -> void:
 		if r_owned <= 0:
 			continue
 		var r_def := PlayerData.get_recipe_def(rid)
-		_store_jewelry_opt.add_item("%s (%d)" % [str(r_def.get("name", rid)), r_owned], opt_idx)
+		_store_jewelry_opt.add_item("%s (%s)" % [str(r_def.get("name", rid)), PlayerData.format_number(r_owned)], opt_idx)
 		_store_jewelry_opt.set_item_metadata(opt_idx, "item:%s" % rid)
 		any_owned = true
 		opt_idx += 1
@@ -3376,7 +3376,7 @@ func _rebuild_store() -> void:
 			continue
 		var avail := GuildStockpile.get_available(item_key)
 		var display := ItemKeyRegistry.display_name(item_key)
-		_store_jewelry_opt.add_item("%s (%d)" % [display, avail], opt_idx)
+		_store_jewelry_opt.add_item("%s (%s)" % [display, PlayerData.format_number(avail)], opt_idx)
 		_store_jewelry_opt.set_item_metadata(opt_idx, item_key)
 		any_owned = true
 		opt_idx += 1
@@ -3444,7 +3444,7 @@ func _make_store_row(l: Dictionary) -> Control:
 	var qty := int(l.get("quantity_remaining", 0))
 	var price := int(l.get("unit_price", 0))
 	var info_lbl := Label.new()
-	info_lbl.text = "x%d  @ %s" % [qty, PlayerData.format_number(price)]
+	info_lbl.text = "x%s  @ %s" % [PlayerData.format_number(qty), PlayerData.format_number(price)]
 	info_lbl.add_theme_font_size_override("font_size", 11)
 	info_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.6))
 	row.add_child(info_lbl)

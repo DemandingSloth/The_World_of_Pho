@@ -270,7 +270,7 @@ func _show_rewards() -> void:
 			ws_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			ws_item.add_child(ws_rect)
 		var ws_lbl := Label.new()
-		ws_lbl.text = "WonderStone x%d" % wonderstone_total
+		ws_lbl.text = "WonderStone x%s" % PlayerData.format_number(wonderstone_total)
 		ws_lbl.add_theme_font_size_override("font_size", 10)
 		ws_lbl.add_theme_color_override("font_color", Color(0.8, 0.7, 1.0))
 		ws_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -299,7 +299,7 @@ func _show_rewards() -> void:
 					tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 					item.add_child(tex_rect)
 			var name_lbl := Label.new()
-			name_lbl.text = "%s x%d" % [PieceRegistry.display_name(pt as Piece.Type), pieces[pt]]
+			name_lbl.text = "%s x%s" % [PieceRegistry.display_name(pt as Piece.Type), PlayerData.format_number(pieces[pt])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,7 +332,7 @@ func _show_rewards() -> void:
 				tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				item.add_child(tex_rect)
 			var name_lbl := Label.new()
-			name_lbl.text = "%s x%d" % [seed_def["name"], seeds_total[st]]
+			name_lbl.text = "%s x%s" % [seed_def["name"], PlayerData.format_number(seeds_total[st])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -366,7 +366,7 @@ func _show_rewards() -> void:
 				var def: Dictionary = get_node("/root/Orchard").get_tree_def(tt)
 				tree_name = def.get("fruit_name", "Tree") + " Sapling"
 			var name_lbl := Label.new()
-			name_lbl.text = "%s x%d" % [tree_name, saplings_total[tt]]
+			name_lbl.text = "%s x%s" % [tree_name, PlayerData.format_number(saplings_total[tt])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -394,7 +394,7 @@ func _show_rewards() -> void:
 				tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				item.add_child(tex_rect)
 			var name_lbl := Label.new()
-			name_lbl.text = "%s x%d" % [gt.replace("_", " ").capitalize(), gems_total[gt]]
+			name_lbl.text = "%s x%s" % [gt.replace("_", " ").capitalize(), PlayerData.format_number(gems_total[gt])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -422,7 +422,7 @@ func _show_rewards() -> void:
 				tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				item.add_child(tex_rect)
 			var name_lbl := Label.new()
-			name_lbl.text = "%s Prospector x%d" % [str(pgt).replace("_", " ").capitalize(), prospectors_total[pgt]]
+			name_lbl.text = "%s Prospector x%s" % [str(pgt).replace("_", " ").capitalize(), PlayerData.format_number(prospectors_total[pgt])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -453,7 +453,7 @@ func _show_rewards() -> void:
 				item.add_child(tex_rect)
 			var disp_name: String = str(r_def.get("name", rid)) if not r_def.is_empty() else str(rid).replace("_", " ").capitalize()
 			var name_lbl := Label.new()
-			name_lbl.text = "%s x%d" % [disp_name, resources_total[rid]]
+			name_lbl.text = "%s x%s" % [disp_name, PlayerData.format_number(resources_total[rid])]
 			name_lbl.add_theme_font_size_override("font_size", 9)
 			name_lbl.add_theme_color_override("font_color", Color(0.53, 0.81, 0.98))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

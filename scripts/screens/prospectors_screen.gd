@@ -169,7 +169,7 @@ func _rebuild_prospector_list() -> void:
 		info.add_child(name_lbl)
 
 		var detail_lbl := Label.new()
-		detail_lbl.text = "Owned: %d  |  Gem value: %s  |  1 gem / 30 min each" % [owned, PlayerData.format_number(gem_value)]
+		detail_lbl.text = "Owned: %s  |  Gem value: %s  |  1 gem / 30 min each" % [PlayerData.format_number(owned), PlayerData.format_number(gem_value)]
 		detail_lbl.add_theme_font_size_override("font_size", 10)
 		detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		info.add_child(detail_lbl)

@@ -715,8 +715,8 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		"%s — %s" % [def.get("name", "Tree"), stage_name],
 		"Age: %.1f days" % age_days,
 		"Produces %d %s/day (accumulates)" % [rate, fruit_name],
-		"Total grown: %d %s over %.1f days" % [total_produced, fruit_name, age_days],
-		"Ready to harvest: %d %s" % [available_fruit, fruit_name],
+		"Total grown: %s %s over %.1f days" % [PlayerData.format_number(total_produced), fruit_name, age_days],
+		"Ready to harvest: %s %s" % [PlayerData.format_number(available_fruit), fruit_name],
 	]
 	if cell.has("fert_k"):
 		var fk := int(cell["fert_k"])

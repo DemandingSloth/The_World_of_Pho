@@ -591,7 +591,7 @@ func _refresh_ore_rows() -> void:
 		var owned := PlayerData.get_gem_count("gold") if raw_id == "gold" else PlayerData.get_item_count(raw_id)
 		var name_lbl := row.get_node_or_null("Name") as Label
 		if name_lbl:
-			name_lbl.text = "%s — Own: %d" % [_raw_display_name(raw_id), owned]
+			name_lbl.text = "%s — Own: %s" % [_raw_display_name(raw_id), PlayerData.format_number(owned)]
 		for child in row.get_children():
 			if child is Button:
 				child.disabled = owned <= 0 or space <= 0
@@ -634,7 +634,7 @@ func _refresh_gem_rows() -> void:
 		var owned := PlayerData.get_gem_count(gem_type)
 		var name_lbl := row.get_node_or_null("Name") as Label
 		if name_lbl:
-			name_lbl.text = "%s — Own: %d" % [str(gem_type).replace("_", " ").capitalize(), owned]
+			name_lbl.text = "%s — Own: %s" % [str(gem_type).replace("_", " ").capitalize(), PlayerData.format_number(owned)]
 		## Disable add buttons if none owned or saw full.
 		for child in row.get_children():
 			if child is Button:

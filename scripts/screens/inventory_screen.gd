@@ -359,7 +359,7 @@ func _rebuild_seeds_list() -> void:
 		name_lbl.add_theme_font_size_override("font_size", 14)
 		info.add_child(name_lbl)
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d" % count
+		count_lbl.text = "Owned: %s" % PlayerData.format_number(count)
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		info.add_child(count_lbl)
 		row.add_child(info)
@@ -431,7 +431,7 @@ func _rebuild_tools_list() -> void:
 		info.add_child(desc_lbl)
 		if not bool(def.get("permanent", false)):
 			var count_lbl := Label.new()
-			count_lbl.text = "Uses remaining: %d" % owned
+			count_lbl.text = "Uses remaining: %s" % PlayerData.format_number(owned)
 			count_lbl.add_theme_font_size_override("font_size", 11)
 			info.add_child(count_lbl)
 		else:
@@ -482,7 +482,7 @@ func _rebuild_tools_list() -> void:
 			tdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tinfo.add_child(tdesc)
 			var tcount := Label.new()
-			tcount.text = "Uses remaining: %d" % towned
+			tcount.text = "Uses remaining: %s" % PlayerData.format_number(towned)
 			tcount.add_theme_font_size_override("font_size", 11)
 			tinfo.add_child(tcount)
 			trow.add_child(tinfo)
@@ -663,8 +663,8 @@ func _render_jewelry_section() -> bool:
 		info.add_child(desc_lbl)
 
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d  |  Sell: %s each" % [
-			count, PlayerData.format_coins(PlayerData.get_jewelry_sell_value(jid))]
+		count_lbl.text = "Owned: %s  |  Sell: %s each" % [
+			PlayerData.format_number(count), PlayerData.format_coins(PlayerData.get_jewelry_sell_value(jid))]
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -736,7 +736,7 @@ func _render_fruit_section() -> bool:
 			info.add_child(desc_lbl)
 
 			var count_lbl := Label.new()
-			count_lbl.text = "Owned: %d  |  Total Value: %s" % [count, PlayerData.format_coins(count * unit_value)]
+			count_lbl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(count), PlayerData.format_coins(count * unit_value)]
 			count_lbl.add_theme_font_size_override("font_size", 11)
 			count_lbl.modulate = Color(1.0, 0.9, 0.5)
 			info.add_child(count_lbl)
@@ -798,7 +798,7 @@ func _render_resources_section() -> bool:
 		## Show the effective (prestige-scaled) per-unit value and total.
 		var unit_value := PlayerData.get_resource_sell_value(r_id)
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d  |  Total Value: %s" % [r_count, PlayerData.format_coins(r_count * unit_value)]
+		count_lbl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(r_count), PlayerData.format_coins(r_count * unit_value)]
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -870,8 +870,8 @@ func _render_presents_section() -> bool:
 		info.add_child(desc_lbl)
 
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d  |  Total Value: %s" % [
-			count, PlayerData.format_coins(count * PlayerData.get_present_sell_value())]
+		count_lbl.text = "Owned: %s  |  Total Value: %s" % [
+			PlayerData.format_number(count), PlayerData.format_coins(count * PlayerData.get_present_sell_value())]
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -1017,7 +1017,7 @@ func _render_crops_section() -> bool:
 		## jewelry bonuses — what selling pays) and the total.
 		var unit_value := PlayerData.get_crop_sell_price(c_id)
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d  |  Total Value: %s" % [c_count, PlayerData.format_coins(c_count * unit_value)]
+		count_lbl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(c_count), PlayerData.format_coins(c_count * unit_value)]
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -1073,7 +1073,7 @@ func _render_recipes_section() -> bool:
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(desc_lbl)
 		var count_lbl := Label.new()
-		count_lbl.text = "Owned: %d" % count
+		count_lbl.text = "Owned: %s" % PlayerData.format_number(count)
 		count_lbl.add_theme_font_size_override("font_size", 11)
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
@@ -1170,8 +1170,8 @@ func _render_wonder_section() -> bool:
 		ws_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ws_info.add_child(ws_desc)
 		var ws_cl := Label.new()
-		ws_cl.text = "Owned: %d  |  Value: %s each" % [
-			ws_count, PlayerData.format_coins(PlayerData.WONDERSTONE_COIN_VALUE)]
+		ws_cl.text = "Owned: %s  |  Value: %s each" % [
+			PlayerData.format_number(ws_count), PlayerData.format_coins(PlayerData.WONDERSTONE_COIN_VALUE)]
 		ws_cl.add_theme_font_size_override("font_size", 11)
 		ws_cl.modulate = Color(1.0, 0.9, 0.5)
 		ws_info.add_child(ws_cl)
@@ -1328,7 +1328,7 @@ func _make_vessel_row(tier: int) -> Control:
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(desc_lbl)
 	var count_lbl := Label.new()
-	count_lbl.text = "Owned: %d" % PlayerData.get_vessel_count(tier)
+	count_lbl.text = "Owned: %s" % PlayerData.format_number(PlayerData.get_vessel_count(tier))
 	count_lbl.add_theme_font_size_override("font_size", 11)
 	count_lbl.modulate = Color(1.0, 0.9, 0.5)
 	info.add_child(count_lbl)
@@ -1570,7 +1570,7 @@ func _open_vessel_use_dialog(tier: int) -> void:
 						spin.max_value = cap
 						return
 					var owned := PlayerData.market_count_owned(key)
-					pick_btn.text = "%s (%d)" % [ItemKeyRegistry.display_name(key), owned]
+					pick_btn.text = "%s (%s)" % [ItemKeyRegistry.display_name(key), PlayerData.format_number(owned)]
 					spin.max_value = maxi(1, mini(cap, owned))
 					if spin.value > spin.max_value:
 						spin.value = spin.max_value))
@@ -1671,7 +1671,7 @@ func _open_item_pick_overlay(keys: Array, on_pick: Callable) -> void:
 
 	for key in keys:
 		var b := Button.new()
-		b.text = "%s (%d)" % [ItemKeyRegistry.display_name(key), PlayerData.market_count_owned(key)]
+		b.text = "%s (%s)" % [ItemKeyRegistry.display_name(key), PlayerData.format_number(PlayerData.market_count_owned(key))]
 		b.custom_minimum_size = Vector2(0, 40)
 		b.add_theme_font_size_override("font_size", 12)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1914,7 +1914,7 @@ func _add_gem_row(gem_type: String, count: int, value: int, polished: bool) -> v
 		name_lbl.add_theme_color_override("font_color", Color(0.7, 0.95, 1.0))
 	info.add_child(name_lbl)
 	var detail_lbl := Label.new()
-	detail_lbl.text = "Owned: %d  |  Value: %s each" % [count, PlayerData.format_number(value)]
+	detail_lbl.text = "Owned: %s  |  Value: %s each" % [PlayerData.format_number(count), PlayerData.format_number(value)]
 	detail_lbl.add_theme_font_size_override("font_size", 11)
 	info.add_child(detail_lbl)
 	row.add_child(info)

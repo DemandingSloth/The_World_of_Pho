@@ -23,7 +23,7 @@ func enter(params: Dictionary = {}) -> void:
 		if game_manager_ref.campaign != null:
 			detail_text += game_manager_ref.campaign.get_run_summary()
 		if game_manager_ref.last_coin_reward > 0:
-			detail_text += "\n\n+%d coins for completing the gauntlet!" % game_manager_ref.last_coin_reward
+			detail_text += "\n\n+%s coins for completing the gauntlet!" % PlayerData.format_number(game_manager_ref.last_coin_reward)
 	else:
 		# Fallback: read from PlayerData if no game_manager_ref (e.g. back nav)
 		detail_text = "Campaign Complete!"
