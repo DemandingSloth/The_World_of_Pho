@@ -196,7 +196,7 @@ func _on_buy_prospector(gem_type: String) -> void:
 	else:
 		if _status_label:
 			if Population.free_space() <= 0:
-				_status_label.text = "No room! Build more houses at Carl's Construction (Business Extras)."
+				_status_label.text = "No room! Buy houses on the Online Market, or build them at Carl's Construction (Business Extras)."
 			else:
 				_status_label.text = "Not enough coins!"
 			_status_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5))
@@ -232,7 +232,7 @@ func _update_pop_label() -> void:
 	var room := Population.free_space()
 	pop_lbl.text = "👥 Population: %s  —  room for %s more" % [Population.display_text(), PlayerData.format_number(room)]
 	if room <= 0:
-		pop_lbl.text += "\nEvery prospector needs a home. Build houses at Carl's Construction (Business Extras)."
+		pop_lbl.text += "\nEvery prospector needs a home. Buy houses on the Online Market, or build them at Carl's Construction (Business Extras)."
 	pop_lbl.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0) if room > 0 else Color(1.0, 0.6, 0.5))
 
 

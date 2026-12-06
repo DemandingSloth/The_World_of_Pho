@@ -41,6 +41,7 @@ const CAT_FERTILIZER := "fertilizer"  ## Seed Shop fertilizer bags, e.g. fertili
 const CAT_TTOOL := "ttool"            ## Bronze/Silver/Gold tools, e.g. ttool:shovel_2
 const CAT_BOUQUET := "bouquet"        ## Flower Shop bouquets, e.g. bouquet:3_45246 (not in all_keys)
 const CAT_VASE := "vase"              ## Bouquet vases, tiers 1..5, e.g. vase:2
+const CAT_HOUSE := "house"            ## Carl's Construction houses, tiers 1..5, e.g. house:3
 
 ## Stable per-tool slugs, keyed by PlayerData.ToolType int id. Kept explicit (not
 ## derived from the display name) so renaming a tool's label never changes its key.
@@ -185,6 +186,8 @@ static func is_valid(key: String) -> bool:
 			return Bouquets.is_valid_id(id)
 		CAT_VASE:
 			return Bouquets.is_valid_vase_id(id)
+		CAT_HOUSE:
+			return Population.is_valid_house_id(id)
 	return false
 
 
@@ -257,6 +260,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 				words.append(Bouquets.flowers_text(str(bp[1])).to_lower())
 		CAT_VASE:
 			words.append_array(["vase", "vases", "bouquet", "flower"])
+		CAT_HOUSE:
+			words.append_array(["house", "houses", "home", "population", "prospector", "carl"])
 	return words
 
 
@@ -342,6 +347,11 @@ static func display_name(key: String) -> String:
 			return Bouquets.display_name_for_id(id)
 		CAT_VASE:
 			return Bouquets.vase_display_name(id)
+		CAT_HOUSE:
+			if Population.is_valid_house_id(id):
+				var ht := int(id) - 1
+				return "%s %s (👥 %d)" % [Population.HOUSE_ICONS[ht], Population.HOUSE_NAMES[ht], Population.HOUSE_POP[ht]]
+			return "House"
 	return _prettify(id)
 
 
@@ -537,6 +547,9 @@ static func all_keys() -> Array[String]:
 	## combinations) — use all_keys_with_owned() / is_valid() for those.
 	for vt in range(1, Bouquets.MAX_VASE + 1):
 		keys.append(Bouquets.vase_key(vt))
+	## Houses (Carl's Construction): 5 tiers.
+	for ht in range(Population.HOUSE_NAMES.size()):
+		keys.append(Population.house_key(ht))
 	return keys
 
 

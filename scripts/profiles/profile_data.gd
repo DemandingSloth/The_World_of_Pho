@@ -161,6 +161,9 @@ func base_value(key: String) -> int:
 		"vase":
 			## Vases don't sell back to the game; value them at their shop price.
 			return Bouquets.VASE_PRICES[int(id)] if Bouquets.is_valid_vase_id(id) else 0
+		"house":
+			## Houses don't sell back to the game; value them at their materials.
+			return Population.house_value(Population.tier_from_id(id))
 	return 0
 
 ## COIN value of ONE unit at the price THIS player would get selling it back to

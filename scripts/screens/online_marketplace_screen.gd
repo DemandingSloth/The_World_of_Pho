@@ -126,7 +126,8 @@ func _suggested_list_price(key: String) -> int:
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_TTOOL):
 		return TieredTools.sell_value_for_id(ItemKeyRegistry.id_of(key)) / 10 + 1
 	## Bouquets and vases: same coin→token rule (sell value / vase price ÷ 10 + 1).
-	if key.begins_with("%s:" % ItemKeyRegistry.CAT_BOUQUET) or key.begins_with("%s:" % ItemKeyRegistry.CAT_VASE):
+	if key.begins_with("%s:" % ItemKeyRegistry.CAT_BOUQUET) or key.begins_with("%s:" % ItemKeyRegistry.CAT_VASE) \
+			or key.begins_with("%s:" % ItemKeyRegistry.CAT_HOUSE):
 		return Profiles.base_value(key) / 10 + 1
 	## Fertilizer bags: (kind 1..3) × tier × 50 tokens (Basic T1 = 50, Ultra T10 = 1,500).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_FERTILIZER):

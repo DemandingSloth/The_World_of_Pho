@@ -1578,6 +1578,11 @@ func market_count_owned(item_key: String) -> int:
 			return int(bouquets.get(id, 0))
 		"vase":
 			return int(vases.get(int(id), 0)) if id.is_valid_int() else 0
+		"house":
+			## Only EMPTY houses count as tradeable stock (see Population).
+			if get_node_or_null("/root/Population") != null:
+				return Population.sellable_houses(Population.tier_from_id(id))
+			return 0
 	return 0
 
 ## Remaining LOCAL storage space for an item key, or -1 if the category is
@@ -1712,6 +1717,12 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 				vases.erase(int(id))
 			else:
 				vases[int(id)] = vh - qty
+		"house":
+			## Houses save in Population's own file (saves + emits there).
+			if get_node_or_null("/root/Population") == null:
+				return false
+			if not Population.remove_houses(Population.tier_from_id(id), qty):
+				return false
 		_:
 			return false
 	save_data()
@@ -1808,6 +1819,11 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 			if not Bouquets.is_valid_vase_id(id):
 				return false
 			vases[int(id)] = int(vases.get(int(id), 0)) + qty
+		"house":
+			if get_node_or_null("/root/Population") == null:
+				return false
+			if not Population.add_houses(Population.tier_from_id(id), qty):
+				return false
 		_:
 			return false
 	save_data()
@@ -2428,6 +2444,9 @@ func vessel_key_allowed(item_key: String) -> bool:
 		return false
 	## WonderVessels can never duplicate other WonderVessels.
 	if item_key.begins_with("%s:" % ItemKeyRegistry.CAT_VESSEL):
+		return false
+	## Houses can be traded but not duplicated (population must be built).
+	if item_key.begins_with("%s:" % ItemKeyRegistry.CAT_HOUSE):
 		return false
 	return ItemKeyRegistry.is_tradeable(item_key)
 

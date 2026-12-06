@@ -129,6 +129,57 @@ func build_house(tier: int, qty: int = 1) -> Dictionary:
 	return {"ok": true}
 
 
+## ── Trading houses (Online Market / trades) ──────────────────────
+## Item keys are house:1..5 (tier + 1), so players below Level 25 can buy homes
+## for their prospectors. Only EMPTY houses can leave: selling never drops your
+## room below the prospectors + farmers you already have.
+
+const HOUSE_CAT := "house"
+
+func house_key(tier: int) -> String:
+	return "%s:%d" % [HOUSE_CAT, tier + 1]
+
+func is_valid_house_id(id: String) -> bool:
+	return id.is_valid_int() and int(id) >= 1 and int(id) <= HOUSE_NAMES.size()
+
+## Tier (0..4) for a key id "1".."5", or -1.
+func tier_from_id(id: String) -> int:
+	return int(id) - 1 if is_valid_house_id(id) else -1
+
+## How many houses of `tier` are empty enough to sell or trade away.
+func sellable_houses(tier: int) -> int:
+	if tier < 0 or tier >= HOUSE_POP.size():
+		return 0
+	return mini(houses[tier], free_space() / HOUSE_POP[tier])
+
+## Base coin value of one house: what its materials sell for.
+func house_value(tier: int) -> int:
+	if tier < 0 or tier >= HOUSE_COST.size():
+		return 0
+	var per := 0
+	for m in HOUSE_MATERIALS:
+		per += int(PlayerData.get_resource_def(m).get("sell_price", 0))
+	return per * HOUSE_COST[tier]
+
+## Removes `qty` empty houses (listing / trade offer). False if not enough empty.
+func remove_houses(tier: int, qty: int) -> bool:
+	if qty <= 0 or sellable_houses(tier) < qty:
+		return false
+	houses[tier] -= qty
+	save_data()
+	population_changed.emit()
+	return true
+
+## Adds `qty` houses (bought / returned from escrow). Works at any level.
+func add_houses(tier: int, qty: int) -> bool:
+	if qty <= 0 or tier < 0 or tier >= houses.size():
+		return false
+	houses[tier] += qty
+	save_data()
+	population_changed.emit()
+	return true
+
+
 ## ── Farmers (Farmer's Stand) ─────────────────────────────────────
 
 func farm_level() -> int:

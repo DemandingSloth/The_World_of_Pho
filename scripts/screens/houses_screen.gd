@@ -92,6 +92,7 @@ func _refresh() -> void:
 	var lines: Array[String] = [
 		"Carl's Construction Level %d" % Population.carl_level(),
 		"👥 Population: %s (prospectors + farmers / room)" % Population.display_text(),
+		"Empty houses can be sold on the Online Market or traded. Houses with someone living in them can't.",
 	]
 	if Population.carl_level() < 1:
 		lines.append("Deposit iron bars or copper ingots into Carl's Construction to reach Level 1 and start building.")
