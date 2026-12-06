@@ -129,6 +129,9 @@ var tiered_tools: Dictionary = {}
 ## Tradeable as "vase:<tier>" / "bouquet:<id>".
 var vases: Dictionary = {}
 var bouquets: Dictionary = {}
+## Jeweler's Bench crafting jobs (Jewelers extra). Rules live in JewelerBench.
+## [{ "id", "qty", "done", "secs", "start" }]
+var jeweler_jobs: Array = []
 
 ## ── Items ───────────────────────────────────────────────────────
 const DIAMOND_RING_SELL_PRICE := 500_000
@@ -4144,6 +4147,7 @@ func save_data() -> void:
 	config.set_value("items", "tiered_tools", tiered_tools)
 	config.set_value("items", "vases", vases)
 	config.set_value("items", "bouquets", bouquets)
+	config.set_value("items", "jeweler_jobs", jeweler_jobs)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4461,6 +4465,14 @@ func load_data() -> void:
 			var bq = loaded_bq[key]
 			if (bq is int or bq is float) and int(bq) > 0 and Bouquets.is_valid_id(str(key)):
 				bouquets[str(key)] = int(bq)
+	jeweler_jobs = []
+	var loaded_jj = config.get_value("items", "jeweler_jobs", [])
+	if loaded_jj is Array:
+		for e in loaded_jj:
+			if e is Dictionary and int(e.get("qty", 0)) > 0 and int(e.get("done", 0)) < int(e.get("qty", 0)):
+				jeweler_jobs.append({"id": str(e.get("id", "")), "qty": int(e["qty"]),
+					"done": int(e.get("done", 0)), "secs": maxf(1.0, float(e.get("secs", 60.0))),
+					"start": float(e.get("start", 0.0))})
 	trade_pending_ack = []
 	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
 	if loaded_ack is Array:

@@ -11,6 +11,7 @@ extends BaseScreen
 ##   🌾 Farmers     — Farmer's Stand
 ##   🦪 Clam Market — The Black Pearl (token stocks, migration 122)
 ##   🍋 Fruit Catch — Lemonaid Stand (mini-game → lemonade recipes)
+##   💍 Jeweler's Bench — Jewelers (craft jewelry + horseshoes locally)
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -193,6 +194,19 @@ func _build_ui() -> void:
 	else:
 		fc_text += " — catch fruit for lemonade recipes"
 	_button(fc_text, func(): _get_navigator().navigate_to("fruit_catch"))
+
+	## ── Jeweler's Bench (Jewelers) ──
+	_section("💍 Jeweler's Bench")
+	var jb_text := "💍 Jewelers"
+	if not JewelerBench.unlocked():
+		jb_text += " (unlocks at Jewelers Level 1)"
+	else:
+		var jr := JewelerBench.ready_total()
+		if jr > 0:
+			jb_text += " — %d piece%s ready!" % [jr, "" if jr == 1 else "s"]
+		else:
+			jb_text += " (%d/%d slots crafting)" % [JewelerBench.jobs().size(), JewelerBench.slots()]
+	_button(jb_text, func(): _get_navigator().navigate_to("jeweler_bench"))
 
 
 func _section(text: String) -> void:
