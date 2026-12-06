@@ -26,14 +26,14 @@ var _gem_rows: VBoxContainer = null
 var _saw_queue_rows: VBoxContainer = null
 var _saw_qty_dropdown: OptionButton = null
 ## Autofill selection: gem_type -> bool (checked = include in round-robin fill).
-var _saw_autofill: Dictionary = {}
+var _saw_autofill: Dictionary = Workshop.saw_ticked
 var _saw_autofill_btn: Button = null
 ## Whether the saw autofill ticker is currently running.
 var _saw_autofill_active := false
 ## Which index in the rotation the ticker is currently on (cycles through pool).
 var _saw_autofill_idx := 0
 ## Autofill selection for the foundry: raw_id -> bool.
-var _foundry_autofill: Dictionary = {}
+var _foundry_autofill: Dictionary = Workshop.foundry_ticked
 var _foundry_autofill_btn: Button = null
 ## Whether the foundry autofill ticker is currently running.
 var _foundry_autofill_active := false
@@ -257,7 +257,9 @@ func _build_gem_rows(dark: Color) -> void:
 		var cb := CheckBox.new()
 		cb.tooltip_text = "Include in Fill Even"
 		cb.button_pressed = bool(_saw_autofill.get(gem_type, false))
-		cb.toggled.connect(func(on: bool): _saw_autofill[gem_type] = on)
+		cb.toggled.connect(func(on: bool):
+			_saw_autofill[gem_type] = on
+			Workshop.save_data())
 		row.add_child(cb)
 
 		var icon := TextureRect.new()
@@ -379,7 +381,9 @@ func _build_ore_rows(dark: Color) -> void:
 		var cb := CheckBox.new()
 		cb.tooltip_text = "Include in Fill Even"
 		cb.button_pressed = bool(_foundry_autofill.get(raw_id, false))
-		cb.toggled.connect(func(on: bool): _foundry_autofill[raw_id] = on)
+		cb.toggled.connect(func(on: bool):
+			_foundry_autofill[raw_id] = on
+			Workshop.save_data())
 		row.add_child(cb)
 
 		var icon := TextureRect.new()
