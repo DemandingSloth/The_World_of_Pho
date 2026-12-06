@@ -7,16 +7,23 @@ const SHEET_PATH := "res://Assets/sprite_terrain_battle_system.png"
 const ICON_SIZE  := 64   ## each terrain tile is 64x64 px
 
 var _sheet: Texture2D = null
+var _sheet_loaded := false
 var _cache: Dictionary = {}   ## terrain index -> AtlasTexture
 
-func _ready() -> void:
+func _ensure_sheet_loaded() -> void:
+	if _sheet_loaded:
+		return
+	_sheet_loaded = true
 	_sheet = load(SHEET_PATH)
 	if _sheet == null:
 		push_error("TerrainSprites: could not load %s" % SHEET_PATH)
 
 ## Returns an AtlasTexture for the given terrain type index, or null if unavailable.
 func get_icon(terrain_index: int) -> AtlasTexture:
-	if _sheet == null or terrain_index < 0:
+	if terrain_index < 0:
+		return null
+	_ensure_sheet_loaded()
+	if _sheet == null:
 		return null
 	if _cache.has(terrain_index):
 		return _cache[terrain_index]
