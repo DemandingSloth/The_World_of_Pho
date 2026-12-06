@@ -116,6 +116,30 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 					"target": "workshop",
 				})
 
+	## Orchard: notify when the next tree produces fruit (if none ready yet)
+	if PlayerData.is_notification_enabled("orchard") and get_node_or_null("/root/Orchard") != null:
+		var orchard_secs := _get_orchard_next_ready_seconds()
+		if orchard_secs > 0:
+			items.append({
+				"id": ID_ORCHARD,
+				"title": "🍎 Orchard Harvest",
+				"message": "Your orchard trees have fruit ready to harvest!",
+				"delay_seconds": orchard_secs,
+				"target": "orchard",
+			})
+
+	## Daily Bonus: notify when the daily reward becomes claimable
+	if PlayerData.is_notification_enabled("daily_bonus") and not PlayerData.can_claim_daily() and PlayerData.daily_last_claim > 0.0:
+		var daily_secs := int(ceil(PlayerData.daily_last_claim + PlayerData.DAILY_RESET_HOURS * 3600.0 - now))
+		if daily_secs > 0:
+			items.append({
+				"id": ID_DAILY_BONUS,
+				"title": "🎁 Daily Bonus Ready",
+				"message": "Claim your daily reward on the home screen!",
+				"delay_seconds": daily_secs,
+				"target": "home",
+			})
+
 	return items
 
 
@@ -147,6 +171,34 @@ func _get_garden_next_ready_seconds(now: float) -> int:
 			var ptime: float = float(cell.get("plant_time", 0.0))
 			var harvest_time: float = float(Garden.PLANT_DEFS[ptype].get("harvest_time", 0.0))
 			var rem: float = ptime + harvest_time - now
+			if rem > 0.0 and rem < earliest:
+				earliest = rem
+	if earliest == INF:
+		return 0
+	return int(ceil(earliest))
+
+
+func _get_orchard_next_ready_seconds() -> int:
+	var earliest: float = INF
+	for r in range(Orchard.orchard_rows):
+		for c in range(Orchard.orchard_cols):
+			if Orchard.get_available_fruit(r, c) >= 1:
+				return 0
+			var cell = Orchard.grid[r][c]
+			if not (cell is Dictionary) or cell.get("is_stump", false):
+				continue
+			var stage: int = Orchard.get_growth_stage(r, c)
+			if stage <= 0:
+				continue
+			var rate: float = Orchard.get_stage_daily_rate(stage)
+			if rate <= 0.0:
+				continue
+			var def: Dictionary = Orchard.get_tree_def(int(cell.get("tree_type", 0)))
+			if bool(def.get("is_conifer", false)):
+				continue
+			var harvested: int = int(cell.get("harvested_count", 0))
+			var days: float = Orchard.get_tree_age_days(r, c)
+			var rem: float = (float(harvested + 1) / rate - days) * 86400.0
 			if rem > 0.0 and rem < earliest:
 				earliest = rem
 	if earliest == INF:
