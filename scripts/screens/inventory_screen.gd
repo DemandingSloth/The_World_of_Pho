@@ -1032,7 +1032,7 @@ func _render_crops_section() -> bool:
 ## rendered.
 func _render_recipes_section() -> bool:
 	var rendered := false
-	for rid in PlayerData.recipe_ids():
+	for rid in PlayerData.owned_recipe_ids():
 		var count := PlayerData.get_recipe_count(rid)
 		if count <= 0:
 			continue

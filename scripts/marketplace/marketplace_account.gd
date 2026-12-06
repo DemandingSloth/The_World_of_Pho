@@ -490,8 +490,9 @@ func claim_escrow() -> Dictionary:
 		for it in held["items"]:
 			if it is Dictionary:
 				var hk := str(it.get("item_key", ""))
-				if ItemKeyRegistry.category_of(hk) == ItemKeyRegistry.CAT_BOUQUET \
-						and ItemKeyRegistry.is_valid(hk) and not supported.has(hk):
+				var dynamic := ItemKeyRegistry.category_of(hk) == ItemKeyRegistry.CAT_BOUQUET \
+						or hk.begins_with("item:smoothie_")   ## Smoothie Bar blends
+				if dynamic and ItemKeyRegistry.is_valid(hk) and not supported.has(hk):
 					supported.append(hk)
 	## Capacity gating: pass free space for each CAPPED pool so the server only
 	## hands back what we can hold and LEAVES the rest in escrow (claim it later

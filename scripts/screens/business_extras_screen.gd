@@ -12,6 +12,7 @@ extends BaseScreen
 ##   🦪 Clam Market — The Black Pearl (token stocks, migration 122)
 ##   🍋 Fruit Catch — Lemonaid Stand (mini-game → lemonade recipes)
 ##   💍 Jeweler's Bench — Jewelers (craft jewelry + horseshoes locally)
+##   🥤 Smoothie Bar — Smoothie Shop (3-fruit blends → boost recipes)
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -207,6 +208,15 @@ func _build_ui() -> void:
 		else:
 			jb_text += " (%d/%d slots crafting)" % [JewelerBench.jobs().size(), JewelerBench.slots()]
 	_button(jb_text, func(): _get_navigator().navigate_to("jeweler_bench"))
+
+	## ── Smoothie Bar (Smoothie Shop) ──
+	_section("🥤 Smoothie Bar")
+	var sb_text := "🥤 Smoothie Shop"
+	if not Smoothies.unlocked():
+		sb_text += " (unlocks at Smoothie Shop Level 1)"
+	else:
+		sb_text += " — blend fruit into boost smoothies"
+	_button(sb_text, func(): _get_navigator().navigate_to("smoothie_bar"))
 
 
 func _section(text: String) -> void:
