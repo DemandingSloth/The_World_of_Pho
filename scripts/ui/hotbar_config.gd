@@ -35,7 +35,7 @@ const SCREENS := [
 	{ "group": "🌱 Garden", "id": "orchard",       "short": "Orchard",   "name": "Orchard", "level": 1 },
 	{ "group": "⛏ Mines", "id": "mining",          "short": "Mines",     "name": "Mines", "level": 2 },
 	{ "group": "⛏ Mines", "id": "gold_panning",    "short": "Panning",   "name": "Gold Panning", "level": 2 },
-	{ "group": "⛏ Mines", "id": "prospectors",     "short": "Prospect",  "name": "Prospectors", "level": 2 },
+	{ "group": "⛏ Mines", "id": "prospectors",     "short": "Prospect",  "name": "Prospectors", "level": 10 },
 	{ "group": "⛏ Mines", "id": "deep_mine",       "short": "Deep Mine", "name": "Deep Mine", "level": -1 },
 	{ "group": "🐴 Equestrian", "id": "equestrian", "short": "Horses",   "name": "Equestrian Center" },
 	{ "group": "🐴 Equestrian", "id": "stable",    "short": "Stable",    "name": "Stable" },
