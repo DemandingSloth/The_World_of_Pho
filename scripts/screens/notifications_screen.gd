@@ -26,11 +26,20 @@ func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
 	_fill(unread)
 	GameNotification.mark_all_read()
+	if not GameNotification.log_changed.is_connected(_on_log_changed):
+		GameNotification.log_changed.connect(_on_log_changed)
 
 
 func exit() -> void:
+	if GameNotification.log_changed.is_connected(_on_log_changed):
+		GameNotification.log_changed.disconnect(_on_log_changed)
 	for child in get_children():
 		child.queue_free()
+
+
+func _on_log_changed() -> void:
+	if _list != null and is_instance_valid(_list):
+		_fill()
 
 
 func _build_ui() -> void:
