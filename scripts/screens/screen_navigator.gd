@@ -34,6 +34,7 @@ const SCREEN_PARENTS := {
 	"clam_market": "business_extras",         ## The Black Pearl
 	"fruit_catch": "business_extras",         ## Lemonaid Stand
 	"jeweler_bench": "business_extras",       ## Jewelers
+	"smoothie_bar": "business_extras",        ## Smoothie Shop
 	"profile": "town",                        ## The Crowd: a profile (yours or another player's)
 	"crowd": "profile",                       ## The Crowd: player list
 	"trades": "home",                         ## The Crowd: player-to-player trades
@@ -112,6 +113,7 @@ const SCREEN_PATHS: Dictionary = {
 	"clam_market": "res://scenes/screens/clam_market_screen.tscn",
 	"fruit_catch": "res://scenes/screens/fruit_catch_screen.tscn",
 	"jeweler_bench": "res://scenes/screens/jeweler_bench_screen.tscn",
+	"smoothie_bar": "res://scenes/screens/smoothie_bar_screen.tscn",
 	"profile": "res://scenes/screens/profile_screen.tscn",
 	"crowd": "res://scenes/screens/crowd_screen.tscn",
 	"trades": "res://scenes/screens/trades_screen.tscn",

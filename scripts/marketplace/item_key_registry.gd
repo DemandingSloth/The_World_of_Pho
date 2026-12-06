@@ -155,6 +155,9 @@ static func is_valid(key: String) -> bool:
 		CAT_TOOL:
 			return TOOL_SLUGS.values().has(id)
 		CAT_ITEM:
+			## Smoothie Bar blends (generated recipes, e.g. item:smoothie_770).
+			if id.begins_with("smoothie_"):
+				return Smoothies.is_valid_id(id)
 			## Jewelry (diamond_ring + the guild-produced set) and any other
 			## non-fruit item: entry. Matches an ITEM_DEFS id that is NOT a fruit.
 			for def in PlayerData.ITEM_DEFS:
@@ -234,6 +237,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 			words.append_array(["tile", "tiles", "piece", "pieces"])
 		CAT_ITEM:
 			words.append_array(["item", "items"])
+			if id_of(key).begins_with("smoothie_"):
+				words.append_array(["smoothie", "smoothies", "recipe", "food", "drink"])
 		CAT_SAPLING:
 			words.append_array(["sapling", "saplings", "tree", "trees"])
 		CAT_MATERIAL:
@@ -302,6 +307,8 @@ static func display_name(key: String) -> String:
 					return str(t.get("name", _prettify(id)))
 			return _prettify(id)
 		CAT_ITEM:
+			if id.begins_with("smoothie_"):
+				return str(Smoothies.def_for(id).get("name", "Smoothie"))
 			for def in PlayerData.ITEM_DEFS:
 				if not def.has("fruit_index") and str(def.get("id", "")) == id:
 					return str(def.get("name", _prettify(id)))
@@ -391,6 +398,8 @@ static func get_texture(key: String) -> Texture2D:
 					return _safe_load(str(t.get("sprite", "")))
 			return null
 		CAT_ITEM:
+			if id.begins_with("smoothie_"):
+				return _safe_load(str(Smoothies.def_for(id).get("sprite", "")))
 			for def in PlayerData.ITEM_DEFS:
 				if not def.has("fruit_index") and str(def.get("id", "")) == id:
 					return _safe_load(str(def.get("sprite", "")))
@@ -536,6 +545,8 @@ static func all_keys_with_owned() -> Array[String]:
 	var keys := all_keys()
 	for bid in Bouquets.owned_ids():
 		keys.append(Bouquets.CAT + ":" + bid)
+	for sid in Smoothies.owned_ids():
+		keys.append(item_key(sid))
 	return keys
 
 

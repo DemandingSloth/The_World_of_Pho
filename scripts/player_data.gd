@@ -1977,10 +1977,19 @@ func producible_ids_for_spec(spec: String) -> Array[String]:
 
 ## ITEM_DEFS entry for a recipe id, or {} if not a recipe.
 func get_recipe_def(item_id: String) -> Dictionary:
+	## Smoothie Bar blends (Smoothie Shop extra) are generated recipes.
+	if item_id.begins_with("smoothie_"):
+		return Smoothies.def_for(item_id)
 	for def in ITEM_DEFS:
 		if def.get("recipe_item", false) and str(def.get("id", "")) == item_id:
 			return def
 	return {}
+
+## recipe_ids() plus every smoothie blend the player owns (for Food tabs).
+func owned_recipe_ids() -> Array[String]:
+	var out := recipe_ids()
+	out.append_array(Smoothies.owned_ids())
+	return out
 
 ## True if an item id names a food recipe.
 func is_recipe_id(item_id: String) -> bool:
@@ -5499,7 +5508,8 @@ func award_win(enemy_count: int) -> int:
 func award_xp(amount: int) -> void:
 	if amount <= 0:
 		return
-	var boosted := int(minf(float(amount) * get_xp_multiplier(), float(XP_HARD_CAP)))
+	## Smoothie Rush (Smoothie Bar, 1–99 band): +X% XP while active.
+	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")), float(XP_HARD_CAP)))
 	var old_level := level
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)
@@ -5530,7 +5540,7 @@ func _check_level_up(old_level: int) -> void:
 func add_xp_batch(amount: int) -> void:
 	if amount <= 0:
 		return
-	var boosted := int(minf(float(amount) * get_xp_multiplier(), float(XP_HARD_CAP)))
+	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")), float(XP_HARD_CAP)))
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)
 
