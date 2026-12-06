@@ -9,6 +9,7 @@ extends BaseScreen
 ##   💐 Bouquets    — Flower Shop
 ##   🏠 Houses      — Carl's Construction (population)
 ##   🌾 Farmers     — Farmer's Stand
+##   🦪 Clam Market — The Black Pearl (token stocks, migration 122)
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -173,6 +174,15 @@ func _build_ui() -> void:
 		fm_text += " (%d/%d farmers" % [Population.farmers.size(), Population.farmer_slots()]
 		fm_text += ", %s crops ready)" % PlayerData.format_number(waiting) if waiting > 0 else ")"
 	_button(fm_text, func(): _get_navigator().navigate_to("farmers"))
+
+	## ── Clam Market (The Black Pearl) ──
+	_section("🦪 Clam Market")
+	var cm_text := "🦪 The Black Pearl"
+	if not ClamMarket.unlocked():
+		cm_text += " (unlocks at Black Pearl Level 1)"
+	else:
+		cm_text += " — invest tokens, dividends on the 1st"
+	_button(cm_text, func(): _get_navigator().navigate_to("clam_market"))
 
 
 func _section(text: String) -> void:

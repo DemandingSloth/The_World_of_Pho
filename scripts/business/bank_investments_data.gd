@@ -30,6 +30,41 @@ var token_investments: Array = []
 func _ready() -> void:
 	_load()
 	call_deferred("refresh_tokens")
+	## Clam Market dividends: collect them in the background (on launch, then
+	## hourly checks that only reach the server once per new UTC month) and
+	## announce them as a notification, so players don't have to open the screen.
+	call_deferred("_check_clam_dividends")
+	var t := Timer.new()
+	t.wait_time = 3600.0
+	t.autostart = true
+	t.timeout.connect(func(): _check_clam_dividends())
+	add_child(t)
+
+
+## ── Clam Market dividend notifications ──────────────────────────
+var _clam_checked_month := ""
+var _clam_checking := false
+
+func _check_clam_dividends() -> void:
+	if _clam_checking or not ClamMarket.unlocked():
+		return
+	if get_node_or_null("/root/MarketplaceAccount") == null or not MarketplaceAccount.has_account():
+		return
+	var d := Time.get_datetime_dict_from_system(true)   ## UTC
+	var month := "%04d-%02d" % [int(d["year"]), int(d["month"])]
+	if month == _clam_checked_month:
+		return
+	_clam_checking = true
+	var res: Dictionary = await ClamMarket.status()
+	_clam_checking = false
+	if not res.get("ok", false):
+		return   ## offline etc. — try again next hour
+	_clam_checked_month = month
+	var paid := int(res.get("paid", 0))
+	if paid > 0 and get_node_or_null("/root/GameNotification") != null:
+		GameNotification.show_message("🦪 Clam Market dividends",
+			"+%s marketplace tokens paid for last month. Tap to see your stocks." % PlayerData.format_number(paid),
+			"", "clam_market")
 
 
 ## ── Queries ──────────────────────────────────────────────────────

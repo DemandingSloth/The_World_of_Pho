@@ -17,9 +17,9 @@ extends Node
 signal production_changed()
 
 ## Seconds shaved per Benjamin when rushing a craft. MUST mirror the server's
-## _rush_seconds_per_benjamin() (migration 060) — used only for the client-side
-## cost preview; the server is authoritative on what's actually charged.
-const RUSH_SECONDS_PER_BENJAMIN := 600
+## _rush_seconds_per_benjamin() (migration 122: 5 min, was 10) — used only for
+## the client-side cost preview; the server is authoritative on what's charged.
+const RUSH_SECONDS_PER_BENJAMIN := 300
 
 
 ## Benjamins needed to fully finish a craft with `remaining_sec` left (ceil).
