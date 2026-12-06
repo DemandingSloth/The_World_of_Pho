@@ -235,6 +235,10 @@ func _on_panel_gui_input(event: InputEvent) -> void:
 ## ── Log ──────────────────────────────────────────────────────────
 
 func _log(title: String, desc: String, target: String) -> void:
+	for i in range(log_entries.size() - 1, -1, -1):
+		var e = log_entries[i]
+		if e is Dictionary and str(e.get("title", "")) == title and str(e.get("target", "")) == target:
+			log_entries.remove_at(i)
 	log_entries.push_front({"title": title, "desc": desc, "target": target,
 		"ts": Time.get_unix_time_from_system(), "read": false})
 	while log_entries.size() > LOG_MAX:

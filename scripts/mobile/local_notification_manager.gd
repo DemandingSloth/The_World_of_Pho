@@ -44,6 +44,11 @@ func is_available() -> bool:
 	return _plugin != null
 
 
+## Returns true when OS notification permission is granted.
+func is_permission_granted() -> bool:
+	return _plugin != null and _plugin.isPermissionGranted()
+
+
 ## Schedules a one-shot local notification after `delay_seconds` (> 0).
 func schedule_notification(id: int, title: String, message: String, delay_seconds: int) -> void:
 	if _plugin == null or delay_seconds <= 0:
@@ -67,49 +72,66 @@ func cancel_all() -> void:
 		_plugin.cancel(id)
 
 
-## Called when the app goes to background or closes.
-## Schedules OS notifications for Garden, Workshop (Saw & Foundry), etc.
-func _schedule_on_background() -> void:
-	if _plugin == null:
-		return
-	cancel_all()
-
+## Returns the list of notifications that would be scheduled if the app
+## went to background right now: [{id, title, message, delay_seconds, target}].
+func get_upcoming_notifications() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
 	var now: float = TrustedClock.now()
 
 	## Garden: notify when the earliest growing crop finishes
 	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/Garden") != null:
 		var garden_secs := _get_garden_next_ready_seconds(now)
 		if garden_secs > 0:
-			schedule_notification(
-				ID_GARDEN,
-				"🌱 Garden Ready",
-				"Your garden crops are ready to harvest!",
-				garden_secs
-			)
+			items.append({
+				"id": ID_GARDEN,
+				"title": "🌱 Garden Ready",
+				"message": "Your garden crops are ready to harvest!",
+				"delay_seconds": garden_secs,
+				"target": "garden",
+			})
 
 	## Workshop Saw: notify when the next batch finishes (if none ready yet)
 	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/Workshop") != null:
 		if not Workshop.saw_queue.is_empty() and Workshop.get_ready_count() == 0:
 			var saw_secs := int(ceil(Workshop.saw_start + Workshop.get_saw_cut_time() - now))
 			if saw_secs > 0:
-				schedule_notification(
-					ID_WORKSHOP_SAW,
-					"🪚 Gems Polished",
-					"Polished gems are ready to collect in the Workshop!",
-					saw_secs
-				)
+				items.append({
+					"id": ID_WORKSHOP_SAW,
+					"title": "🪚 Gems Polished",
+					"message": "Polished gems are ready to collect in the Workshop!",
+					"delay_seconds": saw_secs,
+					"target": "workshop",
+				})
 
 	## Workshop Foundry: notify when the next batch finishes (if none ready yet)
 	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
 		if not Workshop.foundry_queue.is_empty() and Workshop.get_foundry_ready_count() == 0:
 			var foundry_secs := int(ceil(Workshop.foundry_start + Workshop.get_foundry_smelt_time() - now))
 			if foundry_secs > 0:
-				schedule_notification(
-					ID_WORKSHOP_FOUNDRY,
-					"🏭 Bars Ready",
-					"Smelted bars are ready to collect in the Workshop!",
-					foundry_secs
-				)
+				items.append({
+					"id": ID_WORKSHOP_FOUNDRY,
+					"title": "🏭 Bars Ready",
+					"message": "Smelted bars are ready to collect in the Workshop!",
+					"delay_seconds": foundry_secs,
+					"target": "workshop",
+				})
+
+	return items
+
+
+## Called when the app goes to background or closes.
+## Schedules OS notifications for Garden, Workshop (Saw & Foundry), etc.
+func _schedule_on_background() -> void:
+	if _plugin == null:
+		return
+	cancel_all()
+	for item in get_upcoming_notifications():
+		schedule_notification(
+			int(item["id"]),
+			str(item["title"]),
+			str(item["message"]),
+			int(item["delay_seconds"])
+		)
 
 func _get_garden_next_ready_seconds(now: float) -> int:
 	var earliest: float = INF
