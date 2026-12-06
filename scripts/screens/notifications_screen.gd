@@ -6,6 +6,8 @@ extends BaseScreen
 
 var _list: VBoxContainer
 var _status: Label
+var _push_list: VBoxContainer
+var _push_status: Label
 
 
 func get_screen_name() -> String:
@@ -76,6 +78,22 @@ func _build_ui() -> void:
 	top.add_child(clear)
 	content.add_child(top)
 
+	var push_hdr := Label.new()
+	push_hdr.text = "📲 Upcoming Push Notifications"
+	push_hdr.add_theme_font_size_override("font_size", 13)
+	push_hdr.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+	content.add_child(push_hdr)
+
+	_push_status = Label.new()
+	_push_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_push_status.add_theme_font_size_override("font_size", 11)
+	_push_status.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
+	content.add_child(_push_status)
+
+	_push_list = VBoxContainer.new()
+	_push_list.add_theme_constant_override("separation", 6)
+	content.add_child(_push_list)
+
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -89,6 +107,7 @@ func _build_ui() -> void:
 
 
 func _fill(unread: Array[bool] = []) -> void:
+	_fill_upcoming_push()
 	for c in _list.get_children():
 		c.queue_free()
 	var entries: Array = GameNotification.log_entries
@@ -97,6 +116,85 @@ func _fill(unread: Array[bool] = []) -> void:
 	for i in range(entries.size()):
 		var is_new := i < unread.size() and unread[i]
 		_list.add_child(_entry_row(entries[i], is_new))
+
+
+func _fill_upcoming_push() -> void:
+	for c in _push_list.get_children():
+		c.queue_free()
+	var mgr := get_node_or_null("/root/LocalNotificationManager")
+	if mgr == null:
+		_push_status.text = "Push notification manager unavailable."
+		return
+	var upcoming: Array[Dictionary] = mgr.get_upcoming_notifications()
+	if not mgr.is_available():
+		_push_status.text = "Mobile push notifications are inactive on desktop/editor."
+	elif not mgr.is_permission_granted():
+		_push_status.text = "OS notification permission not granted."
+	elif upcoming.is_empty():
+		_push_status.text = "No upcoming push notifications scheduled."
+	else:
+		_push_status.text = "%d push notification(s) will schedule when backgrounded:" % upcoming.size()
+	for item in upcoming:
+		_push_list.add_child(_push_row(item))
+
+
+func _push_row(item: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.11, 0.14, 0.2)
+	ps.set_corner_radius_all(6)
+	ps.content_margin_left = 10; ps.content_margin_right = 10
+	ps.content_margin_top = 6; ps.content_margin_bottom = 6
+	ps.border_color = Color(0.45, 0.75, 1.0)
+	ps.border_width_left = 3
+	panel.add_theme_stylebox_override("panel", ps)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+
+	var head := HBoxContainer.new()
+	var t := Label.new()
+	t.text = str(item.get("title", ""))
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_theme_font_size_override("font_size", 13)
+	t.add_theme_color_override("font_color", Color(0.75, 0.92, 1.0))
+	head.add_child(t)
+	var when := Label.new()
+	when.text = "in " + _format_duration(int(item.get("delay_seconds", 0)))
+	when.add_theme_font_size_override("font_size", 10)
+	when.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
+	head.add_child(when)
+	box.add_child(head)
+
+	var msg := str(item.get("message", ""))
+	if msg != "":
+		var d := Label.new()
+		d.text = msg
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.add_theme_font_size_override("font_size", 11)
+		box.add_child(d)
+
+	var target := str(item.get("target", ""))
+	if target != "":
+		var go := Button.new()
+		go.text = "Go there →"
+		go.custom_minimum_size = Vector2(0, 34)
+		go.size_flags_horizontal = Control.SIZE_SHRINK_END
+		go.add_theme_font_size_override("font_size", 11)
+		go.pressed.connect(func(): GameNotification.open_target(target))
+		box.add_child(go)
+	return panel
+
+
+func _format_duration(seconds: int) -> String:
+	var s := maxi(0, seconds)
+	if s < 60:
+		return "%ds" % s
+	if s < 3600:
+		return "%dm %ds" % [s / 60, s % 60]
+	return "%dh %dm" % [s / 3600, (s % 3600) / 60]
 
 
 func _entry_row(e: Dictionary, is_new: bool) -> Control:

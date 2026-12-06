@@ -17,6 +17,8 @@ signal trades_changed
 
 var open_trades: Array = []
 var _busy_claim := false
+var _has_initial_snapshot := false
+var _last_trades: Dictionary = {}  ## trade_id -> {their_items_sig, their_accepted}
 
 
 func _ready() -> void:
@@ -73,10 +75,43 @@ func refresh() -> Dictionary:
 	var data: Dictionary = res["data"] if res["data"] is Dictionary else {}
 	var rows = data.get("trades", [])
 	open_trades = rows if rows is Array else []
+	_notify_trade_changes()
 	trades_changed.emit()
 	if int(data.get("claims_waiting", 0)) > 0:
 		await claim()
 	return {"ok": true}
+
+func _notify_trade_changes() -> void:
+	var next_snapshot: Dictionary = {}
+	var gn := get_node_or_null("/root/GameNotification")
+	for t in open_trades:
+		if not (t is Dictionary):
+			continue
+		var tid := str(t.get("id", ""))
+		if tid == "":
+			continue
+		var partner := str(t.get("partner_name", "Someone"))
+		var their_items: Array = t.get("their_items", []) if t.get("their_items", []) is Array else []
+		var their_sig := str(their_items)
+		var their_accepted := bool(t.get("their_accepted", false))
+		next_snapshot[tid] = {
+			"their_items_sig": their_sig,
+			"their_accepted": their_accepted,
+		}
+		if not _has_initial_snapshot or gn == null:
+			continue
+		if not _last_trades.has(tid):
+			if not bool(t.get("i_started", false)):
+				gn.show_message("🤝 New Trade Request", "%s wants to trade with you!" % partner, "", "trades")
+			continue
+		var prev: Dictionary = _last_trades[tid]
+		if their_sig != str(prev.get("their_items_sig", "")):
+			gn.show_message("📦 Trade Updated", "%s updated their offer." % partner, "", "trades")
+		elif their_accepted and not bool(prev.get("their_accepted", false)):
+			gn.show_message("✅ Trade Accepted", "%s accepted the trade!" % partner, "", "trades")
+	_last_trades = next_snapshot
+	_has_initial_snapshot = true
+
 
 ## Opens (or reopens) a trade with another player. Returns { ok, trade }.
 func open_with(partner_id: String) -> Dictionary:
