@@ -128,18 +128,6 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 				"target": "orchard",
 			})
 
-	## Daily Bonus: notify when the daily reward becomes claimable
-	if PlayerData.is_notification_enabled("daily_bonus") and not PlayerData.can_claim_daily() and PlayerData.daily_last_claim > 0.0:
-		var daily_secs := int(ceil(PlayerData.daily_last_claim + PlayerData.DAILY_RESET_HOURS * 3600.0 - now))
-		if daily_secs > 0:
-			items.append({
-				"id": ID_DAILY_BONUS,
-				"title": "🎁 Next Daily Bonus",
-				"message": "Your next daily reward will be ready to claim.",
-				"delay_seconds": daily_secs,
-				"target": "home",
-			})
-
 	return items
 
 
