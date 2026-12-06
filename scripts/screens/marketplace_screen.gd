@@ -324,6 +324,19 @@ func _build_ui() -> void:
 	qty_row.add_child(_sort_dropdown)
 	content.add_child(qty_row)
 
+	# Confirm-sell toggle (persisted across sessions)
+	var confirm_row := HBoxContainer.new()
+	confirm_row.name = "ConfirmSellRow"
+	var confirm_cb := CheckBox.new()
+	confirm_cb.name = "ConfirmSellCheck"
+	confirm_cb.text = "Confirm before selling"
+	confirm_cb.add_theme_font_size_override("font_size", 12)
+	confirm_cb.button_pressed = bool(PlayerData.get_market_pref("confirm_sell", true))
+	confirm_cb.toggled.connect(func(pressed: bool):
+		PlayerData.set_market_pref("confirm_sell", pressed))
+	confirm_row.add_child(confirm_cb)
+	content.add_child(confirm_row)
+
 	# Tiles scroll + grid
 	_tiles_scroll = ScrollContainer.new()
 	_tiles_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -681,6 +694,8 @@ func _on_sell_piece(piece_type: Piece.Type) -> void:
 ## Asks "Sell N × Item for X coins?" before any sale back to the game.
 ## Returns true if the player confirmed.
 func _confirm_sale(key: String, qty: int) -> bool:
+	if not bool(PlayerData.get_market_pref("confirm_sell", true)):
+		return true
 	var coins := -1
 	if get_node_or_null("/root/Profiles") != null:
 		coins = Profiles.sell_value(key) * qty
