@@ -34,7 +34,7 @@ var _auto_next_seed_cb: CheckBox = null
 var _auto_next_seed_enabled: bool = false
 var _scroll_container: ScrollContainer = null
 var _grid_container: GridContainer = null
-var _seed_bar: HBoxContainer = null
+var _seed_bar: HFlowContainer = null
 var _status_label: Label = null
 var _expand_row_btn: Button = null
 var _expand_col_btn: Button = null
@@ -131,9 +131,12 @@ func _build_ui() -> void:
 	seed_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_section.add_child(seed_title)
 
-	_seed_bar = HBoxContainer.new()
-	_seed_bar.add_theme_constant_override("separation", 4)
-	_seed_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	## Wraps onto extra rows: with the Flower Shop flowers there can be 15 seed
+	## types, and a single row pushed the whole garden off the right edge.
+	_seed_bar = HFlowContainer.new()
+	_seed_bar.add_theme_constant_override("h_separation", 4)
+	_seed_bar.add_theme_constant_override("v_separation", 4)
+	_seed_bar.alignment = FlowContainer.ALIGNMENT_CENTER
 	_seed_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_section.add_child(_seed_bar)
 
@@ -149,10 +152,13 @@ func _build_ui() -> void:
 
 	add_child(seed_section)
 
-	# Tool ToolBar
-	var tool_bar := HBoxContainer.new()
-	tool_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	tool_bar.add_theme_constant_override("separation", 8)
+	# Tool ToolBar — wraps onto a second row on narrow screens. With the tier
+	# pickers (Bronze/Silver/Gold) beside the Scythe and Shovel, one row was too
+	# wide and pushed the Garden 1/2 + Orchard buttons off the right edge.
+	var tool_bar := HFlowContainer.new()
+	tool_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	tool_bar.add_theme_constant_override("h_separation", 8)
+	tool_bar.add_theme_constant_override("v_separation", 6)
 	tool_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	_scythe_btn = Button.new()
@@ -243,7 +249,8 @@ func _build_ui() -> void:
 	_fert_row.add_child(fert_lbl)
 	_fert_dd = OptionButton.new()
 	_fert_dd.add_theme_font_size_override("font_size", 11)
-	_fert_dd.custom_minimum_size = Vector2(230, 40)
+	_fert_dd.custom_minimum_size = Vector2(180, 40)
+	_fert_dd.fit_to_longest_item = false
 	_fert_dd.clip_text = true
 	_fert_dd.item_selected.connect(_on_fert_selected)
 	_fert_row.add_child(_fert_dd)
@@ -274,7 +281,8 @@ func _build_ui() -> void:
 	_auto_plant_btn = Button.new()
 	_auto_plant_btn.name = "AutoPlantBtn"
 	_auto_plant_btn.add_theme_font_size_override("font_size", 12)
-	_auto_plant_btn.custom_minimum_size = Vector2(220, 40)
+	_auto_plant_btn.custom_minimum_size = Vector2(180, 40)
+	_auto_plant_btn.clip_text = true
 	_auto_plant_btn.pressed.connect(_on_auto_plant_pressed)
 	_auto_plant_row.add_child(_auto_plant_btn)
 	_refresh_auto_plant_btn()
