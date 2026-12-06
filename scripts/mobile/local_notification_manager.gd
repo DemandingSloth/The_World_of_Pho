@@ -134,8 +134,8 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 		if daily_secs > 0:
 			items.append({
 				"id": ID_DAILY_BONUS,
-				"title": "🎁 Daily Bonus Ready",
-				"message": "Claim your daily reward on the home screen!",
+				"title": "🎁 Next Daily Bonus",
+				"message": "Your next daily reward will be ready to claim.",
 				"delay_seconds": daily_secs,
 				"target": "home",
 			})
