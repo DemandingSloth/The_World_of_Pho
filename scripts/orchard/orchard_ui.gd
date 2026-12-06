@@ -116,9 +116,10 @@ func _build_ui() -> void:
 	add_child(sapling_section)
 
 	## Tool bar (Shovel, Harvest All)
-	var tool_bar := HBoxContainer.new()
-	tool_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	tool_bar.add_theme_constant_override("separation", 10)
+	var tool_bar := HFlowContainer.new()
+	tool_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	tool_bar.add_theme_constant_override("h_separation", 10)
+	tool_bar.add_theme_constant_override("v_separation", 6)
 	tool_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	_shovel_btn = Button.new()

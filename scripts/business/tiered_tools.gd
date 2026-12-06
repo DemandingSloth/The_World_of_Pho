@@ -327,6 +327,9 @@ static func icon_for_id(id: String) -> Texture2D:
 static func make_picker(tool_id: int, on_change: Callable = Callable()) -> OptionButton:
 	var dd := OptionButton.new()
 	dd.custom_minimum_size = Vector2(96, 40)
+	# Keep it 96 px wide: long "Silver ×10" labels otherwise push tool rows off-screen.
+	dd.fit_to_longest_item = false
+	dd.clip_text = true
 	dd.add_theme_font_size_override("font_size", 11)
 	dd.tooltip_text = "Which %s to use next" % tool_name(tool_id)
 	dd.item_selected.connect(func(i: int):

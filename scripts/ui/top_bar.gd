@@ -19,12 +19,17 @@ extends PanelContainer
 var _current_active_screen: String = ""
 var _bell_btn: Button = null
 var _bell_badge: Label = null
+## The 5 player-chosen hotbar buttons after Home (see HotbarConfig). The scene
+## nodes keep their old names; their screen comes from the "screen" meta.
+var _slot_btns: Array[Button] = []
 
 
 func _ready() -> void:
+	add_to_group("top_bar")
 	PlayerData.data_changed.connect(refresh)
 	PlayerData.leveled_up.connect(_on_player_leveled_up)
 	_connect_hotbar_buttons()
+	apply_hotbar()
 	_build_bell()
 	refresh()
 
@@ -72,33 +77,45 @@ func _update_bell() -> void:
 
 func _on_player_leveled_up(_new_level: int, _rewards: Array) -> void:
 	refresh()
-	_update_mines_button_state()
 
 
 func _connect_hotbar_buttons() -> void:
-	_connect_button(home_btn, "home")
-	_connect_button(guilds_btn, "guilds")
-	_connect_button(marketplace_btn, "marketplace")
-	_connect_button(mission_board_btn, "mission_board")
-	_connect_button(garden_btn, "garden")
-	_connect_button(mines_btn, "mining")
+	if home_btn:
+		home_btn.pressed.connect(_on_hotbar_pressed.bind("home"))
+	_slot_btns.clear()
+	for btn in [guilds_btn, marketplace_btn, mission_board_btn, garden_btn, mines_btn]:
+		if btn == null:
+			continue
+		_slot_btns.append(btn)
+		btn.pressed.connect(_on_slot_pressed.bind(btn))
 
 
-func _connect_button(btn: Button, screen_name: String) -> void:
-	if btn == null:
-		return
-	if btn.pressed.is_connected(_on_hotbar_pressed.bind(screen_name)):
-		btn.pressed.disconnect(_on_hotbar_pressed.bind(screen_name))
-	btn.pressed.connect(_on_hotbar_pressed.bind(screen_name))
+func _on_slot_pressed(btn: Button) -> void:
+	var id := str(btn.get_meta("screen", ""))
+	if id != "":
+		_on_hotbar_pressed(id)
 
 
-
-func _update_mines_button_state() -> void:
-	## Mines (expeditions) unlock at Lv.2, matching the mining screen's own gate.
-	if mines_btn:
-		var unlocked: bool = PlayerData.level >= 2
-		mines_btn.disabled = not unlocked
-		mines_btn.text = "Mines" if unlocked else "🔒 Lv.2"
+## Fills the 5 slot buttons from HotbarConfig. Locked screens show 🔒 and are
+## disabled. Called on ready, on refresh, and by the Customise Hotbar picker.
+func apply_hotbar() -> void:
+	var ids: Array = HotbarConfig.selected()
+	for i in _slot_btns.size():
+		var btn: Button = _slot_btns[i]
+		if i >= ids.size():
+			btn.visible = false
+			btn.set_meta("screen", "")
+			continue
+		var id: String = ids[i]
+		var e := HotbarConfig.entry(id)
+		var locked := HotbarConfig.lock_reason(id) != ""
+		btn.visible = true
+		btn.set_meta("screen", id)
+		btn.custom_minimum_size.x = 60
+		btn.text = ("🔒 " if locked else "") + str(e.get("short", id))
+		btn.tooltip_text = HotbarConfig.lock_reason(id) if locked else str(e.get("name", id))
+		btn.disabled = locked
+	_update_button_highlights()
 
 
 func _on_hotbar_pressed(target_screen: String) -> void:
@@ -123,21 +140,16 @@ func set_active_screen(screen_name: String) -> void:
 
 
 func _update_button_highlights() -> void:
-	var btn_map := {
-		"home": home_btn,
-		"guilds": guilds_btn,
-		"marketplace": marketplace_btn,
-		"mission_board": mission_board_btn,
-		"garden": garden_btn,
-		"mining": mines_btn,
-	}
-	for s_name in btn_map:
-		var btn: Button = btn_map[s_name]
-		if btn != null:
-			if s_name == _current_active_screen:
-				btn.modulate = Color(1.3, 1.3, 0.7)  ## Highlight active screen
-			else:
-				btn.modulate = Color(1.0, 1.0, 1.0)
+	var all: Array = [home_btn]
+	all.append_array(_slot_btns)
+	for btn in all:
+		if btn == null:
+			continue
+		var s_name := "home" if btn == home_btn else str(btn.get_meta("screen", ""))
+		if s_name != "" and s_name == _current_active_screen:
+			btn.modulate = Color(1.3, 1.3, 0.7)  ## Highlight active screen
+		else:
+			btn.modulate = Color(1.0, 1.0, 1.0)
 
 
 func _get_navigator() -> ScreenNavigator:
@@ -167,4 +179,4 @@ func refresh() -> void:
 			xp_bar.min_value = current_lvl_start
 			xp_bar.max_value = next_lvl_start
 			xp_bar.value = PlayerData.xp
-	_update_mines_button_state()
+	apply_hotbar()
