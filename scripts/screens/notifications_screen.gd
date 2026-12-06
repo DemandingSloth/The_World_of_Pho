@@ -19,6 +19,8 @@ func show_top_bar() -> bool:
 
 
 func enter(_params: Dictionary = {}) -> void:
+	if not PlayerData.can_claim_daily():
+		GameNotification.remove_matching("🎁 Daily Bonus Ready", "home")
 	## Remember which were new BEFORE marking them read, to highlight them.
 	var unread: Array[bool] = []
 	for e in GameNotification.log_entries:
