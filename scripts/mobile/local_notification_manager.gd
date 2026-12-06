@@ -144,6 +144,15 @@ func _schedule_on_background() -> void:
 			str(item["message"]),
 			int(item["delay_seconds"])
 		)
+	if PlayerData.is_notification_enabled("daily_bonus") and not PlayerData.can_claim_daily() and PlayerData.daily_last_claim > 0.0:
+		var daily_secs := int(ceil(PlayerData.daily_last_claim + PlayerData.DAILY_RESET_HOURS * 3600.0 - TrustedClock.now()))
+		if daily_secs > 0:
+			schedule_notification(
+				ID_DAILY_BONUS,
+				"🎁 Daily Bonus Ready",
+				"Claim your daily reward on the home screen!",
+				daily_secs
+			)
 
 func _get_garden_next_ready_seconds(now: float) -> int:
 	var earliest: float = INF
