@@ -144,6 +144,10 @@ func show_top_bar() -> bool:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
+	## Rows are added later (after server replies), so wrap their text labels as
+	## they appear — long one-line labels widened the page past the screen.
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
 	if get_node_or_null("/root/MarketplaceAccount") != null:
 		if not MarketplaceAccount.token_balance_changed.is_connected(_on_token_balance_changed):
 			MarketplaceAccount.token_balance_changed.connect(_on_token_balance_changed)
@@ -151,7 +155,20 @@ func enter(_params: Dictionary = {}) -> void:
 	_reconcile_tokens()
 
 
+## Any Label added inside the tab body's rows (a VBox info column) wraps to the
+## available width instead of forcing the page wider than the screen.
+func _on_node_added(n: Node) -> void:
+	if not (n is Label) or not is_instance_valid(_tab_body) or not _tab_body.is_ancestor_of(n):
+		return
+	var lbl := n as Label
+	if lbl.autowrap_mode == TextServer.AUTOWRAP_OFF and n.get_parent() is VBoxContainer:
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.custom_minimum_size.x = maxf(lbl.custom_minimum_size.x, 1.0)
+
+
 func exit() -> void:
+	if get_tree() != null and get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
 	## Leaving the screen while on the Sell tab also commits the pricing nudge.
 	_commit_pricing_nudge()
 	if get_node_or_null("/root/MarketplaceAccount") != null \
@@ -216,6 +233,10 @@ func _build_ui() -> void:
 	_tokens_label = Label.new()
 	_tokens_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_tokens_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	## Wrap instead of widening the screen: a long "Market Tokens: N (username)"
+	## line used to push the whole page (tabs, listings) off the right edge.
+	_tokens_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tokens_label.custom_minimum_size = Vector2(1, 0)
 	_tokens_label.add_theme_font_size_override("font_size", 12)
 	_tokens_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
 	acct_row.add_child(_tokens_label)
@@ -230,9 +251,12 @@ func _build_ui() -> void:
 		var btn := Button.new()
 		btn.name = "Tab_" + entry[0]
 		btn.text = entry[1]
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.custom_minimum_size = Vector2(0, 44)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		## Let tabs shrink to share the width on narrow phones (no overflow).
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		btn.pressed.connect(_on_tab.bind(entry[0]))
 		_tab_bar.add_child(btn)
 	_content.add_child(_tab_bar)
