@@ -10,6 +10,7 @@ extends BaseScreen
 ##   🏠 Houses      — Carl's Construction (population)
 ##   🌾 Farmers     — Farmer's Stand
 ##   🦪 Clam Market — The Black Pearl (token stocks, migration 122)
+##   🍋 Fruit Catch — Lemonaid Stand (mini-game → lemonade recipes)
 ## More extras get added here as buttons as they're built.
 
 var _content: VBoxContainer
@@ -183,6 +184,15 @@ func _build_ui() -> void:
 	else:
 		cm_text += " — invest tokens, dividends on the 1st"
 	_button(cm_text, func(): _get_navigator().navigate_to("clam_market"))
+
+	## ── Fruit Catch (Lemonaid Stand) ──
+	_section("🍋 Fruit Catch")
+	var fc_text := "🍋 Lemonaid Stand"
+	if BusinessDistrict.get_level("lemonaid") < 1:
+		fc_text += " (unlocks at Lemonaid Stand Level 1)"
+	else:
+		fc_text += " — catch fruit for lemonade recipes"
+	_button(fc_text, func(): _get_navigator().navigate_to("fruit_catch"))
 
 
 func _section(text: String) -> void:

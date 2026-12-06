@@ -303,6 +303,7 @@ func high_scores() -> Array:
 		["Biggest bank payout (coins)", int(best_scores.get("bank_payout_coins", 0))],
 		["Biggest bank payout (tokens)", int(best_scores.get("bank_payout_tokens", 0))],
 		["Longest daily bonus streak", daily_best],
+		["Most fruit caught in one Fruit Catch game", int(best_scores.get("fruit_catch", 0))],
 	]
 
 
