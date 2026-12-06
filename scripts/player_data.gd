@@ -4933,6 +4933,8 @@ func claim_daily_bonus() -> int:
 
 	daily_streak += 1
 	daily_last_claim = now
+	if get_node_or_null("/root/GameNotification") != null:
+		GameNotification.remove_matching("🎁 Daily Bonus Ready", "home")
 
 	var reward := _daily_reward_for_day(daily_streak)
 

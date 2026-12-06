@@ -1,4 +1,3 @@
-class_name TutorialData
 extends RefCounted
 
 ## Piece entries are pulled live from PieceRegistry so adding a new .tres

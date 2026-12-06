@@ -246,6 +246,18 @@ func _log(title: String, desc: String, target: String) -> void:
 	log_changed.emit()
 	_queue_save()
 
+func remove_matching(title: String, target: String) -> void:
+	var changed := false
+	for i in range(log_entries.size() - 1, -1, -1):
+		var e = log_entries[i]
+		if e is Dictionary and str(e.get("title", "")) == title and str(e.get("target", "")) == target:
+			log_entries.remove_at(i)
+			changed = true
+	if changed:
+		log_changed.emit()
+		_queue_save()
+
+
 func unread_count() -> int:
 	var n := 0
 	for e in log_entries:

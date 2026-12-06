@@ -1,4 +1,3 @@
-class_name ItemKeyRegistry
 extends RefCounted
 
 ## Canonical string keys for every tradeable item, used by the online player
