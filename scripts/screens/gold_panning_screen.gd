@@ -68,6 +68,8 @@ func enter(params: Dictionary = {}) -> void:
 	_is_dragging_pan = false
 	_drag_direction = 0
 	_direction_changes = 0
+	_round_ending = false
+	_watchdog_left = 0.3
 
 	# Instantiate helper objects
 	_shake_detector = ShakeDetector.new()
@@ -150,10 +152,74 @@ func exit() -> void:
 ## Gravity constant for particles (pixels per second squared)
 const PARTICLE_GRAVITY := 400.0
 
+## Stall guard (see _sifter_watchdog).
+var _watchdog_left := 0.3
+var _round_ending := false
+
+
+## Keeps a round from getting stuck on an empty sifter. Cases it fixes:
+##  • every grain of sand/silt is gone but a gem was never marked revealed
+##    (e.g. the last particles were cleared by the max-separation fade, whose
+##    tweens don't re-run the reveal check, and further shakes are ignored);
+##  • a haul with no gems at all (nothing to reveal or collect);
+##  • a gem whose node vanished before it was collected.
+func _sifter_watchdog() -> void:
+	if _round_ending:
+		return
+	var collectibles: Array = _haul.get("collectibles", [])
+	if _current_phase == Phase.SIFTING:
+		var live := 0
+		for child in collectibles_container.get_children():
+			if child in _collectible_nodes:
+				continue
+			if (child.z_index == 1 or child.z_index == 2) and child.modulate.a >= 0.5:
+				live += 1
+		if live > 0:
+			return
+		## Sifter is empty: reveal whatever is left and move on.
+		for i in range(collectibles.size()):
+			var c: Dictionary = collectibles[i]
+			if c.get("revealed", false):
+				continue
+			c["revealed"] = true
+			if i < _collectible_nodes.size() and is_instance_valid(_collectible_nodes[i]):
+				var n: Control = _collectible_nodes[i]
+				n.visible = true
+				n.z_index = 10
+		_current_phase = Phase.COLLECTING
+		if collectibles.is_empty():
+			_on_round_complete()
+		return
+	## COLLECTING: auto-collect any uncollected gem whose node is gone.
+	var all_done := true
+	for i in range(collectibles.size()):
+		var c2: Dictionary = collectibles[i]
+		if c2.get("collected", false):
+			continue
+		var node_ok := false
+		for n2 in _collectible_nodes:
+			if n2 != null and is_instance_valid(n2) and n2.get_meta("gem_index", -1) == i and n2.visible:
+				node_ok = true
+				break
+		if node_ok:
+			all_done = false
+		elif _active_tween == null:
+			_collect_gem(i)   ## no node to tap: grant it straight away
+			return
+		else:
+			all_done = false
+	if all_done:
+		_on_round_complete()
+
 
 ## Apply gravity during sifting — particles fall but stop when their center point
 ## hits another particle below them, creating a natural stacked pile.
 func _process(delta: float) -> void:
+	if _current_phase == Phase.SIFTING or _current_phase == Phase.COLLECTING:
+		_watchdog_left -= delta
+		if _watchdog_left <= 0.0:
+			_watchdog_left = 0.3
+			_sifter_watchdog()
 	if _current_phase != Phase.SIFTING:
 		return
 
@@ -954,6 +1020,9 @@ func _check_gem_achievements(gem_type: String) -> void:
 
 ## Called when all collectibles in the sifter have been collected. (Req 7.5)
 func _on_round_complete() -> void:
+	if _round_ending:
+		return   ## already finishing this round (watchdog + last gem can both call)
+	_round_ending = true
 	# Increment round stats (Req 10.2)
 	_panning_stats.increment_round()
 
@@ -995,6 +1064,8 @@ func _reset_to_panning() -> void:
 	_fill_level = 0
 	_separation_progress = 0.0
 	_haul = {}
+	_round_ending = false
+	_watchdog_left = 0.3
 
 	# Switch UI back to panning
 	_current_phase = Phase.PANNING
