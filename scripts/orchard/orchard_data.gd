@@ -176,7 +176,6 @@ var _fruit_atlas_cache: Dictionary = {}  ## index -> AtlasTexture
 ## ── Lifecycle ──────────────────────────────────────────────────
 
 func _ready() -> void:
-	_load_textures()
 	load_data()
 	## Periodic sapling shop refresh check
 	var shop_timer := Timer.new()

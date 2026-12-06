@@ -8,16 +8,23 @@ const ICON_SIZE   := 64   ## each icon is 64x64 px
 const ICON_COUNT  := 16   ## Pawn, Soldier, Mage, Watchtower, King, Clergy, Druid, Claw, Sleep, Sail, Tree, Bite, Wind, Shield, Dome, BlackHole
 
 var _sheet: Texture2D = null
+var _sheet_loaded := false
 var _cache: Dictionary = {}   ## index -> AtlasTexture
 
-func _ready() -> void:
+func _ensure_sheet_loaded() -> void:
+	if _sheet_loaded:
+		return
+	_sheet_loaded = true
 	_sheet = load(SHEET_PATH)
 	if _sheet == null:
 		push_error("PieceSprites: could not load %s" % SHEET_PATH)
 
 ## Returns an AtlasTexture for the given sprite index, or null if unavailable.
 func get_icon(sprite_index: int) -> AtlasTexture:
-	if _sheet == null or sprite_index < 0:
+	if sprite_index < 0:
+		return null
+	_ensure_sheet_loaded()
+	if _sheet == null:
 		return null
 	if _cache.has(sprite_index):
 		return _cache[sprite_index]
