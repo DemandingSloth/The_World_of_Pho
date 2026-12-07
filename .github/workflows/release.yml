@@ -153,7 +153,7 @@ jobs:
             build/android/The_World_of_Pho.aab
 
   release:
-    name: Create GitHub Release
+    name: Release On Itch.io
     needs: [export-windows-and-web, export-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
