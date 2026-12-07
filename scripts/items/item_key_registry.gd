@@ -41,6 +41,7 @@ const CAT_FERTILIZER := "fertilizer"  ## Seed Shop fertilizer bags, e.g. fertili
 const CAT_TTOOL := "ttool"            ## Bronze/Silver/Gold tools, e.g. ttool:shovel_2
 const CAT_BOUQUET := "bouquet"        ## Flower Shop bouquets, e.g. bouquet:3_45246 (not in all_keys)
 const CAT_VASE := "vase"              ## Bouquet vases, tiers 1..5, e.g. vase:2
+const CAT_HOUSE := "house"            ## Carl's Construction houses, tiers 1..5, e.g. house:3
 
 ## Stable per-tool slugs, keyed by PlayerData.ToolType int id. Kept explicit (not
 ## derived from the display name) so renaming a tool's label never changes its key.
@@ -156,6 +157,9 @@ static func is_valid(key: String) -> bool:
 		CAT_TOOL:
 			return TOOL_SLUGS.values().has(id)
 		CAT_ITEM:
+			## Smoothie Bar blends (generated recipes, e.g. item:smoothie_770).
+			if id.begins_with("smoothie_"):
+				return Smoothies.is_valid_id(id)
 			## Jewelry (diamond_ring + the guild-produced set) and any other
 			## non-fruit item: entry. Matches an ITEM_DEFS id that is NOT a fruit.
 			for def in PlayerData.ITEM_DEFS:
@@ -182,6 +186,8 @@ static func is_valid(key: String) -> bool:
 			return Bouquets.is_valid_id(id)
 		CAT_VASE:
 			return Bouquets.is_valid_vase_id(id)
+		CAT_HOUSE:
+			return Population.is_valid_house_id(id)
 	return false
 
 
@@ -235,6 +241,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 			words.append_array(["tile", "tiles", "piece", "pieces"])
 		CAT_ITEM:
 			words.append_array(["item", "items"])
+			if id_of(key).begins_with("smoothie_"):
+				words.append_array(["smoothie", "smoothies", "recipe", "food", "drink"])
 		CAT_SAPLING:
 			words.append_array(["sapling", "saplings", "tree", "trees"])
 		CAT_MATERIAL:
@@ -252,6 +260,8 @@ static func search_keywords(key: String) -> PackedStringArray:
 				words.append(Bouquets.flowers_text(str(bp[1])).to_lower())
 		CAT_VASE:
 			words.append_array(["vase", "vases", "bouquet", "flower"])
+		CAT_HOUSE:
+			words.append_array(["house", "houses", "home", "population", "prospector", "carl"])
 	return words
 
 
@@ -303,6 +313,8 @@ static func display_name(key: String) -> String:
 					return str(t.get("name", _prettify(id)))
 			return _prettify(id)
 		CAT_ITEM:
+			if id.begins_with("smoothie_"):
+				return str(Smoothies.def_for(id).get("name", "Smoothie"))
 			for def in PlayerData.ITEM_DEFS:
 				if not def.has("fruit_index") and str(def.get("id", "")) == id:
 					return str(def.get("name", _prettify(id)))
@@ -335,6 +347,11 @@ static func display_name(key: String) -> String:
 			return Bouquets.display_name_for_id(id)
 		CAT_VASE:
 			return Bouquets.vase_display_name(id)
+		CAT_HOUSE:
+			if Population.is_valid_house_id(id):
+				var ht := int(id) - 1
+				return "%s %s (👥 %d)" % [Population.HOUSE_ICONS[ht], Population.HOUSE_NAMES[ht], Population.HOUSE_POP[ht]]
+			return "House"
 	return _prettify(id)
 
 
@@ -392,6 +409,8 @@ static func get_texture(key: String) -> Texture2D:
 					return _safe_load(str(t.get("sprite", "")))
 			return null
 		CAT_ITEM:
+			if id.begins_with("smoothie_"):
+				return _safe_load(str(Smoothies.def_for(id).get("sprite", "")))
 			for def in PlayerData.ITEM_DEFS:
 				if not def.has("fruit_index") and str(def.get("id", "")) == id:
 					return _safe_load(str(def.get("sprite", "")))
@@ -528,6 +547,9 @@ static func all_keys() -> Array[String]:
 	## combinations) — use all_keys_with_owned() / is_valid() for those.
 	for vt in range(1, Bouquets.MAX_VASE + 1):
 		keys.append(Bouquets.vase_key(vt))
+	## Houses (Carl's Construction): 5 tiers.
+	for ht in range(Population.HOUSE_NAMES.size()):
+		keys.append(Population.house_key(ht))
 	return keys
 
 
@@ -537,6 +559,8 @@ static func all_keys_with_owned() -> Array[String]:
 	var keys := all_keys()
 	for bid in Bouquets.owned_ids():
 		keys.append(Bouquets.CAT + ":" + bid)
+	for sid in Smoothies.owned_ids():
+		keys.append(item_key(sid))
 	return keys
 
 

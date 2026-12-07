@@ -3056,7 +3056,7 @@ func _apply_rush_button(btn: Button, finish_at: float) -> void:
 	btn.visible = true
 	var cost := GuildProduction.rush_cost_for(rem)
 	btn.text = "💵 Rush (%d)" % cost
-	btn.tooltip_text = "Spend %d Benjamin(s) to finish now (10 min each)." % cost
+	btn.tooltip_text = "Spend %d Benjamin(s) to finish now (5 min each)." % cost
 	## Can't afford the full finish? Still allow a partial rush with whatever the
 	## player has, as long as they have at least 1 Benjamin.
 	var have := 0

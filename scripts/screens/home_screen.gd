@@ -411,6 +411,14 @@ func _show_settings_popup() -> void:
 				current_lbl.text = "Current Name: %s" % PlayerData.player_name))
 	vbox_settings.add_child(account_restore_btn)
 
+	## Pick which 5 screens fill the hotbar after Home.
+	var hotbar_btn := Button.new()
+	hotbar_btn.text = "🔧 Customise Hotbar"
+	hotbar_btn.add_theme_font_size_override("font_size", 12)
+	hotbar_btn.custom_minimum_size.y = 36
+	hotbar_btn.pressed.connect(func(): HotbarConfig.open_picker(popup))
+	vbox_settings.add_child(hotbar_btn)
+
 	# ── Notifications Section ────────────────────────────────────────
 	var notif_sep := HSeparator.new()
 	vbox_settings.add_child(notif_sep)

@@ -22,5 +22,9 @@ Update this file whenever a new migration is run.
 | 117 | ✅ Run | lucky_play without the shop_inactive check — earned machines stay playable after Lucky is swapped out. |
 | 118 | ✅ Run | Bank of Pho token investments (Business Extras): invest / list / claim, rates + caps enforced server-side. |
 | 119 | ✅ Run | Guild sale score = levels × (unspent + invested points); floor multipliers ×20 / ×100 / ×200. |
+| 120 | ✅ Run | Player profiles ("The Crowd"): profiles table + publish_profile / list_profiles / get_profile. |
+| 121 | ✅ Run | Player trades: trades / trade_items / trade_claims (own tables, not market escrow) + trade_open/list/add_item/remove_item/set_accept/cancel + two-phase trade_claim_peek/trade_claim_ack. Max 5 open. |
 
-Next new migration number: **120**.
+| 122 | ⏳ Not run yet | Clam Market (Black Pearl extra): clam_positions / clam_month_counts / clam_dividends + accounts.clam_level + clam_status(hash, level) / clam_invest / clam_withdraw; base dividend 1/1.5/2/3% at Black Pearl L1/5/10/15; stocks unlock L1 (tokens, benjamins), L5 (horses, market), L10 (stockpile); global bonus (1B/5B/25B/100B → +10/20/35/50%) on cup prizes (trigger on race_entries) + Money Gun printing; Benjamin retune: print round(2^(level/2))/h, rush 5 min per Benjamin. |
+
+Next new migration number: **123**.

@@ -190,10 +190,11 @@ const UPGRADE_DEFS: Array[Dictionary] = [
 		## Money Gun print-rate upgrade. SERVER-AUTHORITATIVE: the level lives on
 		## the account (migration 053); checkout routes this through
 		## MoneyGun.upgrade() instead of a local write. Only shown when the player
-		## owns the gun (gated in the build loop). Rate = 1 * 2^level Benjamins/hr.
+		## owns the gun (gated in the build loop). Rate = round(2^(level/2))
+		## Benjamins/hr (migration 122), before any Clam Market global bonus.
 		"id": "money_gun",
 		"title": "Overclocked Printer",
-		"desc": "The Money Gun prints Benjamins faster. Rate doubles each level (1/hr at Lv.0, up to 1024/hr at Lv.10).",
+		"desc": "The Money Gun prints Benjamins faster. Rate doubles every 2 levels (1/hr at Lv.0, up to 32/hr at Lv.10), plus any Clam Market global bonus.",
 		"effect_fmt": "Prints %d Benjamin(s)/hour",
 		"icon": "🔫",
 	},
@@ -506,8 +507,9 @@ func _update_effect_label(lbl: Label, def: Dictionary, current_lvl: int) -> void
 			## Base 1 + growing per-level bonus (+1,+2,+3...) = 1 + n(n+1)/2.
 			lbl.text = def["effect_fmt"] % (1 + current_lvl * (current_lvl + 1) / 2)
 		"money_gun":
-			## Print rate = 1 * 2^level Benjamins/hour (matches server tuning).
-			lbl.text = def["effect_fmt"] % (1 << clampi(current_lvl, 0, 10))
+			## Print rate = round(2^(level/2)) Benjamins/hour (matches server tuning,
+			## before the Clam Market global bonus).
+			lbl.text = def["effect_fmt"] % int(round(pow(2.0, clampi(current_lvl, 0, 10) / 2.0)))
 		"passive_xp":
 			var p_lvl: int = clampi(current_lvl, 1, PlayerData.PASSIVE_XP_PER_HOUR.size())
 			lbl.text = def["effect_fmt"] % PlayerData.format_number(PlayerData.PASSIVE_XP_PER_HOUR[p_lvl - 1])

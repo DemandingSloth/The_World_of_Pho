@@ -129,6 +129,9 @@ var tiered_tools: Dictionary = {}
 ## Tradeable as "vase:<tier>" / "bouquet:<id>".
 var vases: Dictionary = {}
 var bouquets: Dictionary = {}
+## Jeweler's Bench crafting jobs (Jewelers extra). Rules live in JewelerBench.
+## [{ "id", "qty", "done", "secs", "start" }]
+var jeweler_jobs: Array = []
 
 ## ── Items ───────────────────────────────────────────────────────
 const DIAMOND_RING_SELL_PRICE := 500_000
@@ -1575,6 +1578,11 @@ func market_count_owned(item_key: String) -> int:
 			return int(bouquets.get(id, 0))
 		"vase":
 			return int(vases.get(int(id), 0)) if id.is_valid_int() else 0
+		"house":
+			## Only EMPTY houses count as tradeable stock (see Population).
+			if get_node_or_null("/root/Population") != null:
+				return Population.sellable_houses(Population.tier_from_id(id))
+			return 0
 	return 0
 
 ## Remaining LOCAL storage space for an item key, or -1 if the category is
@@ -1709,6 +1717,12 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 				vases.erase(int(id))
 			else:
 				vases[int(id)] = vh - qty
+		"house":
+			## Houses save in Population's own file (saves + emits there).
+			if get_node_or_null("/root/Population") == null:
+				return false
+			if not Population.remove_houses(Population.tier_from_id(id), qty):
+				return false
 		_:
 			return false
 	save_data()
@@ -1805,6 +1819,11 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 			if not Bouquets.is_valid_vase_id(id):
 				return false
 			vases[int(id)] = int(vases.get(int(id), 0)) + qty
+		"house":
+			if get_node_or_null("/root/Population") == null:
+				return false
+			if not Population.add_houses(Population.tier_from_id(id), qty):
+				return false
 		_:
 			return false
 	save_data()
@@ -1974,10 +1993,19 @@ func producible_ids_for_spec(spec: String) -> Array[String]:
 
 ## ITEM_DEFS entry for a recipe id, or {} if not a recipe.
 func get_recipe_def(item_id: String) -> Dictionary:
+	## Smoothie Bar blends (Smoothie Shop extra) are generated recipes.
+	if item_id.begins_with("smoothie_"):
+		return Smoothies.def_for(item_id)
 	for def in ITEM_DEFS:
 		if def.get("recipe_item", false) and str(def.get("id", "")) == item_id:
 			return def
 	return {}
+
+## recipe_ids() plus every smoothie blend the player owns (for Food tabs).
+func owned_recipe_ids() -> Array[String]:
+	var out := recipe_ids()
+	out.append_array(Smoothies.owned_ids())
+	return out
 
 ## True if an item id names a food recipe.
 func is_recipe_id(item_id: String) -> bool:
@@ -2416,6 +2444,9 @@ func vessel_key_allowed(item_key: String) -> bool:
 		return false
 	## WonderVessels can never duplicate other WonderVessels.
 	if item_key.begins_with("%s:" % ItemKeyRegistry.CAT_VESSEL):
+		return false
+	## Houses can be traded but not duplicated (population must be built).
+	if item_key.begins_with("%s:" % ItemKeyRegistry.CAT_HOUSE):
 		return false
 	return ItemKeyRegistry.is_tradeable(item_key)
 
@@ -4144,6 +4175,7 @@ func save_data() -> void:
 	config.set_value("items", "tiered_tools", tiered_tools)
 	config.set_value("items", "vases", vases)
 	config.set_value("items", "bouquets", bouquets)
+	config.set_value("items", "jeweler_jobs", jeweler_jobs)
 	config.set_value("items", "equipped_ring", equipped_ring)
 	config.set_value("items", "equipped_necklace", equipped_necklace)
 	config.set_value("items", "equipped_misc", equipped_misc)
@@ -4461,6 +4493,14 @@ func load_data() -> void:
 			var bq = loaded_bq[key]
 			if (bq is int or bq is float) and int(bq) > 0 and Bouquets.is_valid_id(str(key)):
 				bouquets[str(key)] = int(bq)
+	jeweler_jobs = []
+	var loaded_jj = config.get_value("items", "jeweler_jobs", [])
+	if loaded_jj is Array:
+		for e in loaded_jj:
+			if e is Dictionary and int(e.get("qty", 0)) > 0 and int(e.get("done", 0)) < int(e.get("qty", 0)):
+				jeweler_jobs.append({"id": str(e.get("id", "")), "qty": int(e["qty"]),
+					"done": int(e.get("done", 0)), "secs": maxf(1.0, float(e.get("secs", 60.0))),
+					"start": float(e.get("start", 0.0))})
 	trade_pending_ack = []
 	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
 	if loaded_ack is Array:
@@ -5487,7 +5527,8 @@ func award_win(enemy_count: int) -> int:
 func award_xp(amount: int) -> void:
 	if amount <= 0:
 		return
-	var boosted := int(minf(float(amount) * get_xp_multiplier(), float(XP_HARD_CAP)))
+	## Smoothie Rush (Smoothie Bar, 1–99 band): +X% XP while active.
+	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")), float(XP_HARD_CAP)))
 	var old_level := level
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)
@@ -5518,7 +5559,7 @@ func _check_level_up(old_level: int) -> void:
 func add_xp_batch(amount: int) -> void:
 	if amount <= 0:
 		return
-	var boosted := int(minf(float(amount) * get_xp_multiplier(), float(XP_HARD_CAP)))
+	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")), float(XP_HARD_CAP)))
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)
 

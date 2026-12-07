@@ -161,6 +161,9 @@ func base_value(key: String) -> int:
 		"vase":
 			## Vases don't sell back to the game; value them at their shop price.
 			return Bouquets.VASE_PRICES[int(id)] if Bouquets.is_valid_vase_id(id) else 0
+		"house":
+			## Houses don't sell back to the game; value them at their materials.
+			return Population.house_value(Population.tier_from_id(id))
 	return 0
 
 ## COIN value of ONE unit at the price THIS player would get selling it back to
@@ -303,6 +306,7 @@ func high_scores() -> Array:
 		["Biggest bank payout (coins)", int(best_scores.get("bank_payout_coins", 0))],
 		["Biggest bank payout (tokens)", int(best_scores.get("bank_payout_tokens", 0))],
 		["Longest daily bonus streak", daily_best],
+		["Most fruit caught in one Fruit Catch game", int(best_scores.get("fruit_catch", 0))],
 	]
 
 

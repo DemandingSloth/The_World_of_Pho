@@ -2002,7 +2002,7 @@ func _rebuild_food_tab() -> void:
 		food_grid.add_child(banner)
 
 	var has_any := false
-	for rid in PlayerData.recipe_ids():
+	for rid in PlayerData.owned_recipe_ids():
 		var count := PlayerData.get_recipe_count(rid)
 		if count <= 0:
 			continue
@@ -2110,6 +2110,11 @@ func _active_boost_lines() -> Array:
 		if effect == "" or not PlayerData.boost_active(effect):
 			continue
 		lines.append("%s (%s)" % [str(def.get("name", rid)), _boost_status_text(boost)])
+	## Smoothie boosts (their blends may all be used up, so list by effect).
+	for i in range(1, Smoothies.BAND_NAMES.size()):
+		var eff := Smoothies.effect_for_band(i)
+		if PlayerData.boost_active(eff):
+			lines.append("%s (%s)" % [Smoothies.BAND_NAMES[i], _boost_status_text({"effect": eff, "duration": 1})])
 	return lines
 
 
