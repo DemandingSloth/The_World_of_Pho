@@ -181,3 +181,12 @@ jobs:
         with:
           files: release-assets/*
           generate_release_notes: true
+
+      - name: Push Web build to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_CREDENTIALS }}
+        run: |
+          curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+          unzip -q butler.zip -d butler_bin
+          chmod +x butler_bin/butler
+          ./butler_bin/butler push release-assets/World_of_Pho-web.zip distractedsloth/the-world-of-pho:html5 --userversion "${GITHUB_REF_NAME}"
