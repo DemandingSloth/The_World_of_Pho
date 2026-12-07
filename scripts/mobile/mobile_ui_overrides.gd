@@ -169,6 +169,8 @@ func _apply_scroll_overrides(scroll: ScrollContainer) -> void:
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 
 	_configure_scroll_children(scroll)
+	if not scroll.child_entered_tree.is_connected(_configure_scroll_children):
+		scroll.child_entered_tree.connect(_configure_scroll_children)
 
 
 func _configure_scroll_children(node: Node) -> void:
@@ -275,7 +277,7 @@ func _apply_touch_overrides_to_tree() -> void:
 
 func _apply_touch_recursive(node: Node) -> void:
 	if node is ScrollContainer:
-		_apply_scroll_overrides(node as ScrollContainer)
+		call_deferred("_apply_scroll_overrides", node as ScrollContainer)
 	elif node is Button:
 		# Disable hover state on touch devices (no mouse hover on mobile)
 		_disable_hover_style(node as Button)
@@ -288,6 +290,6 @@ func _on_node_added_minimal(node: Node) -> void:
 	if not _active:
 		return
 	if node is ScrollContainer:
-		_apply_scroll_overrides(node as ScrollContainer)
+		call_deferred("_apply_scroll_overrides", node as ScrollContainer)
 	elif node is Button:
 		_disable_hover_style(node as Button)

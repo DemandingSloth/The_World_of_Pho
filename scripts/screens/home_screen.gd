@@ -79,6 +79,9 @@ func enter(params: Dictionary = {}) -> void:
 	# Populate all displayed values from current state (Req 9.3)
 	_refresh_display()
 
+	# Apply cohesive card/grid layout and visual polish
+	_apply_home_redesign()
+
 	# Show name prompt on first launch
 	if not PlayerData.has_set_name:
 		call_deferred("_show_name_prompt")
@@ -847,7 +850,7 @@ func _build_xp_bar() -> void:
 
 
 func _update_xp_bar() -> void:
-	var xp_bar_node: HBoxContainer = vbox.get_node_or_null("XPBar")
+	var xp_bar_node: Node = vbox.find_child("XPBar", true, false)
 	if xp_bar_node == null:
 		return
 	var xp_label: Label = xp_bar_node.get_node("XPLabel")
@@ -923,7 +926,7 @@ func _build_daily_bonus_section() -> void:
 
 
 func _update_daily_bonus_ui() -> void:
-	var section_node: VBoxContainer = vbox.get_node_or_null("DailyBonusSection")
+	var section_node: VBoxContainer = vbox.find_child("DailyBonusSection", true, false) as VBoxContainer
 	if section_node == null:
 		return
 	var daily_btn: Button = section_node.get_node("DailyRow/DailyBtn")
@@ -977,12 +980,167 @@ func _build_streak_label() -> void:
 
 
 func _update_streak_label() -> void:
-	var streak_lbl: Label = vbox.get_node_or_null("StreakLabel")
+	var streak_lbl: Label = vbox.find_child("StreakLabel", true, false) as Label
 	if streak_lbl == null:
 		return
 	streak_lbl.text = "   🔥 Win Streak: %d (Best: %d)  |  Mining: %d (Best: %d)" % [
 		Achievements._current_streak, Achievements.best_win_streak,
 		Achievements._current_mining_streak, Achievements.best_mining_streak]
+
+
+## ── Private: Home Screen Visual Redesign ──────────────────────────
+
+
+func _make_card_style(
+		bg: Color = Color(0.06, 0.12, 0.08, 0.45),
+		border: Color = Color(0.38, 0.72, 0.42, 0.45),
+		radius: int = 10,
+		pad_x: int = 12,
+		pad_y: int = 8
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	return sb
+
+
+func _style_nav_button(btn: Button, accent: bool = false) -> void:
+	if btn == null:
+		return
+	var base_bg := Color(0.32, 0.80, 0.44, 0.95) if accent else Color(0.38, 0.78, 0.48, 0.92)
+	var hover_bg := Color(0.40, 0.86, 0.52, 0.98) if accent else Color(0.45, 0.84, 0.55, 0.98)
+	var press_bg := Color(0.26, 0.66, 0.36, 0.98) if accent else Color(0.30, 0.66, 0.39, 0.98)
+	var border_col := Color(0.14, 0.36, 0.19, 0.85)
+
+	var normal := _make_card_style(base_bg, border_col, 10, 10, 8)
+	normal.border_width_bottom = 3
+	var hover := _make_card_style(hover_bg, border_col, 10, 10, 8)
+	hover.border_width_bottom = 3
+	var pressed := _make_card_style(press_bg, border_col, 10, 10, 10)
+	pressed.border_width_bottom = 1
+	pressed.content_margin_top = 10
+	pressed.content_margin_bottom = 6
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_color_override("font_color", UIColors.TEXT_DARK)
+	btn.add_theme_color_override("font_hover_color", UIColors.TEXT_DARK)
+	btn.add_theme_color_override("font_pressed_color", UIColors.TEXT_DARK)
+	btn.custom_minimum_size.y = 44
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _apply_home_redesign() -> void:
+	if vbox == null:
+		return
+	vbox.add_theme_constant_override("separation", 12)
+
+	# 1. Profile Card (Player info + Coins/Pop + XP Bar)
+	if not vbox.has_node("ProfileCard"):
+		var profile_card := PanelContainer.new()
+		profile_card.name = "ProfileCard"
+		profile_card.add_theme_stylebox_override("panel", _make_card_style())
+		var profile_vb := VBoxContainer.new()
+		profile_vb.add_theme_constant_override("separation", 6)
+		profile_card.add_child(profile_vb)
+		vbox.add_child(profile_card)
+		vbox.move_child(profile_card, 0)
+
+		for node in [player_info_label, coin_label, vbox.get_node_or_null("XPBar")]:
+			if node != null:
+				node.reparent(profile_vb)
+
+		UIColors.apply_hud_text(player_info_label, UIColors.TEXT_GOLD, 2)
+		UIColors.apply_hud_text(coin_label, UIColors.TEXT_LIGHT, 2)
+		var xp_progress := profile_card.find_child("XPProgress", true, false) as ProgressBar
+		if xp_progress != null:
+			var bg_sb := StyleBoxFlat.new()
+			bg_sb.bg_color = Color(0.05, 0.06, 0.08, 0.9)
+			bg_sb.set_corner_radius_all(6)
+			var fill_sb := StyleBoxFlat.new()
+			fill_sb.bg_color = Color(0.32, 0.78, 0.42, 1.0)
+			fill_sb.set_corner_radius_all(6)
+			xp_progress.add_theme_stylebox_override("background", bg_sb)
+			xp_progress.add_theme_stylebox_override("fill", fill_sb)
+
+	# 2. 2-Column Navigation Grid
+	if not vbox.has_node("NavGrid"):
+		var nav_grid := GridContainer.new()
+		nav_grid.name = "NavGrid"
+		nav_grid.columns = 2
+		nav_grid.add_theme_constant_override("h_separation", 10)
+		nav_grid.add_theme_constant_override("v_separation", 10)
+		nav_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(nav_grid)
+		var profile_card := vbox.get_node_or_null("ProfileCard")
+		if profile_card != null:
+			vbox.move_child(nav_grid, profile_card.get_index() + 1)
+
+		var nav_buttons: Array[Node] = [
+			town_btn,
+			vbox.get_node_or_null("WorkshopBtn"),
+			vbox.get_node_or_null("ActiveBonusesBtn"),
+			inventory_btn,
+			marketplace_btn,
+			achievements_btn,
+			guilds_btn,
+			settings_btn,
+		]
+		for b in nav_buttons:
+			if b != null and b is Button:
+				b.reparent(nav_grid)
+				_style_nav_button(b as Button, false)
+
+	# Style prominent action buttons (Play Game / Trades)
+	if play_game_btn != null:
+		_style_nav_button(play_game_btn, true)
+	var trades_btn := vbox.get_node_or_null("TradesBtn") as Button
+	if trades_btn != null:
+		_style_nav_button(trades_btn, true)
+
+	# 3. Daily Bonus & Streak Card
+	if not vbox.has_node("BonusCard"):
+		var daily_sec := vbox.get_node_or_null("DailyBonusSection")
+		var streak_lbl := vbox.get_node_or_null("StreakLabel")
+		if daily_sec != null or streak_lbl != null:
+			var bonus_card := PanelContainer.new()
+			bonus_card.name = "BonusCard"
+			bonus_card.add_theme_stylebox_override("panel", _make_card_style())
+			var bonus_vb := VBoxContainer.new()
+			bonus_vb.add_theme_constant_override("separation", 8)
+			bonus_card.add_child(bonus_vb)
+			var bonus_spacer := Control.new()
+			bonus_spacer.name = "BonusSpacer"
+			bonus_spacer.custom_minimum_size = Vector2(0, 20)
+			vbox.add_child(bonus_spacer)
+			vbox.add_child(bonus_card)
+			if daily_sec != null:
+				daily_sec.reparent(bonus_vb)
+				var daily_btn := daily_sec.find_child("DailyBtn", true, false) as Button
+				if daily_btn != null:
+					_style_nav_button(daily_btn, true)
+					daily_btn.custom_minimum_size = Vector2(64, 64)
+					daily_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				var daily_title := daily_sec.find_child("DailyTitle", true, false) as Label
+				if daily_title != null:
+					UIColors.apply_hud_text(daily_title, UIColors.TEXT_GOLD, 2)
+				var daily_info := daily_sec.find_child("DailyInfo", true, false) as Label
+				if daily_info != null:
+					UIColors.apply_hud_text(daily_info, UIColors.TEXT_LIGHT, 2)
+			if streak_lbl != null:
+				streak_lbl.reparent(bonus_vb)
+				UIColors.apply_hud_text(streak_lbl as Label, UIColors.TEXT_MUTED_LIGHT, 2)
 
 
 ## ── Private: Button handlers ─────────────────────────────────────
