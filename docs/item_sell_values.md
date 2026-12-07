@@ -11,6 +11,7 @@ for the multiplier chains applied at sell time.
 ---
 
 ## Gemstones — uncut
+
 Source: `PROSPECTOR_GEM_ORDER` in `scripts/player_data.gd` (the `value` field).
 
 | Item          | id             | Default | Proposed |
@@ -27,6 +28,7 @@ Source: `PROSPECTOR_GEM_ORDER` in `scripts/player_data.gd` (the `value` field).
 ---
 
 ## Gemstones — polished (Workshop saw output)
+
 Polished value = uncut base × `POLISHED_VALUE_MULTIPLIER` (currently **10×**).
 Gold is **not** polishable. Change the base (above) or the 10× constant to retune
 all polished gems at once.
@@ -44,6 +46,7 @@ all polished gems at once.
 ---
 
 ## Garden Crops
+
 Source: `CROP_DEFS` in `scripts/player_data.gd` (the `base_price` field).
 
 | Item         | id            | Default | Proposed |
@@ -61,6 +64,7 @@ Source: `CROP_DEFS` in `scripts/player_data.gd` (the `base_price` field).
 ---
 
 ## Orchard Fruit
+
 Source: `ITEM_DEFS` in `scripts/player_data.gd` (the `sell_price` field).
 
 | Item     | id        | Default | Proposed |
@@ -74,6 +78,7 @@ Source: `ITEM_DEFS` in `scripts/player_data.gd` (the `sell_price` field).
 ---
 
 ## Resources — ores, bars & misc
+
 Source: `RESOURCE_DEFS` in `scripts/player_data.gd` (the `sell_price` field).
 `value_group` decides which prestige line scales it (see below).
 
@@ -99,6 +104,7 @@ Source: `RESOURCE_DEFS` in `scripts/player_data.gd` (the `sell_price` field).
 ---
 
 ## Not sold on the marketplace (for reference)
+
 - **Pho tiles** — sold back to the tile shop at **half their buy price**, not the
   marketplace. Buy prices come from `get_piece_price`. (Ask if you want these listed.)
 - **Tools** — cannot be sold.
@@ -106,6 +112,7 @@ Source: `RESOURCE_DEFS` in `scripts/player_data.gd` (the `sell_price` field).
 ---
 
 ## How selling actually computes
+
 Final per-unit payout = base value × the multipliers for that item's category.
 All multipliers combine **multiplicatively**.
 
@@ -128,6 +135,7 @@ Guild sell perks add **+5% per level** (max level 10 = +50%), and a linked guild
 perk adds on top, scaled by the `link_discount` upgrade.
 
 ### Where to edit in code
+
 - Gems (uncut): `PROSPECTOR_GEM_ORDER` — `scripts/player_data.gd`
 - Polished multiplier: `POLISHED_VALUE_MULTIPLIER` — `scripts/player_data.gd`
 - Crops: `CROP_DEFS` (`base_price`) — `scripts/player_data.gd`

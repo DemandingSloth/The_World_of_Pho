@@ -177,6 +177,7 @@ Example: **Garden System**:
 ### Adding a New Screen
 
 1. Create your UI scene under `res://scenes/screens/my_new_screen.tscn`.
+
 2. Attach a script inheriting `BaseScreen`:
 
    ```gdscript
@@ -194,6 +195,7 @@ Example: **Garden System**:
 3. Register the new screen in `scripts/screens/screen_navigator.gd`:
    - Add entry to `SCREEN_PATHS`: `"my_new_feature": "res://scenes/screens/my_new_screen.tscn"`
    - Add parent relationship in `SCREEN_PARENTS`: `"my_new_feature": "town"` (or appropriate parent).
+
 4. Navigate to it from anywhere via:
 
    ```gdscript

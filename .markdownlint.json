@@ -9,13 +9,11 @@
   "MD007": {
     "indent": 2
   },
-  "MD010": true,
   "MD013": false,
-  "MD024": {
-    "siblings_only": true
+  "MD049": {
+    "style": "asterisk"
   },
-  "MD035": {
-    "style": "---"
-  },
-  "MD047": true
+  "MD050": {
+    "style": "asterisk"
+  }
 }

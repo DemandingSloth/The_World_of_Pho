@@ -94,3 +94,5 @@ Desktop.ini
 
 android/build/*
 !android/build/res/
+
+.rumdl.toml
