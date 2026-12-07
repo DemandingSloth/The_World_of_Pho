@@ -25,7 +25,7 @@ const CONFIRM_BUTTON_WIDTH_DP := 56.0
 const CONFIRM_BUTTON_HEIGHT_DP := 48.0
 
 ## ScrollContainer deadzone for inertial feel on touch devices.
-const SCROLL_DEADZONE := 4
+const SCROLL_DEADZONE := 12
 
 
 func _ready() -> void:
@@ -157,10 +157,27 @@ func _enforce_hand_grid_tile_sizes(grid: GridContainer) -> void:
 				ctrl.custom_minimum_size.y = min_tile_px
 
 
-## Configure ScrollContainer for inertial scrolling on touch devices.
+## Configure ScrollContainer for touch-only inertial scrolling with hidden scrollbars.
 func _apply_scroll_overrides(scroll: ScrollContainer) -> void:
-	# Set scroll deadzone for inertial feel
 	scroll.scroll_deadzone = SCROLL_DEADZONE
+	scroll.focus_mode = Control.FOCUS_NONE
+	scroll.follow_focus = false
+
+	if scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	if scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+
+	_configure_scroll_children(scroll)
+
+
+func _configure_scroll_children(node: Node) -> void:
+	for child in node.get_children():
+		if child is Control:
+			child.focus_mode = Control.FOCUS_NONE
+			if child.mouse_filter == Control.MOUSE_FILTER_STOP:
+				child.mouse_filter = Control.MOUSE_FILTER_PASS
+		_configure_scroll_children(child)
 
 
 ## Enforce minimum font size on a Control that supports theme font size overrides.
@@ -258,7 +275,7 @@ func _apply_touch_overrides_to_tree() -> void:
 
 func _apply_touch_recursive(node: Node) -> void:
 	if node is ScrollContainer:
-		(node as ScrollContainer).scroll_deadzone = SCROLL_DEADZONE
+		_apply_scroll_overrides(node as ScrollContainer)
 	elif node is Button:
 		# Disable hover state on touch devices (no mouse hover on mobile)
 		_disable_hover_style(node as Button)
@@ -271,6 +288,6 @@ func _on_node_added_minimal(node: Node) -> void:
 	if not _active:
 		return
 	if node is ScrollContainer:
-		(node as ScrollContainer).scroll_deadzone = SCROLL_DEADZONE
+		_apply_scroll_overrides(node as ScrollContainer)
 	elif node is Button:
 		_disable_hover_style(node as Button)
