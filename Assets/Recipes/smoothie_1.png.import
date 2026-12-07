@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b00yr8omt3qe4"
-path="res://.godot/imported/errorWolfBrutalCampaign.png-61771b6155ddeaff552cc21001dee1e0.ctex"
+uid="uid://bdmbw7k4ao3yq"
+path="res://.godot/imported/smoothie_1.png-ff947f052c6ed41486d38e9fbe1ef707.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://New folder/errorWolfBrutalCampaign.png"
-dest_files=["res://.godot/imported/errorWolfBrutalCampaign.png-61771b6155ddeaff552cc21001dee1e0.ctex"]
+source_file="res://Assets/Recipes/smoothie_1.png"
+dest_files=["res://.godot/imported/smoothie_1.png-ff947f052c6ed41486d38e9fbe1ef707.ctex"]
 
 [params]
 

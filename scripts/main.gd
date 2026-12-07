@@ -10,7 +10,8 @@ extends Node
 @onready var navigator: ScreenNavigator = $ScreenNavigator
 
 ## How close to the screen edge (in pixels) a swipe must start to count as an edge swipe.
-const EDGE_SWIPE_ZONE: float = 40.0
+## Kept wide enough (80px) to extend past Android's OS edge-gesture zone in immersive mode.
+const EDGE_SWIPE_ZONE: float = 80.0
 ## Minimum horizontal travel (in pixels) to register as a back swipe.
 const EDGE_SWIPE_MIN_DIST: float = 80.0
 ## Maximum vertical drift allowed — keeps accidental scrolls from triggering back.
@@ -18,9 +19,13 @@ const EDGE_SWIPE_MAX_VERTICAL: float = 60.0
 
 var _swipe_start: Vector2 = Vector2.ZERO
 var _swipe_active: bool = false
+var _popstate_cb: JavaScriptObject
 
 
 func _ready() -> void:
+	# Prevent Android system back gesture from immediately quitting the app
+	get_tree().set_quit_on_go_back(false)
+
 	# Store default background texture for restoration when screens don't override (Req 11.3)
 	background.set_meta("default_texture", background.texture)
 
@@ -37,6 +42,14 @@ func _ready() -> void:
 	if start_screen == "":
 		start_screen = "home"
 	call_deferred("_navigate_initial", start_screen)
+
+	if OS.has_feature("web"):
+		_setup_web_back_navigation()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_try_navigate_back()
 
 
 func _input(event: InputEvent) -> void:
@@ -78,9 +91,7 @@ func _input(event: InputEvent) -> void:
 		if h_dist >= EDGE_SWIPE_MIN_DIST:
 			_swipe_active = false
 			get_viewport().set_input_as_handled()
-			# Only navigate back if there's actually somewhere to go
-			if AndroidLifecycleManager.can_go_back():
-				navigator.navigate_back()
+			_try_navigate_back()
 
 
 func _navigate_initial(start_screen: String) -> void:
@@ -163,3 +174,25 @@ func _on_screen_changed(_screen_name: String) -> void:
 	# TopBar refresh is handled by ScreenNavigator._update_top_bar() already,
 	# but we ensure it's called here as well for the signal-driven path (Req 4.3)
 	top_bar.refresh()
+
+
+func _try_navigate_back() -> void:
+	var current := navigator.get_current_screen()
+	if current == null or current.get_screen_name() == "home":
+		return
+	if AndroidLifecycleManager.can_go_back():
+		navigator.navigate_back()
+
+
+func _setup_web_back_navigation() -> void:
+	_popstate_cb = JavaScriptBridge.create_callback(_on_browser_back)
+	var window := JavaScriptBridge.get_interface("window")
+	if window != null:
+		window.addEventListener("popstate", _popstate_cb)
+	JavaScriptBridge.eval("history.pushState(null, '', location.href);")
+
+
+func _on_browser_back(_args: Array) -> void:
+	_try_navigate_back()
+	if AndroidLifecycleManager.can_go_back():
+		JavaScriptBridge.eval("history.pushState(null, '', location.href);")

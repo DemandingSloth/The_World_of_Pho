@@ -1,15 +1,15 @@
 # Godot 4 cache, imports, and temporary files
-.godot/
-*.translation
-*.tmp
 *.pck
+*.tmp
 *.tpk
+*.translation
+.godot/
 
 # Godot C# / .NET (Safe to keep even if just using GDScript)
+*.csproj.user
 .mono/
 data_*/
 mono_crash.*.json
-*.csproj.user
 
 # Export directories
 builds/
@@ -19,71 +19,71 @@ web build/
 web_build/
 
 # Export binaries & archives
-*.exe
-*.apk
 *.aab
+*.apk
+*.app/
+*.dmg
+*.exe
 *.idsig
+*.ipa
 *.side
-*.zip
 *.tar.*
 *.tgz
-*.dmg
-*.app/
-*.ipa
+*.zip
 
 # Shared libraries (Ignored globally, EXCEPT inside the addons folder for GDExtension plugins)
-*.wasm
-*.so
-*.dylib
-*.dll
-!addons/**/*.wasm
-!addons/**/*.so
-!addons/**/*.dylib
 !addons/**/*.dll
+!addons/**/*.dylib
+!addons/**/*.so
+!addons/**/*.wasm
+*.dll
+*.dylib
+*.so
+*.wasm
 
 # Android export & Gradle artifacts
 
+*.hprof
 .gradle/
 captures/
-*.hprof
 local.properties
 
 # Security & credentials (DO NOT COMMIT)
-credentials/
-*.keystore
 *.jks
 *.key
-*.pem
+*.keystore
 *.p12
+*.pem
 *.pfx
+*.secret
 *BACKUP Key*
-*backup*key*
 *Backup*Key*
+*backup*key*
 .env
 .env.*
-*.secret
+credentials/
 
 # OS artifacts (macOS, Windows, Linux)
+*~
 .DS_Store
 .DS_Store?
-._*
 .Spotlight-V100
 .Trashes
+._*
+Desktop.ini
 Thumbs.db
 ehthumbs.db
-Desktop.ini
-*~
 
 # IDEs & editors
-.idea/
-*.iml
-.kiro/
-*.code-workspace
-.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
 !.vscode/settings.json
 !.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+*.code-workspace
+*.iml
+.idea/
+.kiro/
+.vscode/*
 
 # Logs
 *.log
@@ -91,8 +91,7 @@ Desktop.ini
 # Certain Media
 *.mp4
 
-
-android/build/*
 !android/build/res/
+android/build/*
 
-.rumdl.toml
+AGENTS.md
