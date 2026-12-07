@@ -121,6 +121,7 @@ func _build_ui() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	panel.add_child(scroll)
 
 	var root := VBoxContainer.new()
@@ -232,7 +233,12 @@ func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
 	_gem_rows = VBoxContainer.new()
 	_gem_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gem_rows.add_theme_constant_override("separation", 4)
-	root.add_child(_gem_rows)
+	var gem_margin := MarginContainer.new()
+	gem_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gem_margin.add_theme_constant_override("margin_left", 4)
+	gem_margin.add_theme_constant_override("margin_right", 4)
+	gem_margin.add_child(_gem_rows)
+	root.add_child(gem_margin)
 	_build_gem_rows(dark)
 
 	## Autofill button: toggles the continuous round-robin ticker on/off.
@@ -255,11 +261,18 @@ func _build_gem_rows(dark: Color) -> void:
 		row.add_theme_constant_override("separation", 6)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-		## Autofill checkbox: ticking this includes the gem in round-robin fill.
-		var cb := CheckBox.new()
+		## Autofill toggle: ticking this includes the gem in round-robin fill.
+		var cb := Button.new()
+		cb.toggle_mode = true
+		cb.custom_minimum_size = Vector2(36, 36)
+		cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cb.tooltip_text = "Include in Fill Even"
-		cb.button_pressed = bool(_saw_autofill.get(gem_type, false))
+		var is_on := bool(_saw_autofill.get(gem_type, false))
+		cb.button_pressed = is_on
+		cb.icon = cb.get_theme_icon("checked" if is_on else "unchecked", "CheckBox")
 		cb.toggled.connect(func(on: bool):
+			cb.icon = cb.get_theme_icon("checked" if on else "unchecked", "CheckBox")
 			_saw_autofill[gem_type] = on
 			Workshop.save_data())
 		row.add_child(cb)
@@ -282,7 +295,7 @@ func _build_gem_rows(dark: Color) -> void:
 		var add_btn := Button.new()
 		add_btn.text = "Add"
 		add_btn.add_theme_font_size_override("font_size", 11)
-		add_btn.custom_minimum_size = Vector2(60, 36)
+		add_btn.custom_minimum_size = Vector2(72, 36)
 		add_btn.pressed.connect(_on_add_gem.bind(gem_type))
 		row.add_child(add_btn)
 
@@ -356,7 +369,12 @@ func _build_foundry_section(root: VBoxContainer, dark: Color) -> void:
 	_ore_rows = VBoxContainer.new()
 	_ore_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ore_rows.add_theme_constant_override("separation", 4)
-	root.add_child(_ore_rows)
+	var ore_margin := MarginContainer.new()
+	ore_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ore_margin.add_theme_constant_override("margin_left", 4)
+	ore_margin.add_theme_constant_override("margin_right", 4)
+	ore_margin.add_child(_ore_rows)
+	root.add_child(ore_margin)
 	_build_ore_rows(dark)
 
 	## Autofill button for the foundry (toggle).
@@ -379,11 +397,18 @@ func _build_ore_rows(dark: Color) -> void:
 		row.add_theme_constant_override("separation", 6)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-		## Autofill checkbox.
-		var cb := CheckBox.new()
+		## Autofill toggle.
+		var cb := Button.new()
+		cb.toggle_mode = true
+		cb.custom_minimum_size = Vector2(36, 36)
+		cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cb.tooltip_text = "Include in Fill Even"
-		cb.button_pressed = bool(_foundry_autofill.get(raw_id, false))
+		var is_on := bool(_foundry_autofill.get(raw_id, false))
+		cb.button_pressed = is_on
+		cb.icon = cb.get_theme_icon("checked" if is_on else "unchecked", "CheckBox")
 		cb.toggled.connect(func(on: bool):
+			cb.icon = cb.get_theme_icon("checked" if on else "unchecked", "CheckBox")
 			_foundry_autofill[raw_id] = on
 			Workshop.save_data())
 		row.add_child(cb)
@@ -406,7 +431,7 @@ func _build_ore_rows(dark: Color) -> void:
 		var add_btn := Button.new()
 		add_btn.text = "Add"
 		add_btn.add_theme_font_size_override("font_size", 11)
-		add_btn.custom_minimum_size = Vector2(60, 36)
+		add_btn.custom_minimum_size = Vector2(72, 36)
 		add_btn.pressed.connect(_on_add_ore.bind(raw_id))
 		row.add_child(add_btn)
 
