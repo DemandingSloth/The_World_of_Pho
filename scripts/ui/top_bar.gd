@@ -19,6 +19,7 @@ extends PanelContainer
 var _current_active_screen: String = ""
 var _bell_btn: Button = null
 var _bell_badge: Label = null
+var _base_panel_margins: Vector4 = Vector4(10.0, 6.0, 10.0, 8.0)  ## left, top, right, bottom
 ## The 5 player-chosen hotbar buttons after Home (see HotbarConfig). The scene
 ## nodes keep their old names; their screen comes from the "screen" meta.
 var _slot_btns: Array[Button] = []
@@ -28,10 +29,47 @@ func _ready() -> void:
 	add_to_group("top_bar")
 	PlayerData.data_changed.connect(refresh)
 	PlayerData.leveled_up.connect(_on_player_leveled_up)
+	_init_panel_style()
+	_apply_safe_area_insets()
+	if get_viewport():
+		get_viewport().size_changed.connect(_apply_safe_area_insets)
 	_connect_hotbar_buttons()
 	apply_hotbar()
 	_build_bell()
 	refresh()
+
+
+func _init_panel_style() -> void:
+	var sb := get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var dup := sb.duplicate() as StyleBoxFlat
+		_base_panel_margins = Vector4(
+			dup.content_margin_left,
+			dup.content_margin_top,
+			dup.content_margin_right,
+			dup.content_margin_bottom
+		)
+		add_theme_stylebox_override("panel", dup)
+
+
+## Pushes TopBar content below any camera notch / status bar while keeping
+## the dark panel background flush with the top edge of the screen.
+func _apply_safe_area_insets() -> void:
+	var sb := get_theme_stylebox("panel") as StyleBoxFlat
+	if sb == null:
+		return
+	var safe := DisplayServer.get_display_safe_area()
+	var win_size := DisplayServer.window_get_size()
+	var vp_rect := get_viewport_rect()
+	var scale_x := vp_rect.size.x / float(win_size.x) if win_size.x > 0 else 1.0
+	var scale_y := vp_rect.size.y / float(win_size.y) if win_size.y > 0 else 1.0
+
+	var safe_left := maxf(0.0, float(safe.position.x) * scale_x)
+	var safe_right := maxf(0.0, float(win_size.x - (safe.position.x + safe.size.x)) * scale_x)
+
+	sb.content_margin_top = _base_panel_margins.y
+	sb.content_margin_left = _base_panel_margins.x + safe_left
+	sb.content_margin_right = _base_panel_margins.z + safe_right
 
 
 ## 🔔 Notifications button with a red unread-count badge (top-right corner).
@@ -42,9 +80,17 @@ func _build_bell() -> void:
 	_bell_btn = Button.new()
 	_bell_btn.name = "BellBtn"
 	_bell_btn.text = "🔔"
-	_bell_btn.custom_minimum_size = Vector2(40, 32)
+	_bell_btn.custom_minimum_size = Vector2(32, 26)
 	_bell_btn.focus_mode = Control.FOCUS_NONE
 	_bell_btn.tooltip_text = "Notifications"
+	var bell_sb := StyleBoxFlat.new()
+	bell_sb.bg_color = Color(1.0, 1.0, 1.0, 0.08)
+	bell_sb.set_corner_radius_all(6)
+	_bell_btn.add_theme_stylebox_override("normal", bell_sb)
+	var bell_hover := bell_sb.duplicate() as StyleBoxFlat
+	bell_hover.bg_color = Color(1.0, 1.0, 1.0, 0.16)
+	_bell_btn.add_theme_stylebox_override("hover", bell_hover)
+	_bell_btn.add_theme_stylebox_override("pressed", bell_hover)
 	_bell_btn.pressed.connect(_on_hotbar_pressed.bind("notifications"))
 	stats.add_child(_bell_btn)
 
@@ -59,7 +105,7 @@ func _build_bell() -> void:
 	bs.content_margin_left = 3; bs.content_margin_right = 3
 	_bell_badge.add_theme_stylebox_override("normal", bs)
 	_bell_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bell_badge.position = Vector2(24, -4)   ## over the bell's top-right corner
+	_bell_badge.position = Vector2(18, -4)   ## over the bell's top-right corner
 	_bell_badge.custom_minimum_size = Vector2(16, 16)
 	_bell_btn.add_child(_bell_badge)
 
@@ -163,10 +209,10 @@ func _get_navigator() -> ScreenNavigator:
 func refresh() -> void:
 	if coin_label:
 		coin_label.text = "🪙 %s" % PlayerData.format_number(PlayerData.coins)
-		coin_label.add_theme_color_override("font_color", Color.WHITE)
+		coin_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	if level_label:
 		level_label.text = "Lv.%d" % PlayerData.level
-		level_label.add_theme_color_override("font_color", Color.WHITE)
+		level_label.add_theme_color_override("font_color", Color(0.68, 0.9, 1.0))
 	if xp_bar:
 		var current_lvl_start: int = PlayerData.cumulative_xp_for_level(PlayerData.level)
 		var next_lvl_start: int = PlayerData.cumulative_xp_for_level(PlayerData.level + 1)

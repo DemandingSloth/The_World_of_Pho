@@ -31,6 +31,8 @@ func _ready() -> void:
 
 	# Wire navigator screen_changed to refresh top bar (Req 4.3, 4.4, 4.5, 4.7)
 	navigator.screen_changed.connect(_on_screen_changed)
+	top_bar.resized.connect(_sync_screen_container_top)
+	call_deferred("_sync_screen_container_top")
 
 	# Show the prospector report when returning from a long background idle
 	# (>= 15 min), reusing the same popup as a cold start.
@@ -45,6 +47,11 @@ func _ready() -> void:
 
 	if OS.has_feature("web"):
 		_setup_web_back_navigation()
+
+
+func _sync_screen_container_top() -> void:
+	if top_bar and screen_container:
+		screen_container.offset_top = top_bar.size.y
 
 
 func _notification(what: int) -> void:

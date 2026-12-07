@@ -111,7 +111,11 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.08, 0.08, 0.12, 0.88)
+	panel_style.bg_color = Color(0.08, 0.08, 0.12, 0.72)
+	panel_style.content_margin_left = 12.0
+	panel_style.content_margin_top = 12.0
+	panel_style.content_margin_right = 12.0
+	panel_style.content_margin_bottom = 12.0
 	panel_style.corner_radius_top_left = 6
 	panel_style.corner_radius_top_right = 6
 	panel_style.corner_radius_bottom_left = 6
@@ -126,28 +130,38 @@ func _build_ui() -> void:
 
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("separation", 12)
 	scroll.add_child(root)
 
-	## Back button
+	## Compact header bar: Back button on the left, centered title, balancing spacer on the right.
+	var header_bar := HBoxContainer.new()
+	header_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_bar.add_theme_constant_override("separation", 8)
+	root.add_child(header_bar)
+
 	var back_btn := Button.new()
 	back_btn.text = "< Back"
-	back_btn.custom_minimum_size = Vector2(200, 44)
-	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.custom_minimum_size = Vector2(96, 34)
+	back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back_btn.add_theme_font_size_override("font_size", 12)
 	back_btn.pressed.connect(_on_back_pressed)
-	root.add_child(back_btn)
+	header_bar.add_child(back_btn)
 
 	var title := Label.new()
 	title.text = "🛠 Workshop"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_size_override("font_size", 19)
 	title.add_theme_color_override("font_color", dark)
-	root.add_child(title)
+	header_bar.add_child(title)
+
+	var header_spacer := Control.new()
+	header_spacer.custom_minimum_size = Vector2(96, 0)
+	header_bar.add_child(header_spacer)
 
 	## Shared status/feedback line.
 	_status_label = Label.new()
-	_status_label.custom_minimum_size = Vector2(0, 20)
+	_status_label.visible = false
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -155,13 +169,36 @@ func _build_ui() -> void:
 	_status_label.add_theme_color_override("font_color", dark)
 	root.add_child(_status_label)
 
-	_build_saw_section(root, dark)
-	root.add_child(HSeparator.new())
-	_build_foundry_section(root, dark)
-	root.add_child(HSeparator.new())
-	_build_hourglass_section(root, dark)
+	_build_saw_section(_add_station_card(root), dark)
+	_build_foundry_section(_add_station_card(root), dark)
+	_build_hourglass_section(_add_station_card(root), dark)
 
 	_refresh_all()
+
+
+func _add_station_card(parent: VBoxContainer) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.09, 0.13, 0.86)
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.border_color = Color(1.0, 1.0, 1.0, 0.12)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12.0
+	sb.content_margin_top = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_bottom = 12.0
+	card.add_theme_stylebox_override("panel", sb)
+	parent.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+	return vbox
 
 
 func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
@@ -169,7 +206,7 @@ func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
 	header.text = "🪚 Gem Saw — cut & polish gems"
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header.add_theme_font_size_override("font_size", 14)
-	header.add_theme_color_override("font_color", dark)
+	header.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
 	root.add_child(header)
 
 	## Animated saw sprite on the left, the live queue list on the right.
