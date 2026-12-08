@@ -138,6 +138,10 @@ func _pump() -> void:
 		body_str = JSON.stringify(_active["body"])
 
 	var full_url: String = _url + str(_active["path"])
+	if OS.get_name() == "Web":
+		_web_fetch(full_url, str(_active["method"]), headers, body_str)
+		return
+
 	var err := _http.request(full_url, headers, method_enum, body_str)
 	if err != OK:
 		## Couldn't even start the request (bad URL, busy, etc.).
@@ -186,6 +190,68 @@ func _on_request_completed(result: int, status: int, _headers: PackedStringArray
 	_finish_active({
 		"ok": ok, "status": status, "data": parsed, "error": error_msg,
 	}, true)
+
+
+## Browser fetch() path for Web exports: avoids Godot's HTTPRequest/StreamPeerGZIP
+## double-decompression bug (RESULT_BODY_DECOMPRESS_FAILED / result 8) when
+## the browser automatically decompresses gzip/br responses.
+func _web_fetch(full_url: String, method: String, headers: PackedStringArray, body_str: String) -> void:
+	var header_dict := {}
+	for h in headers:
+		var idx := h.find(":")
+		if idx > 0:
+			header_dict[h.substr(0, idx).strip_edges()] = h.substr(idx + 1).strip_edges()
+
+	var opts := {
+		"method": method.to_upper(),
+		"headers": header_dict,
+	}
+	if body_str != "" and opts["method"] != "GET" and opts["method"] != "HEAD":
+		opts["body"] = body_str
+
+	var timeout_ms := int(REQUEST_TIMEOUT * 1000.0)
+	var js := """
+	(function() {
+		window.__godot_sb_res = null;
+		const ctrl = new AbortController();
+		const timer = setTimeout(() => ctrl.abort(), %d);
+		const opts = %s;
+		opts.signal = ctrl.signal;
+		fetch(%s, opts)
+			.then(async (r) => {
+				clearTimeout(timer);
+				const txt = await r.text();
+				window.__godot_sb_res = JSON.stringify({ done: true, transport_ok: true, status: r.status, text: txt });
+			})
+			.catch((e) => {
+				clearTimeout(timer);
+				window.__godot_sb_res = JSON.stringify({ done: true, transport_ok: false, status: 0, text: String(e) });
+			});
+	})();
+	""" % [timeout_ms, JSON.stringify(opts), JSON.stringify(full_url)]
+
+	JavaScriptBridge.eval(js, true)
+
+	while true:
+		await get_tree().process_frame
+		if _active.is_empty():
+			return
+		var raw: Variant = JavaScriptBridge.eval("window.__godot_sb_res", true)
+		if raw is String and raw != "":
+			JavaScriptBridge.eval("window.__godot_sb_res = null;", true)
+			var res: Variant = JSON.parse_string(raw)
+			if not (res is Dictionary) or not bool(res.get("transport_ok", false)):
+				var err_txt := str(res.get("text", "fetch failed")) if res is Dictionary else "fetch failed"
+				_finish_active({
+					"ok": false, "status": 0, "data": null,
+					"error": "Network error (%s). Check your connection." % err_txt,
+				}, false)
+				return
+
+			var status := int(res.get("status", 0))
+			var text := str(res.get("text", ""))
+			_on_request_completed(HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(), text.to_utf8_buffer())
+			return
 
 
 ## Completes the active request: stores its result, updates online status, frees
