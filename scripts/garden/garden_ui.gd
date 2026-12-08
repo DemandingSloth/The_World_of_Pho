@@ -72,10 +72,14 @@ func _on_garden_data_updated() -> void:
 
 func _load_plant_sheets() -> void:
 	for i in range(GardenData.PLANT_DEFS.size()):
+		LazyLoader.prefetch(GardenData.PLANT_DEFS[i]["sprite"])
+	for i in range(GardenData.PLANT_DEFS.size()):
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
 		if tex:
 			_plant_sheets[i] = tex
+	if is_inside_tree() and _grid_container != null:
+		_refresh_grid_visuals()
 
 
 func _build_ui() -> void:
