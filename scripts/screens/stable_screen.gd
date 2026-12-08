@@ -6,9 +6,9 @@ extends BaseScreen
 
 ## Preloaded by path so we don't depend on the global class_name cache being
 ## up to date (keeps headless tests + fresh checkouts from failing to parse).
-const TrainingMinigameScene := preload("res://scripts/horse_racing/training_minigame.gd")
-const HurdleMinigameScene := preload("res://scripts/horse_racing/hurdle_minigame.gd")
-const SprintMinigameScene := preload("res://scripts/horse_racing/sprint_minigame.gd")
+const TRAINING_MINIGAME_PATH := "res://scripts/horse_racing/training_minigame.gd"
+const HURDLE_MINIGAME_PATH := "res://scripts/horse_racing/hurdle_minigame.gd"
+const SPRINT_MINIGAME_PATH := "res://scripts/horse_racing/sprint_minigame.gd"
 
 var _vbox: VBoxContainer = null
 var _list: VBoxContainer = null
@@ -662,17 +662,26 @@ func _launch_minigame(horse_id: String, horse_name: String, kind: String) -> voi
 	match kind:
 		"hurdle":
 			## Chrome-dino-style endless runner (jump hurdles until a miss).
-			var hg := HurdleMinigameScene.new()
+			var hg_script := await LazyLoader.fetch(HURDLE_MINIGAME_PATH) as GDScript
+			if hg_script == null:
+				return
+			var hg: Control = hg_script.new()
 			hg.setup(breed, "%s — jump the hurdles!" % horse_name)
 			game = hg
 		"sprint":
 			## Traffic-light reaction runner (tap on green, stop on red).
-			var sg := SprintMinigameScene.new()
+			var sg_script := await LazyLoader.fetch(SPRINT_MINIGAME_PATH) as GDScript
+			if sg_script == null:
+				return
+			var sg: Control = sg_script.new()
 			sg.setup(breed, "%s — tap on green, stop on red!" % horse_name)
 			game = sg
 		_:
 			## Groom is a brush-swipe game over the horse's breed sprite.
-			var tg := TrainingMinigameScene.new()
+			var tg_script := await LazyLoader.fetch(TRAINING_MINIGAME_PATH) as GDScript
+			if tg_script == null:
+				return
+			var tg: Control = tg_script.new()
 			tg.setup("%s %s" % [str(d.get("icon", "")), str(d.get("name", kind))],
 				"%s — brush over the horse!" % horse_name, Color(0.85, 0.6, 1.0))
 			tg.set_breed(breed)
