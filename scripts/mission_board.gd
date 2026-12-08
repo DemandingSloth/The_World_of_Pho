@@ -647,10 +647,14 @@ func claim_mission(slot: int) -> bool:
 					gval = int(gdef["value"])
 					break
 			display_rewards.append(
-				{"type": "gemstone", "gem_type": str(reward["gem_type"]), "value": gval}
+				{"type": "gemstone", "gem_type": str(reward["gem_type"]), "value": gval,
+					"quantity": int(reward.get("quantity", 1))}
 			)
-		else:
-			display_rewards.append({"type": "piece", "piece_type": reward})
+		elif reward is Dictionary and str(reward.get("type", "")) in ["resource", "material", "item"]:
+			## WonderStones and item-key rewards (recipes, fertilizer, WonderVessels).
+			display_rewards.append(reward)
+		elif reward is int or reward is float:
+			display_rewards.append({"type": "piece", "piece_type": int(reward)})
 	ChestPopup.enqueue(
 		get_tree(),
 		chest_level,
