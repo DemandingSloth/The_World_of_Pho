@@ -137,8 +137,10 @@ func _load_textures() -> void:
 ## Texture for a given depth (layer index), clamped to the available range.
 func get_tile_texture(depth: int) -> Texture2D:
 	_load_textures()
+	if _tile_textures.is_empty():
+		return null
 	var idx := clampi(depth, 0, _tile_textures.size() - 1)
-	return _tile_textures[idx] if idx < _tile_textures.size() else null
+	return _tile_textures[idx]
 
 func get_excavator_texture() -> Texture2D:
 	_load_textures()

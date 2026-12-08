@@ -225,10 +225,16 @@ func enter(_params: Dictionary = {}) -> void:
 		_missions_poll_timer.timeout.connect(_on_missions_poll_tick)
 		add_child(_missions_poll_timer)
 
+	print("[GuildDetailScreen] enter: starting refresh_all()")
 	_show_loading(true)
-	await GuildManager.refresh_all()
-	await GuildManager.refresh_missions()
+	var all_res := await GuildManager.refresh_all()
+	print("[GuildDetailScreen] enter: refresh_all() -> ok=%s, err=%s; starting refresh_missions()" % [
+		all_res.get("ok", false), all_res.get("error", "")])
+	var missions_res := await GuildManager.refresh_missions()
+	print("[GuildDetailScreen] enter: refresh_missions() -> ok=%s, err=%s; starting _refresh_reroll_status()" % [
+		missions_res.get("ok", false), missions_res.get("error", "")])
 	await _refresh_reroll_status()
+	print("[GuildDetailScreen] enter: _refresh_reroll_status() done; hiding loading overlay")
 	_show_loading(false)
 
 	if not GuildManager.is_in_guild():
@@ -423,12 +429,19 @@ func _refresh_reroll_status() -> void:
 # ── Full rebuild ──────────────────────────────────────────────────
 
 func _rebuild_all() -> void:
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_home")
 	_rebuild_home()
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_missions")
 	_rebuild_missions()
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_upgrades")
 	_rebuild_upgrades()
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_community")
 	_rebuild_community()
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_linking")
 	_rebuild_linking()
+	print("[GuildDetailScreen] _rebuild_all: _rebuild_roster")
 	_rebuild_roster()
+	print("[GuildDetailScreen] _rebuild_all: done")
 
 
 # ── Home / Info section ───────────────────────────────────────────
@@ -1465,6 +1478,7 @@ func _on_purchase_upgrade(upgrade_key: String, btn: Button) -> void:
 
 func _rebuild_community() -> void:
 	var spec := GuildManager.guild_specialization()
+	print("[GuildDetailScreen] _rebuild_community: spec=%s" % spec)
 
 	if spec == "gardening":
 		## Hide the static label — the interactive UI replaces it.
@@ -1473,6 +1487,7 @@ func _rebuild_community() -> void:
 		## Only (re)build if the widget doesn't already exist.
 		if is_instance_valid(_guild_garden_ui):
 			## Already live — just make sure the silo/seed bar is fresh.
+			print("[GuildDetailScreen] _rebuild_community: refreshing existing _guild_garden_ui")
 			_guild_garden_ui._rebuild_seed_bar()
 			_guild_garden_ui._rebuild_silo()
 			return
@@ -1484,9 +1499,12 @@ func _rebuild_community() -> void:
 		var rows: int = int(grid_info.get("height", 5))
 
 		## Build and attach the interactive widget.
+		print("[GuildDetailScreen] _rebuild_community: creating GuildGardenUI (%dx%d)" % [cols, rows])
 		_guild_garden_ui = GuildGardenUI.new()
 		_community_panel.add_child(_guild_garden_ui)
+		print("[GuildDetailScreen] _rebuild_community: calling _guild_garden_ui.setup()")
 		_guild_garden_ui.setup(GuildManager.guild_id(), cols, rows)
+		print("[GuildDetailScreen] _rebuild_community: calling GuildGarden.refresh()")
 
 		## Fetch fresh garden data in the background; UI shows immediately with
 		## whatever is already cached, then refreshes once the RPC returns.
@@ -1501,13 +1519,17 @@ func _rebuild_community() -> void:
 			return
 
 		## Build and attach the interactive Deep Mine widget.
+		print("[GuildDetailScreen] _rebuild_community: creating GuildMineUI")
 		_guild_mine_ui = GuildMineUI.new()
 		_community_panel.add_child(_guild_mine_ui)
+		print("[GuildDetailScreen] _rebuild_community: calling _guild_mine_ui.setup()")
 		_guild_mine_ui.setup(GuildManager.guild_id())
+		print("[GuildDetailScreen] _rebuild_community: calling GuildMine.refresh()")
 
 		## Fetch fresh mine data in the background; UI shows immediately with
 		## whatever is cached, then refreshes once the RPC returns.
 		GuildMine.refresh(GuildManager.guild_id())
+		print("[GuildDetailScreen] _rebuild_community: GuildMine.refresh() started")
 
 	elif spec == "horse":
 		## The horse guild's community feature is the shared PADDOCK: members
