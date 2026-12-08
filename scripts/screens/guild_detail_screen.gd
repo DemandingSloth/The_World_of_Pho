@@ -510,6 +510,7 @@ func _make_spawn_slot(diff: String, is_leader: bool) -> Control:
 	var wrapper := VBoxContainer.new()
 
 	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	card.add_child(vb)
@@ -564,6 +565,7 @@ func _default_deposit_qty_text(owned: int, remaining: int) -> String:
 
 func _make_mission_card(m: Dictionary) -> Control:
 	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	card.add_child(vb)
@@ -617,6 +619,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 	var progress: int = int(m.get("progress", 0))
 	var target: int   = int(m.get("target", 1))
 	var bar := ProgressBar.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.max_value = max(target, 1)
 	bar.value     = progress
 	bar.show_percentage = false
