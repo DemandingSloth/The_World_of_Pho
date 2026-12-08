@@ -39,6 +39,8 @@ func fetch(path: String) -> Resource:
 		_inflight[path] = true
 
 	while true:
+		if _cache.has(path) and is_instance_valid(_cache[path]):
+			return _cache[path]
 		var status := ResourceLoader.load_threaded_get_status(path)
 		match status:
 			ResourceLoader.THREAD_LOAD_LOADED:
