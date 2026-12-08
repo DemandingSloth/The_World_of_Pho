@@ -9,22 +9,24 @@ extends Node
 ##
 ## Safe no-op if the font file is missing.
 
+const UNICODE_FONT_PATH := "res://Assets/Fonts/NotoSans-Regular.ttf"
 const EMOJI_FONT_PATH := "res://Assets/Fonts/NotoColorEmoji.ttf"
 
 
 func _ready() -> void:
-	if not ResourceLoader.exists(EMOJI_FONT_PATH):
-		return
-	var emoji := load(EMOJI_FONT_PATH) as Font
-	if emoji == null:
-		return
-	## The project theme has no default_font, so every Control uses the engine
-	## fallback font — attach the emoji font to that.
-	_add_fallback(ThemeDB.fallback_font, emoji)
-	## Also cover a custom default font if the project theme ever sets one.
-	var project_theme := ThemeDB.get_project_theme()
-	if project_theme != null and project_theme.default_font != null:
-		_add_fallback(project_theme.default_font, emoji)
+	for font_path in [UNICODE_FONT_PATH, EMOJI_FONT_PATH]:
+		if not ResourceLoader.exists(font_path):
+			continue
+		var fallback := load(font_path) as Font
+		if fallback == null:
+			continue
+		## The project theme has no default_font, so every Control uses the engine
+		## fallback font — attach the fallback font to that.
+		_add_fallback(ThemeDB.fallback_font, fallback)
+		## Also cover a custom default font if the project theme ever sets one.
+		var project_theme := ThemeDB.get_project_theme()
+		if project_theme != null and project_theme.default_font != null:
+			_add_fallback(project_theme.default_font, fallback)
 
 
 func _add_fallback(base: Font, emoji: Font) -> void:
