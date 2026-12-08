@@ -9,7 +9,7 @@ extends BaseScreen
 ## via the HorseRacing autoload; this screen only reads it + fires its RPCs.
 
 ## Preloaded by path (avoids the global class_name cache in headless/fresh runs).
-const RaceReplayScene := preload("res://scripts/horse_racing/race_replay.gd")
+const RACE_REPLAY_PATH := "res://scripts/horse_racing/race_replay.gd"
 
 var _vbox: VBoxContainer = null
 var _status: Label = null
@@ -668,7 +668,10 @@ func _on_watch_pressed(race_id: String) -> void:
 
 	var replay: Dictionary = res.get("replay", {})
 	var placements: Array = res.get("placements", [])
-	var r := RaceReplayScene.new()
+	var replay_script := await LazyLoader.fetch(RACE_REPLAY_PATH) as GDScript
+	if replay_script == null:
+		return
+	var r: Control = replay_script.new()
 	r.setup("🏁 Race Replay", replay, placements)
 	add_child(r)
 	_set_status("")

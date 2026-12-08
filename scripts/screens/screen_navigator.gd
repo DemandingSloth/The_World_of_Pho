@@ -174,7 +174,7 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 
 	# Step 1: Exit current screen and save data (Req 10.1, 9.6)
 	# Step 1: Load the screen scene first (Req 2.7 — stay on current screen if load fails)
-	var scene: PackedScene = _load_screen(screen_name)
+	var scene: PackedScene = await _load_screen(screen_name)
 	if scene == null:
 		push_error("ScreenNavigator: Failed to load scene for '%s'. Staying on current screen." % screen_name)
 		_is_transitioning = false
@@ -218,7 +218,7 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 
 	# Step 7: Update top bar and background
 	_update_top_bar(instance)
-	_update_background(instance)
+	await _update_background(instance)
 	_prefetch_likely_next(instance.get_screen_name())
 
 	# Step 8: Emit signal and finish transition
@@ -264,7 +264,7 @@ func navigate_back() -> void:
 		current.queue_free()
 
 	# Load and instantiate the target screen (Req 2.7)
-	var scene: PackedScene = _load_screen(target_screen)
+	var scene: PackedScene = await _load_screen(target_screen)
 	if scene == null:
 		push_error("ScreenNavigator: Failed to load scene for back navigation to '%s'." % target_screen)
 		_is_transitioning = false
@@ -298,7 +298,7 @@ func navigate_back() -> void:
 
 	# Update top bar and background
 	_update_top_bar(instance)
-	_update_background(instance)
+	await _update_background(instance)
 	_prefetch_likely_next(instance.get_screen_name())
 
 	screen_changed.emit(target_screen)
@@ -337,7 +337,7 @@ func _load_screen(screen_name: String) -> PackedScene:
 	if path == "":
 		return null
 
-	var scene: PackedScene = load(path) as PackedScene
+	var scene: PackedScene = await LazyLoader.fetch(path) as PackedScene
 	return scene
 
 
@@ -396,7 +396,7 @@ func _update_background(screen: BaseScreen) -> void:
 		if background.has_meta("default_texture"):
 			background.texture = background.get_meta("default_texture")
 	else:
-		var tex: Texture2D = load(override_path) as Texture2D
+		var tex: Texture2D = await LazyLoader.fetch(override_path) as Texture2D
 		if tex != null:
 			# Store default texture on first override if not already stored
 			if not background.has_meta("default_texture"):

@@ -1119,7 +1119,7 @@ func _do_buy(listing_id: String, quantity: int, item_key: String = "") -> void:
 
 ## ── Price history ───────────────────────────────────────────────
 
-const PriceChart := preload("res://scripts/marketplace/price_chart.gd")
+const PRICE_CHART_PATH := "res://scripts/marketplace/price_chart.gd"
 
 ## Opens a dialog with the item's 30-day price chart plus a quick stat line.
 func _on_price_history_pressed(item_key: String) -> void:
@@ -1144,7 +1144,10 @@ func _on_price_history_pressed(item_key: String) -> void:
 	status.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
 	box.add_child(status)
 
-	var chart := PriceChart.new()
+	var chart_script := await LazyLoader.fetch(PRICE_CHART_PATH) as GDScript
+	if chart_script == null:
+		return
+	var chart: Control = chart_script.new()
 	chart.custom_minimum_size = Vector2(320, 180)
 	chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL

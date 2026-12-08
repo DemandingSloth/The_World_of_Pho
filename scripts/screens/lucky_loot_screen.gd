@@ -5,10 +5,10 @@ extends BaseScreen
 ##   • Playing needs the shop active (slotted) or maxed, and 1 Play Token.
 ##   • The admin (server-checked) also gets a hidden Prize Manager button.
 
-const GumballView := preload("res://scripts/business/lucky/gumball_view.gd")
-const WheelView := preload("res://scripts/business/lucky/wheel_view.gd")
-const ClawView := preload("res://scripts/business/lucky/claw_view.gd")
-const AdminPanel := preload("res://scripts/business/lucky/lucky_admin_panel.gd")
+const GUMBALL_VIEW_PATH := "res://scripts/business/lucky/gumball_view.gd"
+const WHEEL_VIEW_PATH := "res://scripts/business/lucky/wheel_view.gd"
+const CLAW_VIEW_PATH := "res://scripts/business/lucky/claw_view.gd"
+const ADMIN_PANEL_PATH := "res://scripts/business/lucky/lucky_admin_panel.gd"
 
 var _content: VBoxContainer
 var _tokens_lbl: Label
@@ -229,13 +229,17 @@ func _show_machine(feature: String) -> void:
 	_status.text = ""
 	if feature == "":
 		return
-	var view: Control
+	var view_path := ""
 	match feature:
-		"gumball": view = GumballView.new()
-		"wheel":   view = WheelView.new()
-		"claw":    view = ClawView.new()
-	if view == null:
+		"gumball": view_path = GUMBALL_VIEW_PATH
+		"wheel":   view_path = WHEEL_VIEW_PATH
+		"claw":    view_path = CLAW_VIEW_PATH
+	if view_path == "":
 		return
+	var view_script := await LazyLoader.fetch(view_path) as GDScript
+	if view_script == null:
+		return
+	var view: Control = view_script.new()
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.connect("status", _set_status)
 	_machine_holder.add_child(view)
@@ -274,10 +278,13 @@ func _open_admin() -> void:
 		return
 	## Own CanvasLayer so the panel draws above everything (incl. the top bar)
 	## and fills the whole viewport, independent of this screen's layout.
+	var admin_script := await LazyLoader.fetch(ADMIN_PANEL_PATH) as GDScript
+	if admin_script == null:
+		return
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
-	var panel := AdminPanel.new()
+	var panel: Control = admin_script.new()
 	panel.closed.connect(func():
 		## Pick up any prize changes in the open machine.
 		if _current != "":
