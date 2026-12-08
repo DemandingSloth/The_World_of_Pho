@@ -46,11 +46,16 @@ var farmers: Array = []
 var farm_stock: Dictionary = {}
 var farm_last_ts: float = 0.0
 var grandfathered := false
+## One-time check: every player gets 1 Standard House if they have none.
+var starter_house_checked := false
+
+const STARTER_HOUSE_TIER := 2   ## Standard House
 
 
 func _ready() -> void:
 	load_data()
 	call_deferred("_grandfather_prospectors")
+	call_deferred("_grant_starter_house")
 	call_deferred("accrue_farmers")
 	var t := Timer.new()
 	t.wait_time = 60.0
@@ -341,6 +346,27 @@ func _grandfather_prospectors() -> void:
 					", ".join(given), display_text()])
 
 
+## ── Starter house: one-time check for every player ──────────────
+## Runs once per save (new and existing players). If the player has no
+## Standard House, grants one. Runs after _grandfather_prospectors so that
+## grant is unchanged.
+
+func _grant_starter_house() -> void:
+	if starter_house_checked:
+		return
+	starter_house_checked = true
+	var granted := houses[STARTER_HOUSE_TIER] <= 0
+	if granted:
+		houses[STARTER_HOUSE_TIER] += 1
+	save_data()
+	if granted:
+		population_changed.emit()
+		if get_node_or_null("/root/GameNotification") != null:
+			GameNotification.show_message("%s Free house" % HOUSE_ICONS[STARTER_HOUSE_TIER],
+				"You've been given 1 × %s. Population: %s." % [
+					HOUSE_NAMES[STARTER_HOUSE_TIER], display_text()])
+
+
 ## ── Save / load ──────────────────────────────────────────────────
 
 func save_data() -> void:
@@ -350,6 +376,7 @@ func save_data() -> void:
 	c.set_value("population", "farm_stock", farm_stock)
 	c.set_value("population", "farm_last_ts", farm_last_ts)
 	c.set_value("population", "grandfathered", grandfathered)
+	c.set_value("population", "starter_house_checked", starter_house_checked)
 	c.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -358,6 +385,7 @@ func load_data() -> void:
 	farm_stock = {}
 	farm_last_ts = 0.0
 	grandfathered = false
+	starter_house_checked = false
 	var c := ConfigFile.new()
 	if c.load(SAVE_PATH) != OK:
 		return
@@ -377,3 +405,4 @@ func load_data() -> void:
 				farm_stock[str(k)] = int(s[k])
 	farm_last_ts = float(c.get_value("population", "farm_last_ts", 0.0))
 	grandfathered = bool(c.get_value("population", "grandfathered", false))
+	starter_house_checked = bool(c.get_value("population", "starter_house_checked", false))
