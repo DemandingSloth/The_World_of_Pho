@@ -17,14 +17,14 @@ const COL_COST_BASE := 35000
 const EXPANSION_SCALE := 1.25
 
 ## Sapling shop pool — restocks every 3 hours like the seed shop
-const SAPLING_SHOP_REFRESH_INTERVAL := 10800.0  ## 3 hours
+const SAPLING_SHOP_REFRESH_INTERVAL := 10800.0 ## 3 hours
 const SAPLING_SHOP_POOL_MIN := 8
 const SAPLING_SHOP_POOL_MAX := 16
-var sapling_shop_pool: Dictionary = {}  ## TreeType (int) -> quantity available
+var sapling_shop_pool: Dictionary = {} ## TreeType (int) -> quantity available
 var sapling_shop_timestamp: float = 0.0
 
 ## ── Tree Definitions ──────────────────────────────────────────
-enum TreeType { PLUM, LEMON, APPLE, BANANA, COCONUT, WINTER_CONIFER }
+enum TreeType {PLUM, LEMON, APPLE, BANANA, COCONUT, WINTER_CONIFER}
 
 const TREE_DEFS: Array[Dictionary] = [
 	{
@@ -81,8 +81,8 @@ const TREE_DEFS: Array[Dictionary] = [
 		"fruit_name": "Present",
 		"sapling_cost": 5_000_000,
 		"fruit_sell_price": 500_000,
-		"sprite_row": -1,          ## uses separate sheet (see get_tree_texture)
-		"fruit_index": -1,         ## produces presents, not a fruit-sheet fruit
+		"sprite_row": - 1, ## uses separate sheet (see get_tree_texture)
+		"fruit_index": - 1, ## produces presents, not a fruit-sheet fruit
 		"is_conifer": true,
 	},
 ]
@@ -112,11 +112,11 @@ static func is_conifer_season() -> bool:
 ## Stage 4 (Mature): 8 to 16 days  -> 5 fruit/day   (day 8  -> 40)
 ## Stage 5 (Full): 16+ days        -> 10 fruit/day  (day 16 -> 160)
 const STAGE_THRESHOLDS: Array[float] = [
-	0.0,            ## Stage 1 (Sprout)
-	172800.0,       ## Stage 2 (2 Days)
-	432000.0,       ## Stage 3 (5 Days)
-	691200.0,       ## Stage 4 (8 Days)
-	1382400.0,      ## Stage 5 (16 Days)
+	0.0, ## Stage 1 (Sprout)
+	172800.0, ## Stage 2 (2 Days)
+	432000.0, ## Stage 3 (5 Days)
+	691200.0, ## Stage 4 (8 Days)
+	1382400.0, ## Stage 5 (16 Days)
 ]
 
 const STAGE_DAILY_RATES: Array[int] = [0, 1, 3, 5, 10]
@@ -129,19 +129,19 @@ const STUMP_PATH := "res://Assets/Plants/stump.png"
 ## Slicing definitions for orchard_trees.png (256x368)
 ## 5 tree rows (y bands) x 5 growth stages (x bands)
 const TREE_ROW_BOUNDS: Array[Vector2] = [
-	Vector2(0, 80),    ## Plum: y 0..80
-	Vector2(80, 66),   ## Lemon: y 80..146
-	Vector2(146, 66),  ## Apple: y 146..212
-	Vector2(212, 78),  ## Banana: y 212..290
-	Vector2(290, 78),  ## Coconut: y 290..368
+	Vector2(0, 80), ## Plum: y 0..80
+	Vector2(80, 66), ## Lemon: y 80..146
+	Vector2(146, 66), ## Apple: y 146..212
+	Vector2(212, 78), ## Banana: y 212..290
+	Vector2(290, 78), ## Coconut: y 290..368
 ]
 
 const TREE_COL_BOUNDS: Array[Vector2] = [
-	Vector2(0, 30),    ## Col 0: Sprout (width 30)
-	Vector2(30, 38),   ## Col 1: Sapling (width 38)
-	Vector2(68, 57),   ## Col 2: Young Tree (width 57)
-	Vector2(125, 67),  ## Col 3: Mature Tree (width 67)
-	Vector2(192, 64),  ## Col 4: Full Tree (width 64)
+	Vector2(0, 30), ## Col 0: Sprout (width 30)
+	Vector2(30, 38), ## Col 1: Sapling (width 38)
+	Vector2(68, 57), ## Col 2: Young Tree (width 57)
+	Vector2(125, 67), ## Col 3: Mature Tree (width 67)
+	Vector2(192, 64), ## Col 4: Full Tree (width 64)
 ]
 
 signal orchard_updated
@@ -163,14 +163,14 @@ var auto_select_next_sapling: bool = false
 
 ## Total lifetime trees planted (for achievement tracking)
 var lifetime_trees_planted: int = 0
-var lifetime_trees_planted_by_type: Dictionary = {}  ## TreeType (int) -> count (int)
+var lifetime_trees_planted_by_type: Dictionary = {} ## TreeType (int) -> count (int)
 
 ## Texture cache
 var _trees_sheet: Texture2D = null
 var _fruit_sheet: Texture2D = null
 var _stump_texture: Texture2D = null
-var _tree_atlas_cache: Dictionary = {}   ## "row_col" -> AtlasTexture
-var _fruit_atlas_cache: Dictionary = {}  ## index -> AtlasTexture
+var _tree_atlas_cache: Dictionary = {} ## "row_col" -> AtlasTexture
+var _fruit_atlas_cache: Dictionary = {} ## index -> AtlasTexture
 
 
 ## ── Lifecycle ──────────────────────────────────────────────────
@@ -208,7 +208,7 @@ func get_tree_texture(tree_type: int, stage: int) -> AtlasTexture:
 		return _get_conifer_texture(stage)
 
 	if _trees_sheet == null:
-		_trees_sheet = load(TREES_SHEET_PATH)
+		_load_textures()
 	if _trees_sheet == null:
 		return null
 
@@ -250,7 +250,7 @@ func _get_conifer_texture(stage: int) -> AtlasTexture:
 
 func get_fruit_texture(tree_type: int) -> AtlasTexture:
 	if _fruit_sheet == null:
-		_fruit_sheet = load(FRUIT_SHEET_PATH)
+		_load_textures()
 	if _fruit_sheet == null:
 		return null
 	
@@ -549,7 +549,7 @@ func get_tree_age_days(row: int, col: int) -> float:
 func _effective_elapsed(cell) -> float:
 	var elapsed: float = TrustedClock.now() - float(cell.get("plant_time", 0.0))
 	if get_node_or_null("/root/BusinessDistrict") != null:
-		var mult := BusinessDistrict.orchard_growth_multiplier()  ## <=1 means faster
+		var mult := BusinessDistrict.orchard_growth_multiplier() ## <=1 means faster
 		if mult > 0.0:
 			elapsed = elapsed / mult
 	return elapsed * _fert_speed_factor(cell)
@@ -634,7 +634,7 @@ func get_available_fruit(row: int, col: int) -> int:
 	
 	var stage := get_growth_stage(row, col)
 	if stage <= 0:
-		return 0  ## Stage 1 produces nothing
+		return 0 ## Stage 1 produces nothing
 
 	var rate := get_stage_daily_rate(stage)
 	var harvested: int = cell.get("harvested_count", 0)
@@ -688,7 +688,7 @@ func plant_sapling(row: int, col: int, tree_type: int, defer: bool = false) -> b
 	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
 		return false
 	if grid[row][col] != null:
-		return false  ## Cell occupied
+		return false ## Cell occupied
 	if get_sapling_count(tree_type) <= 0:
 		return false
 	
@@ -846,7 +846,7 @@ func harvest_tree(row: int, col: int) -> Dictionary:
 func _harvest_tree_silent(row: int, col: int) -> Dictionary:
 	var available := get_available_fruit(row, col)
 	if available <= 0:
-		return {"fruit_type": -1, "count": 0, "name": ""}
+		return {"fruit_type": - 1, "count": 0, "name": ""}
 
 	var cell = grid[row][col]
 	var tree_type: int = cell.get("tree_type", 0)
@@ -914,7 +914,7 @@ func harvest_row(row: int) -> Dictionary:
 ## prefers driving harvest_row() per row for responsiveness. Defers PlayerData
 ## writes and saves/emits only once.
 func harvest_all() -> Dictionary:
-	var total_collected: Dictionary = {}  ## fruit_id -> count
+	var total_collected: Dictionary = {} ## fruit_id -> count
 	var total_fruit_count := 0
 
 	for r in range(orchard_rows):
@@ -972,9 +972,9 @@ func remove_tree(row: int, col: int, decay_mult: float = 1.0) -> bool:
 		return false
 	
 	if cell.get("is_stump", false):
-		return false  ## Already a stump
+		return false ## Already a stump
 	if is_tree_time_locked(row, col):
-		return false  ## Harvested ahead of real time — can't be dug up yet
+		return false ## Harvested ahead of real time — can't be dug up yet
 
 	var now := TrustedClock.now()
 	var plant_time: float = cell.get("plant_time", now)
@@ -1066,7 +1066,6 @@ func save_data() -> void:
 
 
 func load_data() -> void:
-	_load_textures()
 	var config := ConfigFile.new()
 	var err := config.load(SAVE_PATH)
 	if err != OK:
