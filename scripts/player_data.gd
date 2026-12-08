@@ -989,17 +989,29 @@ func sell_gem(gem_type: String) -> bool:
 	award_xp(base / 2)  ## award_xp handles save + level-up + data_changed
 	return true
 
-## Sell all gems of a type. Returns count sold.
-func sell_all_gems(gem_type: String) -> int:
-	var count: int = gemstones.get(gem_type, 0)
+## Sell up to `qty` gems of a type in one bulk operation. Returns count sold.
+func sell_gems(gem_type: String, qty: int) -> int:
+	if qty <= 0:
+		return 0
+	var owned: int = gemstones.get(gem_type, 0)
+	var count: int = mini(qty, owned)
 	if count <= 0:
 		return 0
 	var price := get_gem_sell_price(gem_type)
 	var base := get_gem_value(gem_type)
-	gemstones.erase(gem_type)
+	var remaining := owned - count
+	if remaining <= 0:
+		gemstones.erase(gem_type)
+	else:
+		gemstones[gem_type] = remaining
 	coins += price * count
 	award_xp((base * count) / 2)  ## award_xp handles save + level-up + data_changed
 	return count
+
+
+## Sell all gems of a type. Returns count sold.
+func sell_all_gems(gem_type: String) -> int:
+	return sell_gems(gem_type, gemstones.get(gem_type, 0))
 
 
 ## ── Polished Gems (Workshop saw output) ─────────────────────────
@@ -1060,18 +1072,29 @@ func sell_polished_gem(gem_type: String) -> bool:
 	return true
 
 ## Sell all polished gems of a type. Returns count sold.
-func sell_all_polished_gems(gem_type: String) -> int:
-	var count: int = polished_gems.get(gem_type, 0)
+func sell_polished_gems(gem_type: String, qty: int) -> int:
+	if qty <= 0:
+		return 0
+	var owned: int = polished_gems.get(gem_type, 0)
+	var count: int = mini(qty, owned)
 	if count <= 0:
 		return 0
 	var price := get_polished_gem_sell_price(gem_type)
 	var base := get_polished_gem_value(gem_type)
-	polished_gems.erase(gem_type)
+	var remaining := owned - count
+	if remaining <= 0:
+		polished_gems.erase(gem_type)
+	else:
+		polished_gems[gem_type] = remaining
 	coins += price * count
 	award_xp((base * count) / 2)
 	if get_node_or_null("/root/MissionBoard") != null:
 		MissionBoard.on_polished_gems_sold(count)
 	return count
+
+
+func sell_all_polished_gems(gem_type: String) -> int:
+	return sell_polished_gems(gem_type, polished_gems.get(gem_type, 0))
 
 ## Get how many prospectors the player owns for a gem type.
 func get_prospector_count(gem_type: String) -> int:
@@ -5882,7 +5905,10 @@ func _generate_legacy_budget_rewards(budget: int) -> Array:
 	var bonus_pct: float = randf_range(0.30, 0.50)
 	var coin_reward := maxi(10000, int(base_coins * (1.0 + bonus_pct)))
 	rewards.append({"type": "coins", "amount": coin_reward})
-	while budget >= 1:
+	var rolls := 0
+	const MAX_REWARD_ROLLS := 200
+	while budget >= 1 and rolls < MAX_REWARD_ROLLS:
+		rolls += 1
 		var roll := randi() % 100
 		if roll < 25:
 			if pieces_awarded >= 999:

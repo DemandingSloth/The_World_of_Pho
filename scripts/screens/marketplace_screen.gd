@@ -2568,16 +2568,7 @@ func _on_sell_gem(gem_type: String) -> void:
 	var qty := _resolve_sell_qty(_gems_qty_dropdown, owned)
 	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.gem_key(gem_type), qty):
 		return
-	var sold := 0
-	if qty >= owned:
-		## Selling everything — do it in ONE bulk operation (single save + XP
-		## grant) instead of looping per-gem, which otherwise fires hundreds of
-		## save_data() calls and can freeze the app on large counts.
-		sold = PlayerData.sell_all_gems(gem_type)
-	else:
-		## Partial, bounded amount — loop is small and safe.
-		while sold < qty and PlayerData.sell_gem(gem_type):
-			sold += 1
+	var sold := PlayerData.sell_gems(gem_type, qty)
 	if sold > 0:
 		_rebuild_gems_tab()
 
@@ -2588,13 +2579,7 @@ func _on_sell_polished_gem(gem_type: String) -> void:
 	var qty := _resolve_sell_qty(_gems_qty_dropdown, owned)
 	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.polished_key(gem_type), qty):
 		return
-	var sold := 0
-	if qty >= owned:
-		## Bulk sell-all: one save + XP grant instead of a per-gem loop.
-		sold = PlayerData.sell_all_polished_gems(gem_type)
-	else:
-		while sold < qty and PlayerData.sell_polished_gem(gem_type):
-			sold += 1
+	var sold := PlayerData.sell_polished_gems(gem_type, qty)
 	if sold > 0:
 		_rebuild_gems_tab()
 

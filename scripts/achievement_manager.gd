@@ -640,7 +640,12 @@ func _on_player_leveled_up(_new_level: int, _rewards: Array) -> void:
 	## fluctuating current level — prestige can spend XP and lower `level`, but
 	## an earned milestone must never un-earn or re-trigger. peak_level is
 	## already updated by recalculate_level() before this signal fires.
-	record_level_reached(PlayerData.peak_level)
+	## If multiple milestones were crossed in one XP jump, batch them into a
+	## single combined chest popup so we don't enqueue dozens of popups.
+	var next_tier: int = int(_progress.get("level_milestones", {}).get("level", 0))
+	var crossed_multiple: bool = (next_tier + 1 < MILESTONE_LEVELS.size()
+			and PlayerData.peak_level >= MILESTONE_LEVELS[next_tier + 1])
+	record_level_reached(PlayerData.peak_level, crossed_multiple)
 
 
 ## Syncs prospector and panning achievements against current save data.
