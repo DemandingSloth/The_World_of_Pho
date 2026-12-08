@@ -39,11 +39,8 @@ func _ready() -> void:
 	if AndroidLifecycleManager.has_signal("resumed_after_idle"):
 		AndroidLifecycleManager.resumed_after_idle.connect(_show_offline_prospector_popup)
 
-	# Determine initial screen from AndroidLifecycleManager state or default to home (Req 3.3, 3.4)
-	var start_screen: String = AndroidLifecycleManager.get_current_screen()
-	if start_screen == "":
-		start_screen = "home"
-	call_deferred("_navigate_initial", start_screen)
+	# Always start on the home screen when the app launches.
+	call_deferred("_navigate_initial", "home")
 
 	if OS.has_feature("web"):
 		_setup_web_back_navigation()
