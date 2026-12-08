@@ -13,7 +13,7 @@ const DEFAULT_LEVEL := 1
 ## ── Number Formatting ────────────────────────────────────────────
 ## Formats a Number amount for display. Accepts both int and float.
 ## Examples: 1500 -> "1,500", 250000 -> "250K", 1500000 -> "1.5M"
-static func format_number(amount: Variant) -> String:
+func format_number(amount: Variant) -> String:
 	return FormatUtils.format_number(amount)
 
 
@@ -21,7 +21,7 @@ static func format_number(amount: Variant) -> String:
 ## is NOT abbreviated. Abbreviated values already end in a letter (K/M/B/T), so
 ## adding "c" (e.g. "250Kc") reads as confusing — those are returned as-is.
 ## Examples: 1500 -> "1,500c", 250000 -> "250K", 1500000 -> "1.5M".
-static func format_coins(amount: Variant) -> String:
+func format_coins(amount: Variant) -> String:
 	return FormatUtils.format_coins(amount)
 	
 ## Coin rewards per difficulty

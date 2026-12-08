@@ -953,7 +953,7 @@ func remove_link(linked_guild_id: String) -> Dictionary:
 ## Returns the base_mission_key string for a given MissionBoard.MissionType int.
 ## Used by MissionBoard to map a solo-mission event to a guild mission type.
 ## Keys must match what the server stores in guild_missions.base_mission_key.
-static func mission_type_to_base_key(mission_type: int) -> String:
+func mission_type_to_base_key(mission_type: int) -> String:
 	## Mirror of MissionBoard.MissionType enum values → server key strings.
 	match mission_type:
 		0:  return "gems"
