@@ -787,9 +787,11 @@ func _show_chest_popup(achievement_id: String, level: int, chest_level: int) -> 
 				"type": "gemstone",
 				"gem_type": str(reward["gem_type"]),
 				"value": gval,
+				"quantity": int(reward.get("quantity", 1)),
 			})
-		elif reward is Dictionary and str(reward.get("type", "")) in ["resource", "material"]:
-			## Ores/bars and WonderStones — ChestPopup renders these shapes as-is.
+		elif reward is Dictionary and str(reward.get("type", "")) in ["resource", "material", "item"]:
+			## Ores/bars, WonderStones and item-key rewards (recipes, fertilizer,
+			## WonderVessels) — ChestPopup renders these shapes as-is.
 			display_rewards.append(reward)
 		elif reward is int or reward is float:
 			display_rewards.append({
@@ -1334,9 +1336,11 @@ func _grant_milestone_chest_rewards(chest_level: int) -> Array:
 				if gdef["gem_type"] == reward["gem_type"]:
 					gval = int(gdef["value"])
 					break
-			display_rewards.append({"type": "gemstone", "gem_type": str(reward["gem_type"]), "value": gval})
-		elif reward is Dictionary and str(reward.get("type", "")) in ["resource", "material"]:
-			## Ores/bars and WonderStones — ChestPopup renders these shapes as-is.
+			display_rewards.append({"type": "gemstone", "gem_type": str(reward["gem_type"]), "value": gval,
+				"quantity": int(reward.get("quantity", 1))})
+		elif reward is Dictionary and str(reward.get("type", "")) in ["resource", "material", "item"]:
+			## Ores/bars, WonderStones and item-key rewards (recipes, fertilizer,
+			## WonderVessels) — ChestPopup renders these shapes as-is.
 			display_rewards.append(reward)
 		elif reward is int or reward is float:
 			display_rewards.append({"type": "piece", "piece_type": int(reward)})

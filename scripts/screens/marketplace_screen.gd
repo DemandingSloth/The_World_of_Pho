@@ -1385,6 +1385,8 @@ func _rebuild_items_tab() -> void:
 		has_any = true
 	if _render_bouquet_section(items_grid):
 		has_any = true
+	if _render_fertilizer_section(items_grid):
+		has_any = true
 
 	if not has_any:
 		var empty_label := Label.new()
@@ -1931,6 +1933,50 @@ func _render_bouquet_section(items_grid: Control) -> bool:
 		row.add_child(sell_btn)
 		items_grid.add_child(row)
 	return true
+
+
+## Seed Shop fertilizer bags the player owns, one Sell row per bag (kind + tier).
+func _render_fertilizer_section(items_grid: Control) -> bool:
+	var ids := PlayerData.owned_fertilizer_ids()
+	if ids.is_empty():
+		return false
+	_add_category_header(items_grid, "🧪 Fertilizer")
+	for id in ids:
+		var n := PlayerData.get_fertilizer_count(id)
+		var unit := PlayerData.get_fertilizer_sell_value(id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(_make_icon_btn(FertilizerData.get_icon_for_id(id)))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_lbl := Label.new()
+		name_lbl.text = FertilizerData.display_name_for_id(id)
+		name_lbl.add_theme_font_size_override("font_size", 14)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(name_lbl)
+		var cl := Label.new()
+		cl.text = "Owned: %s  |  Total Value: %s" % [PlayerData.format_number(n), PlayerData.format_coins(n * unit)]
+		cl.add_theme_font_size_override("font_size", 11)
+		cl.modulate = Color(1.0, 0.9, 0.5)
+		info.add_child(cl)
+		row.add_child(info)
+		var sell_btn := Button.new()
+		sell_btn.text = _sell_btn_text(_items_sell_qty(n), unit)
+		sell_btn.add_theme_font_size_override("font_size", 12)
+		sell_btn.custom_minimum_size = Vector2(64, 48)
+		sell_btn.pressed.connect(_on_sell_fertilizer.bind(id))
+		row.add_child(sell_btn)
+		items_grid.add_child(row)
+	return true
+
+
+func _on_sell_fertilizer(id: String) -> void:
+	var qty := _items_sell_qty(PlayerData.get_fertilizer_count(id))
+	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.fertilizer_key(id), qty):
+		return
+	if PlayerData.sell_fertilizer(id, qty):
+		_rebuild_items_tab()
+		_refresh_coins_label()
 
 
 func _on_buy_vase(tier: int) -> void:

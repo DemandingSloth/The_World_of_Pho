@@ -194,6 +194,8 @@ func sell_value(key: String) -> int:
 				return int(PlayerData.get_vessel_sell_value(int(id)) * PlayerData._jewelry_sell_mult())
 		"bouquet":
 			return Bouquets.sell_value(id)
+		"fertilizer":
+			return int(PlayerData.get_fertilizer_sell_value(id) * PlayerData._jewelry_sell_mult())
 	return base_value(key)
 
 ## Sell-back value of a horse (stat total × 50,000).

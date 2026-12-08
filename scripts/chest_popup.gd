@@ -215,8 +215,14 @@ func _show_rewards() -> void:
 	var prospectors_total: Dictionary = {}  ## gem_type -> count
 	var resources_total: Dictionary = {}  ## item_id -> count
 	var wonderstone_total: int = 0
+	var items_total: Dictionary = {}  ## item key (recipe / fertilizer / vessel) -> count
 	for reward in _rewards:
 		var rtype := str(reward.get("type", ""))
+		if rtype == "item":
+			var ik: String = str(reward.get("key", ""))
+			if ik != "":
+				items_total[ik] = items_total.get(ik, 0) + int(reward.get("quantity", 1))
+			continue
 		if rtype == "resource":
 			var rid: String = str(reward["item_id"])
 			resources_total[rid] = resources_total.get(rid, 0) + int(reward.get("quantity", 1))
@@ -246,7 +252,7 @@ func _show_rewards() -> void:
 			prospectors_total[pgt] = prospectors_total.get(pgt, 0) + int(reward.get("quantity", 1))
 		elif rtype == "gemstone":
 			var gt: String = reward["gem_type"]
-			gems_total[gt] = gems_total.get(gt, 0) + 1
+			gems_total[gt] = gems_total.get(gt, 0) + maxi(1, int(reward.get("quantity", 1)))
 
 	if coins_total > 0:
 		var coin_lbl := Label.new()
@@ -460,6 +466,37 @@ func _show_rewards() -> void:
 			item.add_child(name_lbl)
 			res_grid.add_child(item)
 		_reward_container.add_child(res_grid)
+
+	## Recipes, fertilizer bags and WonderVessels (any item key).
+	if items_total.size() > 0:
+		var items_grid := GridContainer.new()
+		items_grid.columns = 4
+		items_grid.add_theme_constant_override("h_separation", 8)
+		items_grid.add_theme_constant_override("v_separation", 8)
+		items_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		for ik in items_total:
+			var item := VBoxContainer.new()
+			item.add_theme_constant_override("separation", 2)
+			item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var it_tex := ItemKeyRegistry.get_texture(ik)
+			if it_tex:
+				var tex_rect := TextureRect.new()
+				tex_rect.texture = it_tex
+				tex_rect.custom_minimum_size = Vector2(40, 40)
+				tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				item.add_child(tex_rect)
+			var name_lbl := Label.new()
+			name_lbl.text = "%s x%s" % [ItemKeyRegistry.display_name(ik), PlayerData.format_number(items_total[ik])]
+			name_lbl.add_theme_font_size_override("font_size", 9)
+			name_lbl.add_theme_color_override("font_color", Color(0.8, 0.7, 1.0))
+			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_lbl.custom_minimum_size.x = 80
+			item.add_child(name_lbl)
+			items_grid.add_child(item)
+		_reward_container.add_child(items_grid)
 
 	## Ensure the OK button is visible (also revealed at the top as a safety net).
 	_reveal_ok_button()

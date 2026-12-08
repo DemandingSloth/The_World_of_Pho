@@ -2276,6 +2276,24 @@ func remove_fertilizer(bag_id: String, qty: int = 1, defer: bool = false) -> boo
 		data_changed.emit()
 	return true
 
+## Coins one bag sells for to the game (before jewelry bonus): 10 per suggested
+## token, i.e. Basic T1 = 500 … Ultra T10 = 15,000. Same value as net worth.
+func get_fertilizer_sell_value(bag_id: String) -> int:
+	return FertilizerData.suggested_tokens(bag_id) * 10
+
+## Sells `qty` bags to the game (Marketplace Items tab). Jewelry sell bonus
+## applies; XP = half the base value, like WonderVessels.
+func sell_fertilizer(bag_id: String, qty: int) -> bool:
+	if qty <= 0 or get_fertilizer_count(bag_id) < qty:
+		return false
+	fertilizer_bags[bag_id] = get_fertilizer_count(bag_id) - qty
+	if int(fertilizer_bags[bag_id]) <= 0:
+		fertilizer_bags.erase(bag_id)
+	var base_total := get_fertilizer_sell_value(bag_id) * qty
+	coins += int(base_total * _jewelry_sell_mult())
+	award_xp(base_total / 2)  ## handles save + level-up + data_changed
+	return true
+
 ## Owned bag ids, sorted by kind then tier.
 func owned_fertilizer_ids() -> Array[String]:
 	var out: Array[String] = []
@@ -5721,7 +5739,48 @@ func _generate_level_rewards_from_budget(budget: int, max_pieces: int = 999, che
 	if chest_level == 9 and randf() < 0.5:
 		rewards.append({"type": "material", "item_id": "wonderstone", "quantity": randi_range(1, 20)})
 
+	rewards.append_array(_chest_extras(chest_level))
+
 	return _cap_prospector_rewards(_apply_chest_multiplier(rewards))
+
+
+## Random chest extras: recipes, fertilizer bags and WonderVessels. Each rolls
+## on its own (10% on a Lv.1 chest up to 50% on Lv.10), so a chest has some,
+## all or none of them.
+func _chest_extras(chest_level: int) -> Array:
+	var cl := clampi(chest_level, 0, 9)
+	var chance := 0.10 + 0.40 * float(cl) / 9.0
+	var out: Array = []
+
+	## Recipes: 1–3 random food recipes.
+	if randf() < chance:
+		var rids := recipe_ids()
+		if not rids.is_empty():
+			for i in randi_range(1, 3):
+				out.append({"type": "item", "key": ItemKeyRegistry.item_key(rids[randi() % rids.size()]), "quantity": 1})
+
+	## Fertilizer: 1–3 bags of a random kind; tier = chest level (Lv.1 → tier 1).
+	if randf() < chance:
+		var kind := randi() % FertilizerData.KIND_IDS.size()
+		var bag := FertilizerData.bag_id(kind, mini(cl + 1, FertilizerData.MAX_TIER))
+		out.append({"type": "item", "key": ItemKeyRegistry.fertilizer_key(bag), "quantity": randi_range(1, 3)})
+
+	## WonderVessels (never multiplied): a Lv.N chest gives tiers 1..N, weighted
+	## toward the low tiers. Usually 1 vessel, 2 only 10% of the time.
+	if randf() < chance:
+		var max_tier := cl + 1
+		var n := 2 if randf() < 0.10 else 1
+		for i in n:
+			var total := max_tier * (max_tier + 1) / 2
+			var roll := randi() % total
+			var tier := 1
+			for t in range(1, max_tier + 1):
+				roll -= max_tier - t + 1
+				if roll < 0:
+					tier = t
+					break
+			out.append({"type": "item", "key": ItemKeyRegistry.vessel_key(tier), "quantity": 1})
+	return out
 
 
 ## Prospectors need housing: a chest never gives more prospectors than you have
@@ -5769,19 +5828,50 @@ func _scale_amount(amount: int, mult: float) -> int:
 	return whole
 
 
-## Scales every chest reward by get_chest_reward_multiplier().
-## Coins/seeds/WonderStones/resources/saplings have their amounts scaled; tiles
-## and gems (one entry per item) are repeated. Prospectors are NOT scaled; they
-## get the flat get_chest_prospector_bonus() added instead.
+## Total prestige levels bought across every upgrade track.
+func total_prestige_levels() -> int:
+	var n := 0
+	for id in prestige_levels:
+		n += maxi(0, int(prestige_levels[id]))
+	return n
+
+## Chest prestige multipliers: coins ×(1 + prestige levels); everything else
+## that scales gets ×(1 + prestige levels / 2), never below 1.
+func get_chest_prestige_coin_mult() -> float:
+	return 1.0 + float(total_prestige_levels())
+
+func get_chest_prestige_item_mult() -> float:
+	return maxf(1.0, 1.0 + float(total_prestige_levels()) / 2.0)
+
+
+## Scales every chest reward by get_chest_reward_multiplier() (level) and the
+## prestige multipliers above. Coins get the level × prestige-coin multiplier.
+## Seeds/resources/saplings/recipes/fertilizer have their amounts scaled, and
+## tiles and gems (one entry per item) are repeated, by level × prestige-item.
+## WonderStones only get the level multiplier. WonderVessels are never scaled.
+## Prospectors are NOT scaled; they get the flat get_chest_prospector_bonus().
 func _apply_chest_multiplier(rewards: Array) -> Array:
-	var mult: float = get_chest_reward_multiplier()
-	if mult <= 1.0:
+	var level_mult: float = get_chest_reward_multiplier()
+	var coin_mult: float = level_mult * get_chest_prestige_coin_mult()
+	var mult: float = level_mult * get_chest_prestige_item_mult()
+	if coin_mult <= 1.0 and mult <= 1.0:
 		return rewards
 	var out: Array = []
 	for r in rewards:
 		if r is Dictionary and str(r.get("type", "")) == "coins":
-			r["amount"] = int(round(float(r["amount"]) * mult))
+			r["amount"] = int(round(float(r["amount"]) * coin_mult))
 			out.append(r)
+		elif r is Dictionary and str(r.get("type", "")) == "item" \
+				and str(r.get("key", "")).begins_with("%s:" % ItemKeyRegistry.CAT_VESSEL):
+			out.append(r)
+		elif r is Dictionary and str(r.get("type", "")) == "material":
+			r["quantity"] = _scale_amount(int(r.get("quantity", 1)), level_mult)
+			if int(r["quantity"]) > 0:
+				out.append(r)
+		elif r is Dictionary and str(r.get("type", "")) == "item":
+			r["quantity"] = _scale_amount(int(r.get("quantity", 1)), mult)
+			if int(r["quantity"]) > 0:
+				out.append(r)
 		elif r is Dictionary and str(r.get("type", "")) == "prospector":
 			## Prospectors are EXEMPT from the chest multiplier (too valuable to
 			## scale). They get a small ADDITIVE bonus instead (see below).
@@ -5791,8 +5881,13 @@ func _apply_chest_multiplier(rewards: Array) -> Array:
 			r["quantity"] = _scale_amount(int(r.get("quantity", 1)), mult)
 			if int(r["quantity"]) > 0:
 				out.append(r)
+		elif r is Dictionary and r.has("gem_type"):
+			## Gem entry: one entry with a quantity (each add saves, so don't repeat).
+			r["quantity"] = _scale_amount(int(r.get("quantity", 1)), mult)
+			if int(r["quantity"]) > 0:
+				out.append(r)
 		else:
-			## Tile (enum int) or gem entry: repeat it.
+			## Tile (enum int): repeat it.
 			var copies: int = _scale_amount(1, mult)
 			for i in copies:
 				out.append(r.duplicate() if r is Dictionary else r)
@@ -5913,9 +6008,13 @@ func _add_reward_pieces(rewards: Array) -> void:
 			## Resource item reward (wood/ore/bar...).
 			add_item(str(reward.get("item_id", "")), int(reward.get("quantity", 1)), true)
 			continue
+		if reward is Dictionary and reward.get("type", "") == "item":
+			## Item-key reward: recipe (item:), fertilizer bag, WonderVessel.
+			market_add_owned(str(reward.get("key", "")), int(reward.get("quantity", 1)))
+			continue
 		if reward is Dictionary and reward.has("gem_type"):
 			## Gemstone reward — route through add_gemstones so MissionBoard is notified
-			add_gemstones(str(reward["gem_type"]), 1)
+			add_gemstones(str(reward["gem_type"]), maxi(1, int(reward.get("quantity", 1))))
 			continue
 		## Piece reward (raw Piece.Type enum value)
 		var piece_type = reward
