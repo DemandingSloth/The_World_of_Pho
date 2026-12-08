@@ -63,18 +63,23 @@ func enter(_params: Dictionary = {}) -> void:
 
 	## Hide BOTH panels (show only the loading label) until the refresh resolves,
 	## so the Create panel can't flash during the await for a stale/slow state.
+	print("[GuildsScreen] enter: starting refresh_all()")
 	_show_loading(true)
-	await GuildManager.refresh_all()
+	var res := await GuildManager.refresh_all()
+	print("[GuildsScreen] enter: refresh_all() finished -> ok=%s, in_guild=%s, err=%s" % [
+		res.get("ok", false), GuildManager.is_in_guild(), res.get("error", "")])
 
 	## Membership may have resolved to "in a guild" after the refresh (e.g. the
 	## cache was empty on entry). Jump to the detail screen rather than showing
 	## the lobby + Create button for a frame.
 	if GuildManager.is_in_guild():
+		print("[GuildsScreen] enter: navigating to guild_detail")
 		_get_navigator().navigate_to("guild_detail")
 		return
 
 	_show_loading(false)
 	_refresh_ui()
+	print("[GuildsScreen] enter: UI refreshed (not in guild)")
 
 
 func exit() -> void:
