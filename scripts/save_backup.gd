@@ -271,8 +271,14 @@ static func upload_cloud_backup() -> Dictionary:
 	var payload := export_code()
 	if payload == "":
 		return {"ok": false, "error": "Nothing to export yet."}
+	var body := {"p_payload": payload}
+	var tree := Engine.get_main_loop() as SceneTree
+	var market := tree.root.get_node_or_null("MarketplaceAccount") if tree and tree.root else null
+	if market != null:
+		body["p_account_id"] = str(market.account_id)
+		body["p_username"] = str(market.username)
 	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/upload_save_backup", {"p_payload": payload})
+		"POST", "/rest/v1/rpc/upload_save_backup", body)
 	if not res.get("ok", false):
 		return {"ok": false, "error": str(res.get("error", "Cloud upload failed."))}
 	var data = res.get("data", {})

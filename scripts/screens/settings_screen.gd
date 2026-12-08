@@ -72,17 +72,6 @@ static func show_popup(host: Node) -> void:
 		error_lbl.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
 	)
 
-	## Restore an online account with a recovery code (lost phone / reinstall).
-	var account_restore_btn := Button.new()
-	account_restore_btn.text = "🔑 Restore Account (recovery code)"
-	account_restore_btn.add_theme_font_size_override("font_size", 12)
-	account_restore_btn.custom_minimum_size.y = 36
-	account_restore_btn.pressed.connect(func():
-		HomeScreen.show_restore_account_popup(host, func(_name: String):
-			if is_instance_valid(current_lbl):
-				current_lbl.text = "Current Name: %s" % PlayerData.player_name))
-	vbox_settings.add_child(account_restore_btn)
-
 	## Pick which 5 screens fill the hotbar after Home.
 	var hotbar_btn := Button.new()
 	hotbar_btn.text = "🔧 Customise Hotbar"

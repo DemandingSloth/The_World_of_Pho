@@ -3,6 +3,8 @@
 
 CREATE TABLE IF NOT EXISTS public.save_backups (
     code       text PRIMARY KEY,
+    account_id text,
+    username   text,
     payload    text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -11,7 +13,11 @@ ALTER TABLE public.save_backups ENABLE ROW LEVEL SECURITY;
 
 -- No direct table access; all reads/writes go through SECURITY DEFINER RPCs.
 
-CREATE OR REPLACE FUNCTION public.upload_save_backup(p_payload text)
+CREATE OR REPLACE FUNCTION public.upload_save_backup(
+    p_payload    text,
+    p_account_id text DEFAULT NULL,
+    p_username   text DEFAULT NULL
+)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -44,8 +50,8 @@ BEGIN
         v_code := 'PHO-' || v_part1 || '-' || v_part2;
 
         BEGIN
-            INSERT INTO public.save_backups (code, payload)
-            VALUES (v_code, p_payload);
+            INSERT INTO public.save_backups (code, account_id, username, payload)
+            VALUES (v_code, NULLIF(trim(coalesce(p_account_id, '')), ''), NULLIF(trim(coalesce(p_username, '')), ''), p_payload);
             EXIT;
         EXCEPTION WHEN unique_violation THEN
             -- Retry with a new random code.
@@ -83,7 +89,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.upload_save_backup(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.upload_save_backup(text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.download_save_backup(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.upload_save_backup(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.upload_save_backup(text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.download_save_backup(text) TO anon, authenticated;
