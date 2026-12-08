@@ -23,18 +23,20 @@ func fetch(path: String) -> Resource:
 		resource_failed.emit(path)
 		return null
 
-	# Fallback if threaded loading isn't available or fails to queue
-	var err := ResourceLoader.load_threaded_request(path)
-	if err != OK:
-		var res := ResourceLoader.load(path)
-		if res != null:
-			_cache[path] = res
-			resource_ready.emit(path, res)
-		else:
-			resource_failed.emit(path)
-		return res
-
-	_inflight[path] = true
+	# Only queue a new threaded request if one isn't already inflight from prefetch()
+	if not _inflight.has(path):
+		var err := ResourceLoader.load_threaded_request(path)
+		if err != OK:
+			push_error("LazyLoader.fetch: load_threaded_request failed for '%s' (err=%d: %s); falling back to sync load()" % [path, err, error_string(err)])
+			var res := ResourceLoader.load(path)
+			if res != null:
+				_cache[path] = res
+				resource_ready.emit(path, res)
+			else:
+				push_error("LazyLoader.fetch: sync ResourceLoader.load() also returned null for '%s'" % path)
+				resource_failed.emit(path)
+			return res
+		_inflight[path] = true
 
 	while true:
 		var status := ResourceLoader.load_threaded_get_status(path)
@@ -48,7 +50,7 @@ func fetch(path: String) -> Resource:
 				return res
 			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				_inflight.erase(path)
-				push_error("LazyLoader: threaded load failed -> %s" % path)
+				push_error("LazyLoader.fetch: threaded load failed for '%s' (status=%d)" % [path, status])
 				resource_failed.emit(path)
 				return null
 		await get_tree().process_frame
@@ -61,9 +63,13 @@ func prefetch(path: String) -> void:
 	if path.is_empty() or _cache.has(path) or _inflight.has(path):
 		return
 	if not ResourceLoader.exists(path):
+		push_warning("LazyLoader.prefetch: path does not exist -> '%s'" % path)
 		return
-	if ResourceLoader.load_threaded_request(path) == OK:
+	var err := ResourceLoader.load_threaded_request(path)
+	if err == OK:
 		_inflight[path] = true
+	else:
+		push_error("LazyLoader.prefetch: load_threaded_request failed for '%s' (err=%d: %s)" % [path, err, error_string(err)])
 
 func is_cached(path: String) -> bool:
 	return _cache.has(path) and is_instance_valid(_cache[path])

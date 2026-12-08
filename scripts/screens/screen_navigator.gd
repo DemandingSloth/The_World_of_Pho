@@ -161,6 +161,7 @@ func _ready() -> void:
 func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 	# Queue if a transition is already active (Req 2.8)
 	if _is_transitioning:
+		print("[ScreenNavigator] Transition already in progress; queuing '%s' (queue size: %d)" % [screen_name, _transition_queue.size() + 1])
 		_transition_queue.append({"screen_name": screen_name, "params": params})
 		return
 
@@ -172,6 +173,23 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 		screen_name = "home"
 
 	# Step 1: Exit current screen and save data (Req 10.1, 9.6)
+	# Step 1: Load the screen scene first (Req 2.7 — stay on current screen if load fails)
+	var scene: PackedScene = _load_screen(screen_name)
+	if scene == null:
+		push_error("ScreenNavigator: Failed to load scene for '%s'. Staying on current screen." % screen_name)
+		_is_transitioning = false
+		_process_queue()
+		return
+
+	# Step 2: Instantiate before removing current screen
+	var instance: BaseScreen = scene.instantiate() as BaseScreen
+	if instance == null:
+		push_error("ScreenNavigator: Instantiated scene for '%s' is not a BaseScreen." % screen_name)
+		_is_transitioning = false
+		_process_queue()
+		return
+
+	# Step 3: Exit and remove current screen if one exists (Req 2.5, 2.6)
 	var current := get_current_screen()
 	if current != null:
 		current.exit()
@@ -179,24 +197,8 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 		screen_container.remove_child(current)
 		current.queue_free()
 
-	# Step 2: Push onto navigation stack via AndroidLifecycleManager (Req 2.3)
+	# Step 4: Push onto navigation stack via AndroidLifecycleManager (Req 2.3)
 	AndroidLifecycleManager.push_screen(screen_name)
-
-	# Step 3: Load the screen scene (Req 2.7 — handle load failures)
-	var scene: PackedScene = await _load_screen(screen_name)
-	if scene == null:
-		push_error("ScreenNavigator: Failed to load scene for '%s'. Staying on current screen." % screen_name)
-		_is_transitioning = false
-		_process_queue()
-		return
-
-	# Step 4: Instantiate and add to container (Req 2.1, 2.2, 10.3)
-	var instance: BaseScreen = scene.instantiate() as BaseScreen
-	if instance == null:
-		push_error("ScreenNavigator: Instantiated scene for '%s' is not a BaseScreen." % screen_name)
-		_is_transitioning = false
-		_process_queue()
-		return
 
 	screen_container.add_child(instance)
 
@@ -216,7 +218,7 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 
 	# Step 7: Update top bar and background
 	_update_top_bar(instance)
-	await _update_background(instance)
+	_update_background(instance)
 	_prefetch_likely_next(instance.get_screen_name())
 
 	# Step 8: Emit signal and finish transition
@@ -262,7 +264,7 @@ func navigate_back() -> void:
 		current.queue_free()
 
 	# Load and instantiate the target screen (Req 2.7)
-	var scene: PackedScene = await _load_screen(target_screen)
+	var scene: PackedScene = _load_screen(target_screen)
 	if scene == null:
 		push_error("ScreenNavigator: Failed to load scene for back navigation to '%s'." % target_screen)
 		_is_transitioning = false
@@ -296,7 +298,7 @@ func navigate_back() -> void:
 
 	# Update top bar and background
 	_update_top_bar(instance)
-	await _update_background(instance)
+	_update_background(instance)
 	_prefetch_likely_next(instance.get_screen_name())
 
 	screen_changed.emit(target_screen)
@@ -335,7 +337,7 @@ func _load_screen(screen_name: String) -> PackedScene:
 	if path == "":
 		return null
 
-	var scene: PackedScene = await LazyLoader.fetch(path) as PackedScene
+	var scene: PackedScene = load(path) as PackedScene
 	return scene
 
 
@@ -394,7 +396,7 @@ func _update_background(screen: BaseScreen) -> void:
 		if background.has_meta("default_texture"):
 			background.texture = background.get_meta("default_texture")
 	else:
-		var tex: Texture2D = await LazyLoader.fetch(override_path) as Texture2D
+		var tex: Texture2D = load(override_path) as Texture2D
 		if tex != null:
 			# Store default texture on first override if not already stored
 			if not background.has_meta("default_texture"):
