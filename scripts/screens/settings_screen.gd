@@ -284,10 +284,19 @@ static func show_popup(host: Node) -> void:
 		Achievements.save_data()
 		await host.get_tree().process_frame
 
-		backup_msg.text = "⏳ Generating code…"
+		backup_msg.text = "⏳ Creating backup…"
 		await host.get_tree().process_frame
 
-		## Now do the expensive encode (file reads + SHA-256 + JSON + Base64).
+		if SaveBackup.is_cloud_available():
+			var cloud_res: Dictionary = await SaveBackup.upload_cloud_backup()
+			if cloud_res.get("ok", false):
+				export_btn.disabled = false
+				backup_field.text = str(cloud_res.get("code", ""))
+				backup_msg.text = "✅ Cloud backup ready — save this short code."
+				backup_msg.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+				return
+
+		## Fallback to offline compressed code when cloud is unavailable.
 		var code := SaveBackup.export_code()
 		export_btn.disabled = false
 		if code == "":
@@ -295,7 +304,7 @@ static func show_popup(host: Node) -> void:
 			backup_msg.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 			return
 		backup_field.text = code
-		backup_msg.text = "✅ Backup code ready — copy and keep it safe."
+		backup_msg.text = "✅ Offline backup code ready — copy and keep it safe."
 		backup_msg.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
 	)
 
@@ -490,7 +499,19 @@ static func _on_delete_all_confirmed(backup_msg: Label, warn2: ConfirmationDialo
 ## Handles the confirmed "Restore" action. Receives references explicitly via
 ## bind() so it doesn't depend on lambda capture of the settings locals.
 static func _on_restore_confirmed(code: String, backup_msg: Label, confirm: ConfirmationDialog) -> void:
-	var err := SaveBackup.import_code(code)
+	if is_instance_valid(confirm):
+		confirm.queue_free()
+	var err := ""
+	if SaveBackup.is_short_cloud_code(code):
+		if is_instance_valid(backup_msg):
+			backup_msg.text = "⏳ Downloading cloud backup…"
+			backup_msg.add_theme_color_override("font_color", Color(0.9, 0.9, 0.6))
+		var res: Dictionary = await SaveBackup.download_cloud_backup(code)
+		if not res.get("ok", false):
+			err = str(res.get("error", "Cloud restore failed."))
+	else:
+		err = SaveBackup.import_code(code)
+
 	if is_instance_valid(backup_msg):
 		if err != "":
 			backup_msg.text = err
@@ -501,8 +522,6 @@ static func _on_restore_confirmed(code: String, backup_msg: Label, confirm: Conf
 	if err == "":
 		SaveBackup.reload_all_autoloads()
 		PlayerData.data_changed.emit()
-	if is_instance_valid(confirm):
-		confirm.queue_free()
 
 
 static func _show_cash_stash_popup(host: Node, cheat_input: LineEdit, cheat_msg: Label) -> void:

@@ -96,3 +96,5 @@ android/build/*
 
 AGENTS.md
 .rumdl_cache/
+mise.toml
+config.jsonc
