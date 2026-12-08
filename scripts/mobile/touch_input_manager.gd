@@ -42,6 +42,46 @@ func _ready() -> void:
 		integration.set_script(integration_script)
 		add_child(integration)
 
+	if get_tree() and not get_tree().node_added.is_connected(_on_tree_node_added):
+		get_tree().node_added.connect(_on_tree_node_added)
+
+
+## Ensures LineEdit/TextEdit controls anywhere in the tree (including inside
+## ScrollContainers and Window popups) reliably grab focus on tap.
+func _on_tree_node_added(node: Node) -> void:
+	if node is ScrollContainer:
+		var scroll := node as ScrollContainer
+		if scroll.mouse_filter == Control.MOUSE_FILTER_STOP:
+			scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	elif node is LineEdit or node is TextEdit:
+		(node as Control).focus_mode = Control.FOCUS_ALL
+		(node as Control).set_focus_behavior_recursive(Control.FOCUS_BEHAVIOR_ENABLED)
+		var cb := _on_text_input_gui_input.bind(node)
+		if not (node as Control).gui_input.is_connected(cb):
+			(node as Control).gui_input.connect(cb)
+
+
+func _on_text_input_gui_input(event: InputEvent, control: Control) -> void:
+	var is_press := (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) \
+		or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)
+	if not is_press:
+		return
+	var is_editable := false
+	if control is LineEdit:
+		is_editable = (control as LineEdit).editable
+	elif control is TextEdit:
+		is_editable = (control as TextEdit).editable
+	if not is_editable:
+		return
+	control.focus_mode = Control.FOCUS_ALL
+	control.set_focus_behavior_recursive(Control.FOCUS_BEHAVIOR_ENABLED)
+	if not control.has_focus():
+		control.grab_focus()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		var current_text := (control as LineEdit).text if control is LineEdit else (control as TextEdit).text
+		DisplayServer.virtual_keyboard_show(current_text)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:

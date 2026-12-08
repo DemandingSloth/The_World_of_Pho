@@ -313,31 +313,9 @@ func _on_settings_pressed() -> void:
 
 
 func _show_settings_popup() -> void:
-	var popup := Window.new()
-	popup.title = "Settings"
-	popup.size = Vector2i(380, 560)
-	popup.unresizable = true
-	popup.always_on_top = true
-
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	popup.add_child(panel)
-
-	## Scrollable body so the settings list can grow without overflowing the window.
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-
 	var vbox_settings := VBoxContainer.new()
 	vbox_settings.add_theme_constant_override("separation", 10)
 	vbox_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(vbox_settings)
-
-	var title_lbl := Label.new()
-	title_lbl.text = "Settings"
-	title_lbl.add_theme_font_size_override("font_size", 16)
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox_settings.add_child(title_lbl)
 
 	# Current name display
 	var current_lbl := Label.new()
@@ -401,7 +379,6 @@ func _show_settings_popup() -> void:
 		error_lbl.text = "Name changed!"
 		error_lbl.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
 	)
-	popup.close_requested.connect(popup.queue_free)
 
 	## Restore an online account with a recovery code (lost phone / reinstall).
 	var account_restore_btn := Button.new()
@@ -419,7 +396,7 @@ func _show_settings_popup() -> void:
 	hotbar_btn.text = "🔧 Customise Hotbar"
 	hotbar_btn.add_theme_font_size_override("font_size", 12)
 	hotbar_btn.custom_minimum_size.y = 36
-	hotbar_btn.pressed.connect(func(): HotbarConfig.open_picker(popup))
+	hotbar_btn.pressed.connect(func(): HotbarConfig.open_picker(self))
 	vbox_settings.add_child(hotbar_btn)
 
 	# ── Notifications Section ────────────────────────────────────────
@@ -525,7 +502,6 @@ func _show_settings_popup() -> void:
 	var backup_hint := Label.new()
 	backup_hint.text = "Export a code to save your progress. Paste a code and Restore to load it (overwrites current progress)."
 	backup_hint.add_theme_font_size_override("font_size", 10)
-	backup_hint.add_theme_color_override("font_color", Color.BLACK)
 	backup_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	backup_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox_settings.add_child(backup_hint)
@@ -695,8 +671,7 @@ func _show_settings_popup() -> void:
 	delete_btn.pressed.connect(_on_delete_all_pressed.bind(backup_msg))
 	vbox_settings.add_child(delete_btn)
 
-	add_child(popup)
-	popup.popup_centered()
+	ModalHelper.show_modal(self, "Settings", vbox_settings, Vector2(380, 560))
 
 
 ## Applies cream-on-dark styling to a dialog so its text is legible on the

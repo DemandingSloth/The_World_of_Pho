@@ -1145,7 +1145,8 @@ func _on_price_history_pressed(item_key: String) -> void:
 	box.add_child(status)
 
 	var chart_script := await LazyLoader.fetch(PRICE_CHART_PATH) as GDScript
-	if chart_script == null:
+	if not is_instance_valid(self) or chart_script == null:
+		dialog.queue_free()
 		return
 	var chart: Control = chart_script.new()
 	chart.custom_minimum_size = Vector2(320, 180)
