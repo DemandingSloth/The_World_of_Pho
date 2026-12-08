@@ -86,11 +86,11 @@ theme_override_constants/margin_bottom = 6
 
 [node name="OuterVBox" type="VBoxContainer" parent="MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="InfoSection" type="VBoxContainer" parent="MarginContainer/OuterVBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="GuildName" type="Label" parent="MarginContainer/OuterVBox/InfoSection"]
 layout_mode = 2
@@ -277,7 +277,7 @@ theme_override_constants/separation = 0
 [node name="MissionsPanel" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="MissionsTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
 theme_override_colors/font_color = Color(1, 1, 1, 1)
@@ -297,7 +297,7 @@ text = "No active guild missions."
 [node name="MissionsList" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="UpgradesPanel" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox"]
 visible = false

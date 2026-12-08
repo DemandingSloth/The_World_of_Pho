@@ -14,6 +14,8 @@ config/name="Battle System"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+boot_splash/image="res://Assets/splash.png"
+boot_splash/stretch_mode=3
 
 [autoload]
 

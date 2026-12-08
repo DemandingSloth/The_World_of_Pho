@@ -565,7 +565,7 @@ func _default_deposit_qty_text(owned: int, remaining: int) -> String:
 func _make_mission_card(m: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 3)
 	card.add_child(vb)
 
 	var header := HBoxContainer.new()
@@ -602,7 +602,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 		title.text = "Deposit %d %s" % [tgt, crop_name]
 	else:
 		title.text = bkey.replace("_", " ").capitalize()
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", 12)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
 	header.add_child(title)
@@ -620,7 +620,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 	bar.max_value = max(target, 1)
 	bar.value     = progress
 	bar.show_percentage = false
-	bar.custom_minimum_size.y = 14
+	bar.custom_minimum_size.y = 10
 	vb.add_child(bar)
 
 	var prog_lbl := Label.new()
@@ -641,23 +641,29 @@ func _make_mission_card(m: Dictionary) -> Control:
 
 	var tokens: int  = int(m.get("reward_tokens", 0))
 	var pts: int     = int(m.get("reward_upgrade_points", 0))
-	if tokens > 0 or pts > 0:
-		var reward_lbl := Label.new()
-		reward_lbl.text = "Reward: %s tokens  +%d upgrade pts" % [PlayerData.format_number(tokens), pts]
-		reward_lbl.add_theme_font_size_override("font_size", 10)
-		reward_lbl.add_theme_color_override("font_color", Color(0.55, 0.35, 0.0))
-		vb.add_child(reward_lbl)
-
 	var expires_at := float(m.get("expires_at", 0.0))
 	var now_ts     := TrustedClock.now()
 	var remaining  := expires_at - now_ts
-	if remaining > 0:
-		var timer_lbl := Label.new()
-		timer_lbl.text = "⌛ Expires in: %s" % FormatUtils.format_duration(remaining)
-		timer_lbl.add_theme_font_size_override("font_size", 10)
-		timer_lbl.add_theme_color_override("font_color",
-			Color(0.7, 0.1, 0.0) if remaining < 3600.0 else Color(0.15, 0.15, 0.15))
-		vb.add_child(timer_lbl)
+	if tokens > 0 or pts > 0 or remaining > 0:
+		var meta_row := HBoxContainer.new()
+		meta_row.add_theme_constant_override("separation", 6)
+		vb.add_child(meta_row)
+
+		if tokens > 0 or pts > 0:
+			var reward_lbl := Label.new()
+			reward_lbl.text = "Reward: %s tokens  +%d pts" % [PlayerData.format_number(tokens), pts]
+			reward_lbl.add_theme_font_size_override("font_size", 10)
+			reward_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			reward_lbl.add_theme_color_override("font_color", Color(0.55, 0.35, 0.0))
+			meta_row.add_child(reward_lbl)
+
+		if remaining > 0:
+			var timer_lbl := Label.new()
+			timer_lbl.text = "⌛ %s" % FormatUtils.format_duration(remaining)
+			timer_lbl.add_theme_font_size_override("font_size", 10)
+			timer_lbl.add_theme_color_override("font_color",
+				Color(0.7, 0.1, 0.0) if remaining < 3600.0 else Color(0.15, 0.15, 0.15))
+			meta_row.add_child(timer_lbl)
 
 	var status := str(m.get("status", "active"))
 	if status == "completed":
@@ -874,7 +880,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 		else:
 			reroll_btn.text = "🔄 Reroll (%d pt%s)" % [next_cost, "" if next_cost == 1 else "s"]
 		reroll_btn.add_theme_font_size_override("font_size", 10)
-		reroll_btn.custom_minimum_size = Vector2(0, 32)
+		reroll_btn.custom_minimum_size = Vector2(0, 24)
 		## Only the leader may reroll; and they must afford the next cost.
 		reroll_btn.disabled = (not is_leader) or mission_id.is_empty() or (next_cost > guild_pts)
 		if not is_leader:
@@ -882,11 +888,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 		reroll_btn.pressed.connect(_on_guild_reroll_pressed.bind(mission_id, reroll_btn))
 		vb.add_child(reroll_btn)
 
-	var sep := HSeparator.new()
-	var wrapper := VBoxContainer.new()
-	wrapper.add_child(card)
-	wrapper.add_child(sep)
-	return wrapper
+	return card
 
 
 # ── Mining deposit helpers ───────────────────────────────────────
