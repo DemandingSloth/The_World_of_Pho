@@ -95,3 +95,4 @@ ehthumbs.db
 android/build/*
 
 AGENTS.md
+.rumdl_cache/
