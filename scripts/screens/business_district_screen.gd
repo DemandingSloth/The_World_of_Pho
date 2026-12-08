@@ -504,7 +504,7 @@ func _show_business_preview(slot: int, shop_id: String, dropdown: OptionButton) 
 	var tex_path := str(def.get("sprite", ""))
 	if tex_path != "" and ResourceLoader.exists(tex_path):
 		var img_rect := TextureRect.new()
-		img_rect.texture = load(tex_path)
+		img_rect.texture = await LazyLoader.fetch(tex_path) as Texture2D
 		img_rect.custom_minimum_size = Vector2(96, 96)
 		img_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		img_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -266,7 +266,7 @@ func _build_gem_rows(dark: Color) -> void:
 		icon.custom_minimum_size = Vector2(28, 28)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture = load("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type)
+		icon.texture = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type) as Texture2D
 		row.add_child(icon)
 
 		var name_lbl := Label.new()
@@ -499,7 +499,7 @@ func _refresh_saw_queue_rows() -> void:
 	for g in groups:
 		var gem_type: String = str(g["type"])
 		var count: int = int(g["count"])
-		var icon_tex: Texture2D = load("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type)
+		var icon_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type) as Texture2D
 		_saw_queue_rows.add_child(_make_queue_row(
 			icon_tex, "%s ×%d" % [str(gem_type).replace("_", " ").capitalize(), count],
 			_on_remove_saw_group.bind(gem_type)))

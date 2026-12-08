@@ -127,7 +127,7 @@ func _build_ui() -> void:
 	_shovel_btn.toggle_mode = true
 	_shovel_btn.toggled.connect(_on_shovel_toggled)
 	_shovel_btn.tooltip_text = "Shovel: remove tree (leaves a stump)"
-	var shovel_tex: Texture2D = load("res://Assets/Shovel.png")
+	var shovel_tex: Texture2D = await LazyLoader.fetch("res://Assets/Shovel.png") as Texture2D
 	if shovel_tex:
 		var shovel_icon := TextureRect.new()
 		shovel_icon.texture = shovel_tex
@@ -526,7 +526,7 @@ func _rebuild_grid() -> void:
 
 func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	var cell = Orchard.grid[row][col]
-	var farmland_tex: Texture2D = load("res://Assets/Plants/farmland.png")
+	var farmland_tex: Texture2D = await LazyLoader.fetch("res://Assets/Plants/farmland.png") as Texture2D
 
 	btn.text = ""
 

@@ -116,7 +116,7 @@ func _build_panel(title: String, desc: String, icon_path: String) -> void:
 	_panel.add_child(hbox)
 
 	if icon_path != "":
-		var icon_tex: Texture2D = load(icon_path)
+		var icon_tex: Texture2D = await LazyLoader.fetch(icon_path) as Texture2D
 		if icon_tex:
 			var icon := TextureRect.new()
 			icon.texture = icon_tex

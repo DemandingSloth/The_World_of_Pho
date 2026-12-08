@@ -82,9 +82,13 @@ func enter(params: Dictionary = {}) -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 
 	# Load pan textures
-	_pan_empty_tex = load("res://Assets/GoldPanning/Panning Pan/pan_empty.png") as Texture2D
-	_pan_half_tex = load("res://Assets/GoldPanning/Panning Pan/pan_half.png") as Texture2D
-	_pan_full_tex = load("res://Assets/GoldPanning/Panning Pan/pan_full.png") as Texture2D
+	_pan_empty_tex = await LazyLoader.fetch("res://Assets/GoldPanning/Panning Pan/pan_empty.png") as Texture2D
+	_pan_half_tex = await LazyLoader.fetch("res://Assets/GoldPanning/Panning Pan/pan_half.png") as Texture2D
+	_pan_full_tex = await LazyLoader.fetch("res://Assets/GoldPanning/Panning Pan/pan_full.png") as Texture2D
+
+	# Prefetch sifter particle textures in the background
+	LazyLoader.prefetch("res://Assets/GoldPanning/silt.png")
+	LazyLoader.prefetch("res://Assets/GoldPanning/sand.png")
 
 	# Show panning phase UI
 	pan_sprite.visible = true
@@ -93,8 +97,8 @@ func enter(params: Dictionary = {}) -> void:
 
 	# ── River animation setup (Req 2.1) ──────────────────────────
 	_river_textures = [
-		load("res://Assets/GoldPanning/water_1.png") as Texture2D,
-		load("res://Assets/GoldPanning/water_2.png") as Texture2D,
+		await LazyLoader.fetch("res://Assets/GoldPanning/water_1.png") as Texture2D,
+		await LazyLoader.fetch("res://Assets/GoldPanning/water_2.png") as Texture2D,
 	]
 	_river_frame = 0
 	river_background.texture = _river_textures[_river_frame]
@@ -691,14 +695,14 @@ func _render_sifter_contents() -> void:
 	var floor_y: float = inset_y + inner_h - 20.0  # Bottom edge of barrel interior
 
 	# Load particle textures
-	var silt_tex: Texture2D = load("res://Assets/GoldPanning/silt.png") as Texture2D
-	var sand_tex: Texture2D = load("res://Assets/GoldPanning/sand.png") as Texture2D
+	var silt_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/silt.png") as Texture2D
+	var sand_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/sand.png") as Texture2D
 
 	# ── Collectibles at lowest z-order (covered by silt/sand above) ──
 	for i in range(collectibles.size()):
 		var gem_data: Dictionary = collectibles[i]
 		var gem_type: String = gem_data.get("gem_type", "gold")
-		var gem_tex: Texture2D = load("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type) as Texture2D
+		var gem_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % gem_type) as Texture2D
 
 		var gem_node := TextureRect.new()
 		gem_node.texture = gem_tex

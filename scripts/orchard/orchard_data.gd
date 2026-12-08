@@ -176,7 +176,7 @@ var _fruit_atlas_cache: Dictionary = {}  ## index -> AtlasTexture
 ## ── Lifecycle ──────────────────────────────────────────────────
 
 func _ready() -> void:
-	load_data()
+	LazyLoader.schedule_deferred("Orchard", load_data)
 	## Periodic sapling shop refresh check
 	var shop_timer := Timer.new()
 	shop_timer.wait_time = 60.0
@@ -191,9 +191,10 @@ func _notification(what: int) -> void:
 
 
 func _load_textures() -> void:
-	_trees_sheet = load(TREES_SHEET_PATH)
-	_fruit_sheet = load(FRUIT_SHEET_PATH)
-	_stump_texture = load(STUMP_PATH)
+	_trees_sheet = await LazyLoader.fetch(TREES_SHEET_PATH) as Texture2D
+	_fruit_sheet = await LazyLoader.fetch(FRUIT_SHEET_PATH) as Texture2D
+	_stump_texture = await LazyLoader.fetch(STUMP_PATH) as Texture2D
+	LazyLoader.prefetch(CONIFER_SHEET_PATH)
 
 
 ## ── Public API: Textures ───────────────────────────────────────
@@ -624,6 +625,7 @@ func get_stage_daily_rate(stage: int) -> int:
 
 ## Returns total unharvested fruit available on this tree
 func get_available_fruit(row: int, col: int) -> int:
+	LazyLoader.ensure_initialized("Orchard", load_data)
 	if row < 0 or row >= orchard_rows or col < 0 or col >= orchard_cols:
 		return 0
 	var cell = grid[row][col]

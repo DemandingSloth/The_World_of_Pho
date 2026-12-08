@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+LazyLoader="*res://scripts/lazy_loader.gd"
 EmojiFontFallback="*res://scripts/ui/emoji_font_fallback.gd"
 TrustedClock="*res://scripts/trusted_clock.gd"
 PieceSprites="*res://scripts/piece_sprites.gd"

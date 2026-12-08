@@ -183,7 +183,7 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 	AndroidLifecycleManager.push_screen(screen_name)
 
 	# Step 3: Load the screen scene (Req 2.7 — handle load failures)
-	var scene: PackedScene = _load_screen(screen_name)
+	var scene: PackedScene = await _load_screen(screen_name)
 	if scene == null:
 		push_error("ScreenNavigator: Failed to load scene for '%s'. Staying on current screen." % screen_name)
 		_is_transitioning = false
@@ -216,7 +216,8 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 
 	# Step 7: Update top bar and background
 	_update_top_bar(instance)
-	_update_background(instance)
+	await _update_background(instance)
+	_prefetch_likely_next(instance.get_screen_name())
 
 	# Step 8: Emit signal and finish transition
 	screen_changed.emit(screen_name)
@@ -261,7 +262,7 @@ func navigate_back() -> void:
 		current.queue_free()
 
 	# Load and instantiate the target screen (Req 2.7)
-	var scene: PackedScene = _load_screen(target_screen)
+	var scene: PackedScene = await _load_screen(target_screen)
 	if scene == null:
 		push_error("ScreenNavigator: Failed to load scene for back navigation to '%s'." % target_screen)
 		_is_transitioning = false
@@ -295,7 +296,8 @@ func navigate_back() -> void:
 
 	# Update top bar and background
 	_update_top_bar(instance)
-	_update_background(instance)
+	await _update_background(instance)
+	_prefetch_likely_next(instance.get_screen_name())
 
 	screen_changed.emit(target_screen)
 	_is_transitioning = false
@@ -318,9 +320,7 @@ func preload_screen(screen_name: String) -> void:
 		return
 	if screen_name in _screen_cache:
 		return  # Already cached
-	var scene: PackedScene = load(SCREEN_PATHS[screen_name]) as PackedScene
-	if scene != null:
-		_screen_cache[screen_name] = scene
+	LazyLoader.prefetch(SCREEN_PATHS[screen_name])
 
 
 ## ── Private Helpers ─────────────────────────────────────────────────
@@ -335,8 +335,31 @@ func _load_screen(screen_name: String) -> PackedScene:
 	if path == "":
 		return null
 
-	var scene: PackedScene = load(path) as PackedScene
+	var scene: PackedScene = await LazyLoader.fetch(path) as PackedScene
 	return scene
+
+
+## Screens most likely to be opened next from a given screen, prefetched in the background.
+const LIKELY_NEXT_SCREENS: Dictionary = {
+	"home": ["town", "garden", "inventory", "marketplace", "battle", "games"],
+	"town": ["marketplace", "business_district", "orchard", "mining", "mission_board"],
+	"games": ["gold_panning", "hare_chase", "fruit_catch", "wood_splitting"],
+	"garden": ["fertilizer", "bouquets", "marketplace"],
+	"orchard": ["fruit_catch", "wood_splitting", "marketplace"],
+	"mining": ["prospectors", "tool_forge", "jeweler_bench"],
+	"business_district": ["lucky_loot", "bank_investments", "business_extras"],
+	"marketplace": ["online_marketplace", "inventory"],
+	"setup": ["prep", "battle"],
+	"prep": ["battle"],
+	"battle": ["result", "run_complete"],
+}
+
+
+func _prefetch_likely_next(screen_name: String) -> void:
+	var targets: Array = LIKELY_NEXT_SCREENS.get(screen_name, [])
+	for next_name in targets:
+		if next_name in SCREEN_PATHS:
+			preload_screen(next_name)
 
 
 ## Process any queued navigation requests after a transition completes.
@@ -371,7 +394,7 @@ func _update_background(screen: BaseScreen) -> void:
 		if background.has_meta("default_texture"):
 			background.texture = background.get_meta("default_texture")
 	else:
-		var tex: Texture2D = load(override_path) as Texture2D
+		var tex: Texture2D = await LazyLoader.fetch(override_path) as Texture2D
 		if tex != null:
 			# Store default texture on first override if not already stored
 			if not background.has_meta("default_texture"):
@@ -385,3 +408,4 @@ func _update_background(screen: BaseScreen) -> void:
 func _on_memory_warning() -> void:
 	print("[ScreenNavigator] Memory warning received. Clearing screen cache (%d entries)." % _screen_cache.size())
 	_screen_cache.clear()
+	LazyLoader.clear_cache()
