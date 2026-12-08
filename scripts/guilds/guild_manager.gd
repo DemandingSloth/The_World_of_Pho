@@ -222,9 +222,8 @@ func refresh_all() -> Dictionary:
 
 	guild_data_changed.emit()
 
-	## Grant XP for any guild-mission token rewards received since last check.
-	print("[GuildManager] refresh_all: calling claim_guild_reward_xp...")
-	await claim_guild_reward_xp()
+	## Grant XP for any guild-mission token rewards received since last check (fire-and-forget).
+	claim_guild_reward_xp()
 	print("[GuildManager] refresh_all: complete")
 	return {"ok": true}
 

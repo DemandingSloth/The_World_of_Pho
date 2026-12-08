@@ -62,6 +62,11 @@ func enter(params: Dictionary = {}) -> void:
 	if not PlayerData.data_changed.is_connected(_refresh_display):
 		PlayerData.data_changed.connect(_refresh_display)
 
+	# Pre-fetch guild membership on launch so tapping Guilds goes straight to guild_detail
+	var gm := get_node_or_null("/root/GuildManager")
+	if gm != null and not gm.is_in_guild():
+		gm.refresh_all()
+
 	# Workshop entry — built dynamically to avoid editing the home scene.
 	_build_workshop_button()
 
@@ -225,7 +230,10 @@ func _build_guilds_button() -> void:
 
 
 func _on_guilds_pressed() -> void:
-	_get_navigator().navigate_to("guilds")
+	if get_node_or_null("/root/GuildManager") != null and GuildManager.is_in_guild():
+		_get_navigator().navigate_to("guild_detail")
+	else:
+		_get_navigator().navigate_to("guilds")
 
 
 ## Adds a one-time "Start Guided Tutorial" button above Town, visible only until

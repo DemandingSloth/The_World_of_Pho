@@ -9,8 +9,8 @@ corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
-content_margin_left = 6.0
-content_margin_right = 6.0
+content_margin_left = 3.0
+content_margin_right = 3.0
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 
@@ -20,8 +20,8 @@ corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
-content_margin_left = 6.0
-content_margin_right = 6.0
+content_margin_left = 3.0
+content_margin_right = 3.0
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 
@@ -31,8 +31,8 @@ corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
-content_margin_left = 6.0
-content_margin_right = 6.0
+content_margin_left = 3.0
+content_margin_right = 3.0
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 
@@ -79,8 +79,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_right = 8
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_bottom = 6
 
@@ -150,16 +150,20 @@ text = "🔄 Refresh"
 [node name="NavSeparator" type="HSeparator" parent="MarginContainer/OuterVBox"]
 layout_mode = 2
 
-[node name="NavRow" type="HFlowContainer" parent="MarginContainer/OuterVBox"]
+[node name="NavRow" type="VBoxContainer" parent="MarginContainer/OuterVBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+theme_override_constants/separation = 6
 
-[node name="MissionsNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="Row1" type="HBoxContainer" parent="MarginContainer/OuterVBox/NavRow"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="MissionsNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -167,11 +171,12 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Missions"
 
-[node name="UpgradesNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="UpgradesNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -179,11 +184,12 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Upgrades"
 
-[node name="CommunityNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="CommunityNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -191,11 +197,12 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Community"
 
-[node name="LinkingNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="LinkingNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -203,11 +210,12 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Linking"
 
-[node name="RosterNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="RosterNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -215,11 +223,12 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Roster"
 
-[node name="LeaderboardNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="LeaderboardNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row1"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
+clip_text = true
 theme_override_styles/normal = SubResource("StyleBoxFlat_beige_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_beige_btn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_beige_btn_pressed")
@@ -227,7 +236,11 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Ranks"
 
-[node name="StockpileNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="Row2" type="HBoxContainer" parent="MarginContainer/OuterVBox/NavRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StockpileNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row2"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -239,7 +252,7 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Stock"
 
-[node name="ProductionNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="ProductionNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row2"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -251,7 +264,7 @@ theme_override_colors/font_color = Color(0.15, 0.10, 0.02, 1.0)
 theme_override_colors/font_pressed_color = Color(0.10, 0.07, 0.01, 1.0)
 text = "Craft"
 
-[node name="StoreNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow"]
+[node name="StoreNavBtn" type="Button" parent="MarginContainer/OuterVBox/NavRow/Row2"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -277,7 +290,7 @@ theme_override_constants/separation = 0
 [node name="MissionsPanel" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 10
 
 [node name="MissionsTitle" type="Label" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
 theme_override_colors/font_color = Color(1, 1, 1, 1)
@@ -297,7 +310,7 @@ text = "No active guild missions."
 [node name="MissionsList" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 10
 
 [node name="UpgradesPanel" type="VBoxContainer" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox"]
 visible = false
