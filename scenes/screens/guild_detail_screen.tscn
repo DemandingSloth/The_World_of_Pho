@@ -532,6 +532,9 @@ theme_override_constants/separation = 4
 [node name="RecipeOption" type="OptionButton" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/ProductionPanel/EnqueueRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
+fit_to_longest_item = false
 theme_override_font_sizes/font_size = 10
 
 [node name="EnqueueBtn" type="Button" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/ProductionPanel/EnqueueRow"]
@@ -606,6 +609,9 @@ theme_override_constants/separation = 4
 [node name="JewelryOption" type="OptionButton" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/ListRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
+fit_to_longest_item = false
 theme_override_font_sizes/font_size = 10
 
 [node name="QtyEdit" type="LineEdit" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/ListRow"]
