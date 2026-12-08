@@ -208,7 +208,7 @@ func get_tree_texture(tree_type: int, stage: int) -> AtlasTexture:
 		return _get_conifer_texture(stage)
 
 	if _trees_sheet == null:
-		_load_textures()
+		_trees_sheet = load(TREES_SHEET_PATH)
 	if _trees_sheet == null:
 		return null
 
@@ -250,7 +250,7 @@ func _get_conifer_texture(stage: int) -> AtlasTexture:
 
 func get_fruit_texture(tree_type: int) -> AtlasTexture:
 	if _fruit_sheet == null:
-		_load_textures()
+		_fruit_sheet = load(FRUIT_SHEET_PATH)
 	if _fruit_sheet == null:
 		return null
 	
@@ -1066,6 +1066,7 @@ func save_data() -> void:
 
 
 func load_data() -> void:
+	_load_textures()
 	var config := ConfigFile.new()
 	var err := config.load(SAVE_PATH)
 	if err != OK:
