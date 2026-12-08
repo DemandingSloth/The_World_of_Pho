@@ -24,11 +24,11 @@ extends BaseScreen
 @onready var _home_refresh_btn: Button  = $MarginContainer/OuterVBox/InfoSection/RefreshBtn
 
 # ── Nav buttons ─────────────────────────────────────────────────
-@onready var _nav_missions: Button   = $MarginContainer/OuterVBox/NavRow/MissionsNavBtn
-@onready var _nav_upgrades: Button   = $MarginContainer/OuterVBox/NavRow/UpgradesNavBtn
-@onready var _nav_community: Button  = $MarginContainer/OuterVBox/NavRow/CommunityNavBtn
-@onready var _nav_linking: Button    = $MarginContainer/OuterVBox/NavRow/LinkingNavBtn
-@onready var _nav_roster: Button     = $MarginContainer/OuterVBox/NavRow/RosterNavBtn
+@onready var _nav_missions: Button   = $MarginContainer/OuterVBox/NavRow/Row1/MissionsNavBtn
+@onready var _nav_upgrades: Button   = $MarginContainer/OuterVBox/NavRow/Row1/UpgradesNavBtn
+@onready var _nav_community: Button  = $MarginContainer/OuterVBox/NavRow/Row1/CommunityNavBtn
+@onready var _nav_linking: Button    = $MarginContainer/OuterVBox/NavRow/Row1/LinkingNavBtn
+@onready var _nav_roster: Button     = $MarginContainer/OuterVBox/NavRow/Row1/RosterNavBtn
 
 # ── Section panels ───────────────────────────────────────────────
 @onready var _missions_panel: VBoxContainer   = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/MissionsPanel
@@ -67,7 +67,7 @@ var _guild_mine_ui: GuildMineUI = null
 @onready var _roster_list: VBoxContainer      = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/RosterPanel/RosterList
 
 # ── Stockpile panel nodes ────────────────────────────────────────
-@onready var _nav_stockpile: Button           = $MarginContainer/OuterVBox/NavRow/StockpileNavBtn
+@onready var _nav_stockpile: Button           = $MarginContainer/OuterVBox/NavRow/Row2/StockpileNavBtn
 @onready var _stockpile_panel: VBoxContainer   = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StockpilePanel
 @onready var _stockpile_status: Label          = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StockpilePanel/StockpileStatus
 @onready var _stockpile_empty: Label           = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StockpilePanel/StockpileEmpty
@@ -78,7 +78,7 @@ var _guild_mine_ui: GuildMineUI = null
 const _STOCKPILE_CATEGORIES: Array[String] = ["resource", "gem", "polished", "crop", "fruit"]
 
 # ── Leaderboard panel nodes ──────────────────────────────────────
-@onready var _nav_leaderboard: Button          = $MarginContainer/OuterVBox/NavRow/LeaderboardNavBtn
+@onready var _nav_leaderboard: Button          = $MarginContainer/OuterVBox/NavRow/Row1/LeaderboardNavBtn
 @onready var _leaderboard_panel: VBoxContainer  = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/LeaderboardPanel
 @onready var _lb_players_tab: Button            = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/LeaderboardPanel/TabRow/PlayersTabBtn
 @onready var _lb_guilds_tab: Button             = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/LeaderboardPanel/TabRow/GuildsTabBtn
@@ -89,7 +89,7 @@ const _STOCKPILE_CATEGORIES: Array[String] = ["resource", "gem", "polished", "cr
 var _lb_active_tab: String = "players"
 
 # ── Production panel nodes ───────────────────────────────────────
-@onready var _nav_production: Button          = $MarginContainer/OuterVBox/NavRow/ProductionNavBtn
+@onready var _nav_production: Button          = $MarginContainer/OuterVBox/NavRow/Row2/ProductionNavBtn
 @onready var _production_panel: VBoxContainer  = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/ProductionPanel
 @onready var _prod_status: Label               = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/ProductionPanel/ProductionStatus
 @onready var _prod_recipe_opt: OptionButton    = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/ProductionPanel/EnqueueRow/RecipeOption
@@ -104,7 +104,7 @@ var _prod_tick_timer: Timer = null
 var _prod_qty_spin: SpinBox = null
 
 # ── Store panel nodes ────────────────────────────────────────────
-@onready var _nav_store: Button             = $MarginContainer/OuterVBox/NavRow/StoreNavBtn
+@onready var _nav_store: Button             = $MarginContainer/OuterVBox/NavRow/Row2/StoreNavBtn
 @onready var _store_panel: VBoxContainer     = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel
 @onready var _store_status: Label            = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/StoreStatus
 @onready var _store_distribute_btn: Button   = $MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/DistributeBtn
@@ -169,6 +169,7 @@ func enter(_params: Dictionary = {}) -> void:
 
 	_back_btn.pressed.connect(_on_back_pressed)
 	_home_refresh_btn.pressed.connect(_on_refresh_pressed)
+	_style_refresh_button(_home_refresh_btn)
 	_link_search_btn.pressed.connect(_on_link_search_pressed)
 
 	_nav_missions.pressed.connect(_show_section.bind(_missions_panel))
@@ -225,25 +226,35 @@ func enter(_params: Dictionary = {}) -> void:
 		_missions_poll_timer.timeout.connect(_on_missions_poll_tick)
 		add_child(_missions_poll_timer)
 
-	print("[GuildDetailScreen] enter: starting refresh_all()")
-	_show_loading(true)
-	var all_res := await GuildManager.refresh_all()
-	print("[GuildDetailScreen] enter: refresh_all() -> ok=%s, err=%s; starting refresh_missions()" % [
-		all_res.get("ok", false), all_res.get("error", "")])
-	var missions_res := await GuildManager.refresh_missions()
-	print("[GuildDetailScreen] enter: refresh_missions() -> ok=%s, err=%s; starting _refresh_reroll_status()" % [
-		missions_res.get("ok", false), missions_res.get("error", "")])
+	var had_cached_guild := GuildManager.is_in_guild()
+	if had_cached_guild:
+		_show_loading(false)
+		_rebuild_home()
+		_rebuild_missions()
+		_show_section(_missions_panel)
+	else:
+		_show_loading(true)
+
+	## Suppress intermediate _rebuild_all() calls from guild_data_changed while
+	## the initial batch of refreshes completes, then rebuild once at the end.
+	_suppress_data_changed_rebuild = true
+	await GuildManager.refresh_all()
 	await _refresh_reroll_status()
-	print("[GuildDetailScreen] enter: _refresh_reroll_status() done; hiding loading overlay")
-	_show_loading(false)
+	_suppress_data_changed_rebuild = false
+
+	if not had_cached_guild:
+		_show_loading(false)
 
 	if not GuildManager.is_in_guild():
 		_get_navigator().navigate_to("guilds")
 		return
 
-	_rebuild_all()  ## _rebuild_missions() inside also seeds _missions_signature
-	# Default to Missions section open
-	_show_section(_missions_panel)
+	if had_cached_guild:
+		_rebuild_home()
+		_rebuild_missions()
+	else:
+		_rebuild_all()
+		_show_section(_missions_panel)
 
 	## Pull the current Benjamin balance so Rush buttons reflect it on first
 	## load (without needing to visit the Money Gun screen first). Fire-and-
@@ -566,6 +577,17 @@ func _default_deposit_qty_text(owned: int, remaining: int) -> String:
 func _make_mission_card(m: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(0.93, 0.88, 0.72, 1.0)
+	card_sb.border_color = Color(0.28, 0.68, 0.42, 1.0)
+	card_sb.set_border_width_all(1)
+	card_sb.border_width_top = 4
+	card_sb.set_corner_radius_all(5)
+	card_sb.content_margin_left = 8
+	card_sb.content_margin_right = 8
+	card_sb.content_margin_top = 6
+	card_sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", card_sb)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	card.add_child(vb)
@@ -3659,3 +3681,34 @@ func _on_store_distribute_pressed() -> void:
 	else:
 		GameNotification.show_message("Distribute Failed", str(res.get("message", "Could not distribute.")))
 		_rebuild_store()
+
+
+func _style_refresh_button(btn: Button) -> void:
+	if btn == null:
+		return
+	var configs := [
+		["normal", Color(0.38, 0.78, 0.48, 0.92), 3, 6, 6],
+		["hover", Color(0.45, 0.84, 0.55, 0.98), 3, 6, 6],
+		["pressed", Color(0.30, 0.66, 0.39, 0.98), 1, 8, 4],
+	]
+	for cfg in configs:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = cfg[1]
+		sb.border_color = Color(0.14, 0.36, 0.19, 0.85)
+		sb.set_border_width_all(1)
+		sb.border_width_bottom = cfg[2]
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = cfg[3]
+		sb.content_margin_bottom = cfg[4]
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 2)
+		btn.add_theme_stylebox_override(cfg[0], sb)
+	btn.add_theme_stylebox_override("focus", btn.get_theme_stylebox("hover"))
+	btn.add_theme_color_override("font_color", UIColors.TEXT_DARK)
+	btn.add_theme_color_override("font_hover_color", UIColors.TEXT_DARK)
+	btn.add_theme_color_override("font_pressed_color", UIColors.TEXT_DARK)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.custom_minimum_size = Vector2(140, 34)
