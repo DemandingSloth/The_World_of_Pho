@@ -89,6 +89,7 @@ const SCREEN_PATHS: Dictionary = {
 	"mining": "res://scenes/screens/mining_screen.tscn",
 	"school": "res://scenes/screens/school_screen.tscn",
 	"achievements": "res://scenes/screens/achievements_screen.tscn",
+	"settings": "res://scenes/screens/settings_screen.tscn",
 	"setup": "res://scenes/screens/setup_screen.tscn",
 	"prep": "res://scenes/screens/prep_screen.tscn",
 	"battle": "res://scenes/screens/battle_screen.tscn",

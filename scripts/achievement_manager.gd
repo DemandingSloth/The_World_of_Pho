@@ -835,7 +835,7 @@ func _notification(what: int) -> void:
 func _init_progress() -> void:
 	for id in ACHIEVEMENTS:
 		if not _progress.has(id):
-			_progress[id] = { "progress": 0, "level": 0 }
+			_progress[id] = {"progress": 0, "level": 0}
 
 
 ## Coerces an arbitrary saved value into a well-formed { "progress": int,
@@ -854,10 +854,10 @@ func _normalize_progress_entry(raw) -> Dictionary:
 	## Legacy scalar (int/float/bool) — interpret as progress, infer unlock.
 	if raw is int or raw is float:
 		var p := int(raw)
-		return { "progress": maxi(p, 0), "level": (1 if p >= 1 else 0) }
+		return {"progress": maxi(p, 0), "level": (1 if p >= 1 else 0)}
 	if raw is bool:
-		return { "progress": (1 if raw else 0), "level": (1 if raw else 0) }
-	return { "progress": 0, "level": 0 }
+		return {"progress": (1 if raw else 0), "level": (1 if raw else 0)}
+	return {"progress": 0, "level": 0}
 
 
 ## ── Public Recording Methods ───────────────────────────────────
@@ -985,7 +985,7 @@ func record_mining_loss(player_digs: int) -> void:
 ## corrected consecutive-first-click logic. Guarded by _first_click_reset_done.
 func _migrate_reset_first_click_achievements() -> void:
 	for id in ["mining_first_click_loss", "mining_triple_first_click"]:
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 	_first_click_loss_streak = 0
 	_first_click_reset_done = true
 	save_data()
@@ -1041,7 +1041,7 @@ const ORCHARD_PLANT_TREE_ACHIEVEMENT_IDS: Array[String] = [
 	"orchard_trees_apple",
 	"orchard_trees_banana",
 	"orchard_trees_coconut",
-	"orchard_trees_conifer",  ## TreeType.WINTER_CONIFER (Christmas Conifer)
+	"orchard_trees_conifer", ## TreeType.WINTER_CONIFER (Christmas Conifer)
 ]
 
 ## Map TreeType index to single-tree full-orchard achievement ID.
@@ -1051,7 +1051,7 @@ const ORCHARD_FULL_TREE_ACHIEVEMENT_IDS: Array[String] = [
 	"orchard_full_apple",
 	"orchard_full_banana",
 	"orchard_full_coconut",
-	"orchard_full_conifer",   ## TreeType.WINTER_CONIFER (Christmas Conifer)
+	"orchard_full_conifer", ## TreeType.WINTER_CONIFER (Christmas Conifer)
 ]
 
 ## Call after planting a tree in the orchard.
@@ -1387,7 +1387,7 @@ func get_achievement_data(id: String) -> Dictionary:
 		return {}
 
 	var def: Dictionary = ACHIEVEMENTS[id]
-	var prog: Dictionary = _progress.get(id, { "progress": 0, "level": 0 })
+	var prog: Dictionary = _progress.get(id, {"progress": 0, "level": 0})
 	var current_level: int = prog["level"]
 	var progress: int = prog["progress"]
 
@@ -1429,7 +1429,7 @@ func get_all_achievements() -> Array:
 ## Increments progress for a tiered achievement and checks for level-ups.
 func _increment_progress(id: String) -> void:
 	if not _progress.has(id):
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 
 	_progress[id]["progress"] += 1
 	_check_tiered_levelup(id)
@@ -1440,7 +1440,7 @@ func _add_progress(id: String, amount: int) -> void:
 	if amount <= 0:
 		return
 	if not _progress.has(id):
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 
 	_progress[id]["progress"] += amount
 	_check_tiered_levelup(id)
@@ -1450,7 +1450,7 @@ func _add_progress(id: String, amount: int) -> void:
 ## and checks for level-ups. For counters derived from current game state.
 func _set_progress_max(id: String, value: int) -> void:
 	if not _progress.has(id):
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 
 	if value > int(_progress[id]["progress"]):
 		_progress[id]["progress"] = value
@@ -1460,7 +1460,7 @@ func _set_progress_max(id: String, value: int) -> void:
 ## Updates streak-based progress (uses max of current streak vs stored progress).
 func _update_streak_progress(id: String, streak: int) -> void:
 	if not _progress.has(id):
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 
 	## Streak achievements track the highest streak achieved
 	if streak > _progress[id]["progress"]:
@@ -1502,21 +1502,21 @@ func _check_tiered_levelup(id: String) -> void:
 ## Achievements with a "chest_level" field in their definition use that instead.
 func _try_unlock_one_time(id: String) -> void:
 	if not _progress.has(id):
-		_progress[id] = { "progress": 0, "level": 0 }
+		_progress[id] = {"progress": 0, "level": 0}
 
 	if _progress[id]["level"] >= 1:
-		return  ## Already unlocked
+		return ## Already unlocked
 
 	_progress[id]["level"] = 1
 	_progress[id]["progress"] = 1
 
 	## Determine chest level for one-time achievements
 	var def: Dictionary = ACHIEVEMENTS[id]
-	var chest_level: int = 4  ## Default: level 5 chest (index 4)
+	var chest_level: int = 4 ## Default: level 5 chest (index 4)
 	if def.has("chest_level"):
 		chest_level = int(def["chest_level"])
 	elif id == "baby_steps":
-		chest_level = 1  ## Level 2 chest (index 1)
+		chest_level = 1 ## Level 2 chest (index 1)
 
 	achievement_unlocked.emit(id, 1, chest_level)
 
@@ -1570,7 +1570,7 @@ func load_data() -> void:
 	var config := ConfigFile.new()
 	var err := config.load(SAVE_PATH)
 	if err != OK:
-		return  ## First run / empty save — keep the clean defaults above.
+		return ## First run / empty save — keep the clean defaults above.
 
 	## Load progress (overlay saved values onto the clean defaults).
 	## Each entry is shape-validated and merged so a malformed or partial save

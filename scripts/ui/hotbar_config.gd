@@ -123,24 +123,12 @@ static func save(ids: Array) -> void:
 ## Each tick saves straight away and refreshes the top bar.
 static func open_picker(parent: Node) -> void:
 	var chosen: Array = selected()
-	## Host on the root viewport so it embeds like the Settings popup (a Window
-	## parented to another Window opens as a separate OS window on desktop).
 	var host: Window = parent.get_tree().root
-
-	var win := Window.new()
-	win.title = "Customise Hotbar"
 	var vp := host.get_visible_rect().size
-	win.size = Vector2i(int(min(vp.x - 20.0, 380.0)), int(min(vp.y - 60.0, 600.0)))
-	win.unresizable = true
-	win.always_on_top = true
-	win.close_requested.connect(win.queue_free)
+	var modal_size := Vector2(minf(vp.x - 20.0, 380.0), minf(vp.y - 60.0, 600.0))
 
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	win.add_child(panel)
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 6)
-	panel.add_child(outer)
+	outer.add_theme_constant_override("separation", 8)
 
 	var info := Label.new()
 	info.text = "Home is always first. Tick 5 screens for the other hotbar buttons."
@@ -155,14 +143,10 @@ static func open_picker(parent: Node) -> void:
 	count_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	outer.add_child(count_lbl)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	outer.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 2)
-	scroll.add_child(list)
+	list.add_theme_constant_override("separation", 4)
+	outer.add_child(list)
 
 	var boxes := {}   ## id -> CheckBox
 	var refresh := func():
@@ -223,8 +207,7 @@ static func open_picker(parent: Node) -> void:
 	var close := Button.new()
 	close.text = "Done"
 	close.custom_minimum_size.y = 40
-	close.pressed.connect(win.queue_free)
 	outer.add_child(close)
 
-	host.add_child(win)
-	win.popup_centered()
+	var modal := ModalHelper.show_modal(parent, "Customise Hotbar", outer, modal_size)
+	close.pressed.connect(func(): ModalHelper.close_modal(modal))

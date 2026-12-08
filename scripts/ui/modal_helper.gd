@@ -70,6 +70,28 @@ static func show_modal(
 	line_focus.set_corner_radius_all(6)
 	line_focus.set_content_margin_all(8)
 	modal_theme.set_stylebox("focus", "LineEdit", line_focus)
+
+	var btn_normal := StyleBoxFlat.new()
+	btn_normal.bg_color = Color(0.22, 0.25, 0.32, 1.0)
+	btn_normal.border_color = Color(0.36, 0.40, 0.50, 1.0)
+	btn_normal.set_border_width_all(1)
+	btn_normal.set_corner_radius_all(8)
+	btn_normal.set_content_margin_all(8)
+
+	var btn_hover := btn_normal.duplicate()
+	btn_hover.bg_color = Color(0.28, 0.32, 0.40, 1.0)
+
+	var btn_pressed := btn_normal.duplicate()
+	btn_pressed.bg_color = Color(0.17, 0.19, 0.25, 1.0)
+
+	var btn_disabled := btn_normal.duplicate()
+	btn_disabled.bg_color = Color(0.16, 0.18, 0.22, 0.7)
+	btn_disabled.border_color = Color(0.25, 0.27, 0.33, 0.6)
+
+	modal_theme.set_stylebox("normal", "Button", btn_normal)
+	modal_theme.set_stylebox("hover", "Button", btn_hover)
+	modal_theme.set_stylebox("pressed", "Button", btn_pressed)
+	modal_theme.set_stylebox("disabled", "Button", btn_disabled)
 	panel.theme = modal_theme
 	center.add_child(panel)
 
@@ -114,8 +136,13 @@ static func show_modal(
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.add_child(scroll)
 
+	var scroll_margin := MarginContainer.new()
+	scroll_margin.add_theme_constant_override("margin_right", 6)
+	scroll_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(scroll_margin)
+
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(content)
+	scroll_margin.add_child(content)
 
 	# Close logic
 	var close_fn := func() -> void:
