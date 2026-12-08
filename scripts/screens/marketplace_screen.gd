@@ -744,7 +744,11 @@ func _rebuild_seed_shop() -> void:
 		func(idx): return Garden.get_seed_shop_stock(idx),
 		func(idx): return Garden.get_seed_count(idx))
 
+	var _seed_batch := 0
 	for i in seed_indices:
+		_seed_batch += 1
+		if _seed_batch % 10 == 0:
+			await get_tree().process_frame
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 		var stock: int = Garden.get_seed_shop_stock(i)
 
@@ -1044,7 +1048,11 @@ func _rebuild_tool_shop() -> void:
 		func(d): return PlayerData.get_tool_shop_stock(int(d.get("id", 0))),
 		func(d): return PlayerData.get_tool_count(int(d.get("id", 0))))
 
+	var _tool_batch := 0
 	for def in tool_defs:
+		_tool_batch += 1
+		if _tool_batch % 10 == 0:
+			await get_tree().process_frame
 		var tid: int = int(def["id"])
 		var stock: int = PlayerData.get_tool_shop_stock(tid)
 		var owned: int = PlayerData.get_tool_count(tid)
@@ -1488,12 +1496,16 @@ func _render_fruit_section(items_grid: Control) -> bool:
 		func(_d): return 0,
 		func(d): return PlayerData.get_fruit_count(str(d.get("id", ""))))
 	var rendered := false
+	var _fruit_batch := 0
 	for f_def in fruit_defs:
 		var f_id: String = f_def["id"]
 		var count: int = PlayerData.get_fruit_count(f_id)
 		## Effective per-fruit PRICE (orchard prestige + Business District + jewelry).
 		var value: int = PlayerData.get_fruit_sell_price(f_id)
 		if count > 0:
+			_fruit_batch += 1
+			if _fruit_batch % 10 == 0:
+				await get_tree().process_frame
 			if not rendered:
 				_add_category_header(items_grid, "Fruit")
 				rendered = true
@@ -1558,11 +1570,15 @@ func _render_resources_section(items_grid: Control) -> bool:
 		func(_d): return 0,
 		func(d): return PlayerData.get_item_count(str(d.get("id", ""))))
 	var rendered := false
+	var _res_batch := 0
 	for r_def in resource_defs:
 		var r_id: String = r_def["id"]
 		var r_count: int = PlayerData.get_item_count(r_id)
 		if r_count <= 0:
 			continue
+		_res_batch += 1
+		if _res_batch % 10 == 0:
+			await get_tree().process_frame
 		if not rendered:
 			_add_category_header(items_grid, "Ores & Ingots")
 			rendered = true
@@ -1629,11 +1645,15 @@ func _render_crops_section(items_grid: Control) -> bool:
 		func(_d): return 0,
 		func(d): return PlayerData.get_crop_count(str(d.get("id", ""))))
 	var rendered := false
+	var _crop_batch := 0
 	for c_def in crop_defs:
 		var c_id: String = c_def["id"]
 		var c_count: int = PlayerData.get_crop_count(c_id)
 		if c_count <= 0:
 			continue
+		_crop_batch += 1
+		if _crop_batch % 10 == 0:
+			await get_tree().process_frame
 		if not rendered:
 			_add_category_header(items_grid, "Crops")
 			rendered = true

@@ -320,11 +320,15 @@ func _rebuild_seeds_list() -> void:
 		func(idx): return Garden.get_seed_count(idx))
 
 	var has_any := false
+	var _seed_batch := 0
 	for i in seed_indices:
 		var count := Garden.get_seed_count(i)
 		if count <= 0:
 			continue
 		has_any = true
+		_seed_batch += 1
+		if _seed_batch % 10 == 0:
+			await get_tree().process_frame
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 
 		var row := HBoxContainer.new()
@@ -390,12 +394,16 @@ func _rebuild_tools_list() -> void:
 		func(d): return PlayerData.get_tool_count(int(d.get("id", 0))))
 
 	var has_any := false
+	var _tool_batch := 0
 	for def in tool_defs:
 		var tid: int = int(def["id"])
 		var owned: int = PlayerData.get_tool_count(tid)
 		if owned <= 0:
 			continue
 		has_any = true
+		_tool_batch += 1
+		if _tool_batch % 10 == 0:
+			await get_tree().process_frame
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -692,10 +700,14 @@ func _render_fruit_section() -> bool:
 		func(d): return PlayerData.get_fruit_sell_value(str(d.get("id", ""))),
 		func(d): return PlayerData.get_fruit_count(str(d.get("id", ""))))
 	var rendered := false
+	var _fruit_batch := 0
 	for f_def in fruit_defs:
 		var f_id: String = f_def["id"]
 		var count: int = PlayerData.get_fruit_count(f_id)
 		if count > 0:
+			_fruit_batch += 1
+			if _fruit_batch % 10 == 0:
+				await get_tree().process_frame
 			if not rendered:
 				_add_category_header(items_grid, "Fruit")
 				rendered = true
@@ -754,11 +766,15 @@ func _render_resources_section() -> bool:
 		func(d): return PlayerData.get_resource_sell_value(str(d.get("id", ""))),
 		func(d): return PlayerData.get_item_count(str(d.get("id", ""))))
 	var rendered := false
+	var _res_batch := 0
 	for r_def in resource_defs:
 		var r_id: String = r_def["id"]
 		var r_count: int = PlayerData.get_item_count(r_id)
 		if r_count <= 0:
 			continue
+		_res_batch += 1
+		if _res_batch % 10 == 0:
+			await get_tree().process_frame
 		if not rendered:
 			_add_category_header(items_grid, "Ores & Ingots")
 			rendered = true
