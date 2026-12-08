@@ -46,16 +46,9 @@ var _registered := false
 
 func _ready() -> void:
 	_load_local()
-	## Auto-show the one-time recovery-code popup whenever a new account is made.
-	recovery_code_available.connect(_on_recovery_code_available)
 	## Link the in-game name with the online account once every autoload
 	## (incl. PlayerData's save) has finished loading.
 	call_deferred("sync_identity")
-
-
-func _on_recovery_code_available(p_username: String, recovery_code: String) -> void:
-	var RecoveryPopup := load("res://scripts/marketplace/recovery_code_popup.gd")
-	RecoveryPopup.show_code(get_tree(), p_username, recovery_code)
 
 
 ## ── Local persistence ───────────────────────────────────────────

@@ -244,3 +244,60 @@ static func reload_all_autoloads(reload_marketplace: bool = true) -> void:
 		var market := root.get_node_or_null("MarketplaceAccount")
 		if market != null and market.has_method("reload_local"):
 			market.reload_local()
+
+
+## Returns true when SupabaseClient is available and configured for cloud backups.
+static func is_cloud_available() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var root := tree.root if tree else null
+	if root == null:
+		return false
+	var client := root.get_node_or_null("SupabaseClient")
+	return client != null and client.is_configured()
+
+
+## Returns true if the input looks like a short cloud backup code (PHO-XXXX-XXXX)
+## rather than an offline compressed/Base64 payload.
+static func is_short_cloud_code(code: String) -> bool:
+	var cleaned := code.strip_edges().to_upper()
+	return cleaned.begins_with("PHO-")
+
+
+## Uploads the current save files to Supabase and returns
+## {"ok": true, "code": "PHO-XXXX-XXXX"} or {"ok": false, "error": "..."}.
+static func upload_cloud_backup() -> Dictionary:
+	if not is_cloud_available():
+		return {"ok": false, "error": "Cloud backup is unavailable (offline)."}
+	var payload := export_code()
+	if payload == "":
+		return {"ok": false, "error": "Nothing to export yet."}
+	var res: Dictionary = await SupabaseClient.request_json(
+		"POST", "/rest/v1/rpc/upload_save_backup", {"p_payload": payload})
+	if not res.get("ok", false):
+		return {"ok": false, "error": str(res.get("error", "Cloud upload failed."))}
+	var data = res.get("data", {})
+	if not (data is Dictionary) or not data.get("ok", false):
+		var err := str(data.get("error", "Cloud upload failed.")) if data is Dictionary else "Cloud upload failed."
+		return {"ok": false, "error": err}
+	return {"ok": true, "code": str(data.get("code", ""))}
+
+
+## Downloads a cloud backup by its short code and imports it into local save files.
+## Returns {"ok": true} or {"ok": false, "error": "..."}.
+## Caller must call reload_all_autoloads() on success.
+static func download_cloud_backup(code: String) -> Dictionary:
+	if not is_cloud_available():
+		return {"ok": false, "error": "Cloud restore is unavailable (offline)."}
+	var res: Dictionary = await SupabaseClient.request_json(
+		"POST", "/rest/v1/rpc/download_save_backup", {"p_code": code.strip_edges()})
+	if not res.get("ok", false):
+		return {"ok": false, "error": str(res.get("error", "Cloud restore failed."))}
+	var data = res.get("data", {})
+	if not (data is Dictionary) or not data.get("ok", false):
+		var err := str(data.get("error", "Backup code not found.")) if data is Dictionary else "Backup code not found."
+		return {"ok": false, "error": err}
+	var payload := str(data.get("payload", ""))
+	var import_err := import_code(payload)
+	if import_err != "":
+		return {"ok": false, "error": import_err}
+	return {"ok": true}
