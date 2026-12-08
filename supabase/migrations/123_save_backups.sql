@@ -6,8 +6,13 @@ CREATE TABLE IF NOT EXISTS public.save_backups (
     account_id text,
     username   text,
     payload    text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS save_backups_account_id_uidx
+    ON public.save_backups (account_id)
+    WHERE account_id IS NOT NULL;
 
 ALTER TABLE public.save_backups ENABLE ROW LEVEL SECURITY;
 
@@ -30,9 +35,24 @@ DECLARE
     v_part2    text;
     v_i        int;
     v_attempts int := 0;
+    v_account_id text := NULLIF(trim(coalesce(p_account_id, '')), '');
+    v_username   text := NULLIF(trim(coalesce(p_username, '')), '');
 BEGIN
     IF p_payload IS NULL OR length(trim(p_payload)) = 0 THEN
         RETURN jsonb_build_object('ok', false, 'error', 'Backup payload is empty.');
+    END IF;
+
+    IF v_account_id IS NOT NULL THEN
+        UPDATE public.save_backups
+        SET payload    = p_payload,
+            username   = coalesce(v_username, username),
+            updated_at = now()
+        WHERE account_id = v_account_id
+        RETURNING code INTO v_code;
+
+        IF v_code IS NOT NULL THEN
+            RETURN jsonb_build_object('ok', true, 'code', v_code);
+        END IF;
     END IF;
 
     LOOP
