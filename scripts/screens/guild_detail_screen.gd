@@ -743,7 +743,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 
 			var qty_edit := LineEdit.new()
 			qty_edit.text = _default_deposit_qty_text(first_owned_count, remaining_needed)
-			qty_edit.placeholder_text = "qty"
+			qty_edit.placeholder_text = "qty (5k)"
 			qty_edit.add_theme_font_size_override("font_size", 10)
 			qty_edit.custom_minimum_size = Vector2(52, 0)
 			qty_edit.expand_to_text_length = false
@@ -807,7 +807,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 
 			var qty_edit := LineEdit.new()
 			qty_edit.text = _default_deposit_qty_text(first_owned_count, remaining_needed)
-			qty_edit.placeholder_text = "qty"
+			qty_edit.placeholder_text = "qty (5k)"
 			qty_edit.add_theme_font_size_override("font_size", 10)
 			qty_edit.custom_minimum_size = Vector2(52, 0)
 			qty_edit.expand_to_text_length = false
@@ -866,7 +866,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 			## Quantity text field.
 			var qty_edit := LineEdit.new()
 			qty_edit.text = _default_deposit_qty_text(owned, remaining_needed)
-			qty_edit.placeholder_text = "qty"
+			qty_edit.placeholder_text = "qty (5k)"
 			qty_edit.add_theme_font_size_override("font_size", 10)
 			qty_edit.custom_minimum_size = Vector2(52, 0)
 			qty_edit.expand_to_text_length = false
@@ -1011,7 +1011,7 @@ func _build_mining_deposit_row(vb: VBoxContainer, base_key: String, remaining: i
 
 	var qty_edit := LineEdit.new()
 	qty_edit.text = _default_deposit_qty_text(first_owned_count, remaining)
-	qty_edit.placeholder_text = "qty"
+	qty_edit.placeholder_text = "qty (5k)"
 	qty_edit.add_theme_font_size_override("font_size", 10)
 	qty_edit.custom_minimum_size = Vector2(52, 0)
 	qty_edit.expand_to_text_length = false
@@ -1115,7 +1115,7 @@ func _on_deposit_mining_pressed(
 		qty_edit: LineEdit,
 		deposit_btn: Button) -> void:
 
-	var qty: int = int(qty_edit.text.strip_edges())
+	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
 		return
@@ -1166,7 +1166,7 @@ func _on_deposit_crops_pressed(
 		qty_edit: LineEdit,
 		deposit_btn: Button) -> void:
 
-	var qty: int = int(qty_edit.text.strip_edges())
+	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
 		return
@@ -1212,7 +1212,7 @@ func _on_deposit_fruit_pressed(
 		qty_edit: LineEdit,
 		deposit_btn: Button) -> void:
 
-	var qty: int = int(qty_edit.text.strip_edges())
+	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
 		return
@@ -1260,7 +1260,7 @@ func _on_deposit_produce_pressed(
 		qty_edit: LineEdit,
 		deposit_btn: Button) -> void:
 
-	var qty: int = int(qty_edit.text.strip_edges())
+	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
 		return
@@ -2200,8 +2200,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 	list_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_btn.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
 	list_btn.pressed.connect(func():
-		var txt := price_edit.text.strip_edges().replace(",", "")
-		var price := int(txt) if txt.is_valid_int() else 0
+		var price: int = NumberShorthand.parse(price_edit.text, 0)
 		if price < floor_price:
 			price_edit.text = str(floor_price)
 			GameNotification.show_message("Sell Guild",
@@ -2658,7 +2657,7 @@ func _make_stockpile_row(item_key: String, is_leader: bool) -> Control:
 		outer.add_child(ctl)
 
 		var res_edit := LineEdit.new()
-		res_edit.placeholder_text = "reserve"
+		res_edit.placeholder_text = "reserve (5k)"
 		res_edit.text = str(reserved)
 		res_edit.add_theme_font_size_override("font_size", 10)
 		res_edit.custom_minimum_size = Vector2(64, 0)
@@ -2725,7 +2724,7 @@ func _build_stockpile_deposit_row(vb: VBoxContainer) -> void:
 
 	var qty_edit := LineEdit.new()
 	qty_edit.text = "1"
-	qty_edit.placeholder_text = "qty"
+	qty_edit.placeholder_text = "qty (5k)"
 	qty_edit.add_theme_font_size_override("font_size", 10)
 	qty_edit.custom_minimum_size = Vector2(52, 0)
 	row.add_child(qty_edit)
@@ -2748,7 +2747,7 @@ func _on_stockpile_deposit_pressed(item_key: String, qty_edit: LineEdit, btn: Bu
 	if item_key == "":
 		GameNotification.show_message("Deposit Failed", "Pick an item to deposit.")
 		return
-	var qty := int(qty_edit.text.strip_edges())
+	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
 		return
@@ -2772,7 +2771,7 @@ func _on_stockpile_deposit_pressed(item_key: String, qty_edit: LineEdit, btn: Bu
 
 
 func _on_stockpile_reserve_pressed(item_key: String, edit: LineEdit, btn: Button) -> void:
-	var amount := int(edit.text.strip_edges())
+	var amount: int = NumberShorthand.parse(edit.text, -1)
 	if amount < 0:
 		GameNotification.show_message("Reserve Failed", "Enter a valid amount.")
 		return
@@ -3612,8 +3611,8 @@ func _on_store_list_pressed() -> void:
 	var item_key := str(_store_jewelry_opt.get_item_metadata(sel))
 	if item_key.is_empty():
 		return
-	var qty := int(_store_qty_edit.text) if _store_qty_edit.text.is_valid_int() else 0
-	var price := int(_store_price_edit.text) if _store_price_edit.text.is_valid_int() else 0
+	var qty: int = NumberShorthand.parse(_store_qty_edit.text, 0)
+	var price: int = NumberShorthand.parse(_store_price_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("List Failed", "Enter a valid quantity.")
 		return

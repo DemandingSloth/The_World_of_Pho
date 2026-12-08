@@ -631,13 +631,13 @@ theme_override_font_sizes/font_size = 10
 custom_minimum_size = Vector2(44, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-placeholder_text = "qty"
+placeholder_text = "qty (5k)"
 
 [node name="PriceEdit" type="LineEdit" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/ListRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-placeholder_text = "price"
+placeholder_text = "price (5k)"
 
 [node name="ListBtn" type="Button" parent="MarginContainer/OuterVBox/ContentScroll/ContentVBox/StorePanel/ListRow"]
 custom_minimum_size = Vector2(56, 0)

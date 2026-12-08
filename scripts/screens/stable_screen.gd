@@ -863,7 +863,7 @@ func _on_list_market_pressed(horse_id: String, horse_name: String, h: Dictionary
 	box.add_child(sug_lbl)
 
 	var price_edit := LineEdit.new()
-	price_edit.placeholder_text = "price in tokens"
+	price_edit.placeholder_text = "price in tokens (e.g. 50k, 5.5m)"
 	price_edit.text = str(suggested)
 	price_edit.add_theme_font_size_override("font_size", 12)
 	box.add_child(price_edit)
@@ -873,7 +873,7 @@ func _on_list_market_pressed(horse_id: String, horse_name: String, h: Dictionary
 	list_btn.custom_minimum_size = Vector2(0, 40)
 	list_btn.add_theme_font_size_override("font_size", 13)
 	list_btn.pressed.connect(func():
-		var price := int(price_edit.text.strip_edges())
+		var price: int = NumberShorthand.parse(price_edit.text, 0)
 		dialog.queue_free()
 		await _do_list_market(horse_id, horse_name, price))
 	box.add_child(list_btn)

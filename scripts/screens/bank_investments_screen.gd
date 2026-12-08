@@ -110,7 +110,7 @@ func _build_ui() -> void:
 	_currency_dd.item_selected.connect(func(_i): _update_preview())
 	row.add_child(_currency_dd)
 	_amount_edit = LineEdit.new()
-	_amount_edit.placeholder_text = "Amount"
+	_amount_edit.placeholder_text = "Amount (e.g. 50k, 5.5m)"
 	_amount_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_amount_edit.custom_minimum_size = Vector2(0, 40)
 	_amount_edit.text_changed.connect(func(_t): _update_preview())
@@ -212,8 +212,7 @@ func _currency() -> String:
 
 
 func _amount() -> int:
-	var t := _amount_edit.text.strip_edges().replace(",", "")
-	return int(t) if t.is_valid_int() else 0
+	return NumberShorthand.parse(_amount_edit.text, 0)
 
 
 func _update_preview() -> void:
