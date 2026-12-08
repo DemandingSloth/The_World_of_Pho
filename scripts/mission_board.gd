@@ -993,7 +993,7 @@ func load_data() -> void:
 		missions[i] = null
 	for i in range(missions.size()):
 		var sec := "mission_%d" % i
-		var data = config.get_value(sec, "data", null)
+		var data: Variant = config.get_value(sec, "data") if config.has_section_key(sec, "data") else null
 		if data is Dictionary and data.has("type"):
 			## Discard pre-refactor missions so a correctly-typed one regenerates.
 			if _is_legacy_mission(data):

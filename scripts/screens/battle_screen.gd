@@ -75,7 +75,7 @@ func enter(params: Dictionary = {}) -> void:
 	var terrain: Terrain.Type = params.get("terrain", Terrain.Type.INDOORS) as Terrain.Type
 	var forced_enemy: int = params.get("forced_enemy", -1)
 	var board_size: int = params.get("board_size", 4)
-	var continue_campaign: bool = bool(params.get("continue_campaign", false))
+	var _continue_campaign: bool = bool(params.get("continue_campaign", false))
 
 	## Set board size BEFORE building the board (must be 4 or 6)
 	BoardState.BOARD_SIZE = clampi(board_size, 4, 6)
@@ -357,10 +357,10 @@ func _apply_piece_text(btn: Button, piece: Piece, phase: GameManager.Phase) -> v
 		btn.tooltip_text = ""
 		if btn.has_meta("piece"):
 			btn.remove_meta("piece")
-		var old_sprite = btn.get_node_or_null("PieceSprite")
-		if old_sprite:
-			btn.remove_child(old_sprite)
-			old_sprite.queue_free()
+		var existing_sprite = btn.get_node_or_null("PieceSprite")
+		if existing_sprite:
+			btn.remove_child(existing_sprite)
+			existing_sprite.queue_free()
 		return
 
 	var old_sprite = btn.get_node_or_null("PieceSprite")
@@ -694,15 +694,15 @@ func _on_rotate_pressed() -> void:
 func _update_rotate_btn_visibility() -> void:
 	if _rotate_btn == null:
 		return
-	var show := false
+	var should_show := false
 	if game_manager.current_phase == GameManager.Phase.PLACEMENT:
-		show = selected_piece != null and selected_piece.is_rotatable()
+		should_show = selected_piece != null and selected_piece.is_rotatable()
 	elif game_manager.current_phase == GameManager.Phase.MOVEMENT:
-		show = move_source.size() == 2
-		if show:
+		should_show = move_source.size() == 2
+		if should_show:
 			var piece := game_manager.board.get_piece(move_source[0], move_source[1])
-			show = piece != null and piece.owner == Piece.Owner.PLAYER and piece.is_rotatable()
-	_rotate_btn.visible = show
+			should_show = piece != null and piece.owner == Piece.Owner.PLAYER and piece.is_rotatable()
+	_rotate_btn.visible = should_show
 
 
 ## ── Phase Change Handler ─────────────────────────────────────────
