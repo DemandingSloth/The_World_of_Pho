@@ -3324,6 +3324,9 @@ func _ensure_discount_dropdown() -> void:
 	_store_discount_opt.name = "DiscountOption"
 	_store_discount_opt.add_theme_font_size_override("font_size", 11)
 	_store_discount_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_store_discount_opt.clip_text = true
+	_store_discount_opt.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_store_discount_opt.fit_to_longest_item = false
 	for pct in _STORE_DISCOUNT_STEPS:
 		var label := "Full price (recommended)" if pct == 100 else ("Sale −%d%%" % (100 - pct))
 		_store_discount_opt.add_item(label, pct)
