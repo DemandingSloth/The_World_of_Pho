@@ -614,7 +614,7 @@ func _on_bet_pressed(race_id: String, lane: int, horse_name: String, odds: float
 	stake_lbl.add_theme_font_size_override("font_size", 11)
 	box.add_child(stake_lbl)
 	var stake_edit := LineEdit.new()
-	stake_edit.placeholder_text = "amount"
+	stake_edit.placeholder_text = "amount (e.g. 50k, 5.5m)"
 	stake_edit.text = "1000"
 	stake_edit.add_theme_font_size_override("font_size", 12)
 	box.add_child(stake_edit)
@@ -624,7 +624,7 @@ func _on_bet_pressed(race_id: String, lane: int, horse_name: String, odds: float
 	place_btn.custom_minimum_size = Vector2(0, 40)
 	place_btn.add_theme_font_size_override("font_size", 13)
 	place_btn.pressed.connect(func():
-		var stake := int(stake_edit.text.strip_edges())
+		var stake: int = NumberShorthand.parse(stake_edit.text, 0)
 		var currency := "coins" if cur_opt.selected == 0 else "tokens"
 		dialog.queue_free()
 		await _do_bet(race_id, lane, currency, stake, horse_name, odds))
