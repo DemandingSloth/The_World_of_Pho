@@ -83,7 +83,7 @@ func teardown() -> void:
 ## ── Asset loading & Caching ──────────────────────────────────────
 
 func _load_plant_sheets() -> void:
-	_farmland_tex = load("res://Assets/Plants/farmland.png")
+	_farmland_tex = await LazyLoader.fetch("res://Assets/Plants/farmland.png") as Texture2D
 	if _farmland_tex:
 		var s_empty := StyleBoxTexture.new()
 		s_empty.texture = _farmland_tex
@@ -112,7 +112,7 @@ func _load_plant_sheets() -> void:
 
 	for i in range(GardenData.PLANT_DEFS.size()):
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
-		var tex: Texture2D = load(def["sprite"])
+		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
 		if tex:
 			_plant_sheets[i] = tex
 			var frame_w: float = tex.get_width() / 4.0
@@ -466,7 +466,7 @@ func _rebuild_silo() -> void:
 		_silo_container.add_child(row)
 
 		## Crop icon (collected sprite)
-		var icon_tex: Texture2D = load(str(c_def.get("sprite", "")))
+		var icon_tex: Texture2D = await LazyLoader.fetch(str(c_def.get("sprite", ""))) as Texture2D
 		if icon_tex:
 			var icon := TextureRect.new()
 			icon.texture = icon_tex

@@ -93,7 +93,7 @@ var _gem_textures: Dictionary = {}  ## gem_type -> Texture2D
 ## ── Lifecycle ──────────────────────────────────────────────────
 
 func _ready() -> void:
-	load_data()
+	LazyLoader.schedule_deferred("DeepMine", load_data)
 
 
 func _notification(what: int) -> void:
@@ -130,9 +130,9 @@ func _load_textures() -> void:
 		return
 	## deep_mine_1.png (shallowest) .. deep_mine_11.png (deepest).
 	for i in range(MAX_LAYERS):
-		var tex: Texture2D = load("res://Assets/Deep_mine/deep_mine_%d.png" % (i + 1))
+		var tex: Texture2D = await LazyLoader.fetch("res://Assets/Deep_mine/deep_mine_%d.png" % (i + 1)) as Texture2D
 		_tile_textures.append(tex)
-	_excavator_texture = load("res://Assets/Deep_mine/excavator.png")
+	_excavator_texture = await LazyLoader.fetch("res://Assets/Deep_mine/excavator.png") as Texture2D
 
 ## Texture for a given depth (layer index), clamped to the available range.
 func get_tile_texture(depth: int) -> Texture2D:

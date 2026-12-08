@@ -756,7 +756,7 @@ func _rebuild_seed_shop() -> void:
 		icon_btn.custom_minimum_size = Vector2(36, 36)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tex: Texture2D = load(def["sprite"])
+		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
 		if tex:
 			var frame_w: float = tex.get_width() / 4.0
 			var atlas := AtlasTexture.new()
@@ -1059,7 +1059,7 @@ func _rebuild_tool_shop() -> void:
 		icon_btn.custom_minimum_size = Vector2(40, 40)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tool_tex: Texture2D = load(def.get("sprite", ""))
+		var tool_tex: Texture2D = await LazyLoader.fetch(def.get("sprite", "")) as Texture2D
 		if tool_tex:
 			var sprite := TextureRect.new()
 			sprite.texture = tool_tex
@@ -1428,7 +1428,7 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tex: Texture2D = load(str(def.get("sprite", "")))
+		var tex: Texture2D = await LazyLoader.fetch(str(def.get("sprite", ""))) as Texture2D
 		if tex:
 			var sprite := TextureRect.new()
 			sprite.texture = tex
@@ -1645,7 +1645,7 @@ func _render_crops_section(items_grid: Control) -> bool:
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var crop_tex: Texture2D = load(c_def["sprite"])
+		var crop_tex: Texture2D = await LazyLoader.fetch(c_def["sprite"]) as Texture2D
 		if crop_tex:
 			var sprite := TextureRect.new()
 			sprite.texture = crop_tex
@@ -2027,7 +2027,7 @@ func _make_recipe_row(rid: String, count: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 
-	var tex: Texture2D = load(str(def.get("sprite", "")))
+	var tex: Texture2D = await LazyLoader.fetch(str(def.get("sprite", ""))) as Texture2D
 	row.add_child(_make_icon_btn(tex))
 
 	var info := VBoxContainer.new()
@@ -2461,7 +2461,7 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 
 	var icon_rect := TextureRect.new()
 	var sprite_name := "%s_polished" % gem_type if polished else gem_type
-	icon_rect.texture = load("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name)
+	icon_rect.texture = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
 	icon_rect.custom_minimum_size = Vector2(48, 48)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

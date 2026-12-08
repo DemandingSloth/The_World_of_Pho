@@ -47,7 +47,7 @@ static func _show_next(scene_tree: SceneTree) -> void:
 	_showing = true
 	var entry: Dictionary = _queue.pop_front()
 	## Load via script to avoid circular self-reference at parse time
-	var script: GDScript = load(CHEST_SCRIPT_PATH)
+	var script: GDScript = await LazyLoader.fetch(CHEST_SCRIPT_PATH) as GDScript
 	var popup: Window = script.new()
 	popup.setup(entry["level"], entry["rewards"], entry["title"], entry["desc"])
 	popup._scene_tree_ref = scene_tree
@@ -85,7 +85,7 @@ func setup(chest_level: int, rewards: Array, achievement_title: String = "", ach
 	_rewards = rewards
 	_achievement_title = achievement_title
 	_achievement_desc = achievement_desc
-	_sheet = load(CHEST_SHEET_PATH)
+	_sheet = await LazyLoader.fetch(CHEST_SHEET_PATH) as Texture2D
 	if _sheet == null:
 		push_error("ChestPopup: could not load chest spritesheet")
 		return
@@ -318,7 +318,7 @@ func _show_rewards() -> void:
 			item.add_theme_constant_override("separation", 2)
 			item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			var seed_def: Dictionary = GardenData.PLANT_DEFS[st]
-			var tex: Texture2D = load(seed_def["sprite"])
+			var tex: Texture2D = await LazyLoader.fetch(seed_def["sprite"]) as Texture2D
 			if tex:
 				var frame_w: float = tex.get_width() / 4.0
 				var atlas := AtlasTexture.new()
@@ -384,7 +384,7 @@ func _show_rewards() -> void:
 			var item := VBoxContainer.new()
 			item.add_theme_constant_override("separation", 2)
 			item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			var gem_tex: Texture2D = load("res://Assets/GoldPanning/Gemstones/%s.png" % gt)
+			var gem_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % gt) as Texture2D
 			if gem_tex:
 				var tex_rect := TextureRect.new()
 				tex_rect.texture = gem_tex
@@ -412,7 +412,7 @@ func _show_rewards() -> void:
 			var item := VBoxContainer.new()
 			item.add_theme_constant_override("separation", 2)
 			item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			var prosp_tex: Texture2D = load("res://Assets/GoldPanning/Gemstones/%s.png" % pgt)
+			var prosp_tex: Texture2D = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % pgt) as Texture2D
 			if prosp_tex:
 				var tex_rect := TextureRect.new()
 				tex_rect.texture = prosp_tex

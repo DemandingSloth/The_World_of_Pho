@@ -73,7 +73,7 @@ func _on_garden_data_updated() -> void:
 func _load_plant_sheets() -> void:
 	for i in range(GardenData.PLANT_DEFS.size()):
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
-		var tex: Texture2D = load(def["sprite"])
+		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
 		if tex:
 			_plant_sheets[i] = tex
 
@@ -166,7 +166,7 @@ func _build_ui() -> void:
 	_scythe_btn.toggle_mode = true
 	_scythe_btn.toggled.connect(_on_scythe_toggled)
 	_scythe_btn.tooltip_text = "Scythe: harvest 3×3"
-	var scythe_tex: Texture2D = load("res://Assets/Scythe.png")
+	var scythe_tex: Texture2D = await LazyLoader.fetch("res://Assets/Scythe.png") as Texture2D
 	if scythe_tex:
 		var scythe_icon := TextureRect.new()
 		scythe_icon.texture = scythe_tex
@@ -185,7 +185,7 @@ func _build_ui() -> void:
 	_tractor_btn.toggle_mode = true
 	_tractor_btn.toggled.connect(_on_tractor_toggled)
 	_tractor_btn.tooltip_text = "Tractor: harvest full row"
-	var tractor_tex: Texture2D = load("res://Assets/tractor.png")
+	var tractor_tex: Texture2D = await LazyLoader.fetch("res://Assets/tractor.png") as Texture2D
 	if tractor_tex:
 		var tractor_icon := TextureRect.new()
 		tractor_icon.texture = tractor_tex
@@ -204,7 +204,7 @@ func _build_ui() -> void:
 	_shovel_btn.toggle_mode = true
 	_shovel_btn.toggled.connect(_on_shovel_toggled)
 	_shovel_btn.tooltip_text = "Shovel: remove a crop"
-	var shovel_tex: Texture2D = load("res://Assets/Shovel.png")
+	var shovel_tex: Texture2D = await LazyLoader.fetch("res://Assets/Shovel.png") as Texture2D
 	if shovel_tex:
 		var shovel_icon := TextureRect.new()
 		shovel_icon.texture = shovel_tex
@@ -595,7 +595,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	var cell = Garden.grid[row][col]
 
 	## Load farmland texture for soil background
-	var farmland_tex: Texture2D = load("res://Assets/Plants/farmland.png")
+	var farmland_tex: Texture2D = await LazyLoader.fetch("res://Assets/Plants/farmland.png") as Texture2D
 
 	## Fertilized soil shows darker (3 shades: Basic / Premium / Ultra).
 	var tint_kind := Garden.get_tint_kind(row, col)

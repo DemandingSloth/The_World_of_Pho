@@ -142,7 +142,7 @@ var _stash_grid: Array = []
 ## ── Lifecycle ──────────────────────────────────────────────────
 
 func _ready() -> void:
-	load_data()
+	LazyLoader.schedule_deferred("Garden", load_data)
 	## Catch up gardens that were already full (e.g. a full Garden 2 from before
 	## both gardens were checked). Deferred so the Achievements autoload is ready.
 	call_deferred("check_full_garden_achievements")

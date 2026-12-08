@@ -85,7 +85,7 @@ var _hourglass_texture: Texture2D = null
 ## ── Lifecycle ──────────────────────────────────────────────────
 
 func _ready() -> void:
-	load_data()
+	LazyLoader.schedule_deferred("Workshop", load_data)
 
 
 func _notification(what: int) -> void:
@@ -171,7 +171,7 @@ func _load_textures() -> void:
 	if not _saw_frames.is_empty():
 		return
 	## saw.png is a 4-frame horizontal strip; slice it into AtlasTextures.
-	var sheet: Texture2D = load("res://Assets/Workshop/saw.png")
+	var sheet: Texture2D = await LazyLoader.fetch("res://Assets/Workshop/saw.png") as Texture2D
 	if sheet != null:
 		var fw := int(sheet.get_width() / 4.0)
 		var fh := sheet.get_height()
@@ -181,7 +181,7 @@ func _load_textures() -> void:
 			atlas.region = Rect2(i * fw, 0, fw, fh)
 			_saw_frames.append(atlas)
 	## foundry.png is a 6-frame horizontal strip; slice it the same way.
-	var fsheet: Texture2D = load("res://Assets/Workshop/foundry.png")
+	var fsheet: Texture2D = await LazyLoader.fetch("res://Assets/Workshop/foundry.png") as Texture2D
 	if fsheet != null:
 		var ffw := int(fsheet.get_width() / 6.0)
 		var ffh := fsheet.get_height()
@@ -190,7 +190,7 @@ func _load_textures() -> void:
 			fatlas.atlas = fsheet
 			fatlas.region = Rect2(i * ffw, 0, ffw, ffh)
 			_foundry_frames.append(fatlas)
-	_hourglass_texture = load("res://Assets/Workshop/hourglass.png")
+	_hourglass_texture = await LazyLoader.fetch("res://Assets/Workshop/hourglass.png") as Texture2D
 
 func get_saw_frame(index: int) -> Texture2D:
 	_load_textures()
