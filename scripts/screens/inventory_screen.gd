@@ -569,17 +569,17 @@ func _rebuild_items_list() -> void:
 	## category has owned items. Sorting applies WITHIN each category. Matches the
 	## Marketplace Items tab for consistency.
 	var has_any := false
-	if _render_crops_section():
+	if await _render_crops_section():
 		has_any = true
-	if _render_fruit_section():
+	if await _render_fruit_section():
 		has_any = true
-	if _render_resources_section():
+	if await _render_resources_section():
 		has_any = true
 	if _render_presents_section():
 		has_any = true
 	## Jewelry (incl. Diamond Rings) now lives on the Jewelry screen (💍 button),
 	## where it can be equipped and sold.
-	if _render_recipes_section():
+	if await _render_recipes_section():
 		has_any = true
 	if _render_wonder_section():
 		has_any = true

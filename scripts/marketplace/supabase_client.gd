@@ -39,6 +39,8 @@ func _ready() -> void:
 	_load_config()
 	_http = HTTPRequest.new()
 	_http.timeout = REQUEST_TIMEOUT
+	if OS.get_name() == "Web":
+		_http.accept_gzip = false
 	_http.request_completed.connect(_on_request_completed)
 	add_child(_http)
 
