@@ -1371,15 +1371,15 @@ func _rebuild_items_tab() -> void:
 	## Render categories in a fixed order, each with a header (shown only when the
 	## category has owned items). Sorting applies WITHIN each category.
 	var has_any := false
-	if _render_crops_section(items_grid):
+	if await _render_crops_section(items_grid):
 		has_any = true
-	if _render_fruit_section(items_grid):
+	if await _render_fruit_section(items_grid):
 		has_any = true
-	if _render_resources_section(items_grid):
+	if await _render_resources_section(items_grid):
 		has_any = true
 	if _render_presents_section(items_grid):
 		has_any = true
-	if _render_jewelry_section(items_grid):
+	if await _render_jewelry_section(items_grid):
 		has_any = true
 	if _render_wonder_sell_section(items_grid):
 		has_any = true
@@ -2027,7 +2027,7 @@ func _rebuild_food_tab() -> void:
 		if count <= 0:
 			continue
 		has_any = true
-		food_grid.add_child(_make_recipe_row(rid, count))
+		food_grid.add_child(await _make_recipe_row(rid, count))
 
 	if not has_any:
 		var empty := Label.new()
