@@ -7,7 +7,7 @@ extends BaseScreen
 ## slowed by 0.25s to 0.375s/frame (~2.7 FPS).
 const SAW_FRAME_TIME := 0.375
 const SAW_ANIM_FPS := 1.0 / SAW_FRAME_TIME
-const REFRESH_INTERVAL := 1.0  ## Update countdowns / animation each second
+const REFRESH_INTERVAL := 1.0 ## Update countdowns / animation each second
 
 ## Sentinel quantity meaning "add as many as possible" (clamped by owned + free
 ## slots inside Workshop.add_to_saw/add_to_foundry). Matches the marketplace's
@@ -105,7 +105,7 @@ func exit() -> void:
 
 func _build_ui() -> void:
 	## Light text on a dark workshop backdrop.
-	var dark := Color(0.94, 0.92, 0.85)  ## "dark" name kept; now the light text color
+	var dark := Color(0.94, 0.92, 0.85) ## "dark" name kept; now the light text color
 
 	## Semi-transparent dark panel over the game background (matches Marketplace).
 	var panel := PanelContainer.new()
@@ -222,7 +222,7 @@ func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
 	_saw_sprite.custom_minimum_size = Vector2(96, 96)
 	_saw_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_saw_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_saw_sprite.texture = Workshop.get_saw_frame(0)  ## initial frame
+	_saw_sprite.texture = Workshop.get_saw_frame(0) ## initial frame
 	saw_center.add_child(_saw_sprite)
 
 	## Queue list: one row per stone type currently in the saw, with Remove.
@@ -738,7 +738,7 @@ func _make_qty_dropdown(saved_value: int = 1) -> OptionButton:
 			dd.add_item("10k" if q == 10000 else str(q), q)
 		if q == saved_value:
 			sel_idx = i
-	dd.selected = sel_idx  ## Restore the saved choice (defaults to 1).
+	dd.selected = sel_idx ## Restore the saved choice (defaults to 1).
 	return dd
 
 
