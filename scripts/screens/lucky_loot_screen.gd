@@ -30,6 +30,9 @@ func show_top_bar() -> bool:
 
 
 func enter(_params: Dictionary = {}) -> void:
+	## Games screen opens a specific machine: {"machine": "wheel"/"claw"/"gumball"}.
+	## _rebuild() shows it if unlocked, otherwise the first unlocked machine.
+	_current = str(_params.get("machine", ""))
 	_build_ui()
 	LuckyLoot.tokens_changed.connect(_on_tokens_changed)
 	LuckyLoot.admin_changed.connect(_on_admin_changed)
