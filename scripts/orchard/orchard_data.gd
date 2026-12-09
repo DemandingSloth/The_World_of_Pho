@@ -161,6 +161,10 @@ var saplings: Dictionary = {}
 ## Auto-select next sapling when current sapling runs out
 var auto_select_next_sapling: bool = false
 
+## Unix time of the last orchard harvest (any tree). Used by the orchard
+## reminder notification (3 hr / 6 hr / daily). 0 = never.
+var last_harvest_time: float = 0.0
+
 ## Total lifetime trees planted (for achievement tracking)
 var lifetime_trees_planted: int = 0
 var lifetime_trees_planted_by_type: Dictionary = {} ## TreeType (int) -> count (int)
@@ -857,6 +861,7 @@ func _harvest_tree_silent(row: int, col: int) -> Dictionary:
 	## harvested_count tracks what the tree PRODUCED (not what was granted), so a
 	## fertilizer double harvest never makes the tree look "ahead of time".
 	cell["harvested_count"] = cell.get("harvested_count", 0) + available
+	last_harvest_time = TrustedClock.now()
 
 	## Premium/Ultra fertilizer: one chance per harvest to double everything this
 	## harvest gives (fruit or presents, and wood).
@@ -1062,6 +1067,8 @@ func save_data() -> void:
 	## Fertilized empty spaces waiting for a tree.
 	config.set_value("fertilizer", "soil", soil)
 
+	config.set_value("orchard", "last_harvest_time", last_harvest_time)
+
 	config.save(SAVE_PATH)
 
 
@@ -1076,6 +1083,7 @@ func load_data() -> void:
 	orchard_rows = config.get_value("orchard", "rows", MIN_ROWS)
 	orchard_cols = config.get_value("orchard", "cols", MIN_COLS)
 	lifetime_trees_planted = config.get_value("orchard", "lifetime_trees_planted", 0)
+	last_harvest_time = float(config.get_value("orchard", "last_harvest_time", 0.0))
 	
 	var type_data = config.get_value("orchard", "lifetime_trees_planted_by_type", {})
 	lifetime_trees_planted_by_type.clear()
