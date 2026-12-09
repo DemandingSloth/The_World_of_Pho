@@ -13,6 +13,7 @@ const MAX_STABLE_HORSES := 3
 
 ## Section ids in display order -> label. Name is always shown.
 const SECTIONS := [
+	["discord_badges", "Discord Badges"],
 	["level", "Level"],
 	["lifetime_xp", "Lifetime XP"],
 	["net_worth", "Net Worth"],
@@ -358,6 +359,8 @@ func build_local_profile() -> Dictionary:
 		"lifetime_xp": PlayerData.lifetime_xp,
 		"net_worth": net_worth(),
 		"tokens": MarketplaceAccount.token_balance,
+		## Badges come from the server (granted by the Discord bot); never uploaded.
+		"badges": DiscordBadges.owned.duplicate() if get_node_or_null("/root/DiscordBadges") != null else [],
 		"data": {
 			"stable": horses,
 			"gallery": gallery_snapshot(),
@@ -389,6 +392,9 @@ func publish(force: bool = false) -> void:
 		if is_section_visible(id):
 			data[id] = full.get(id, [])
 	data["pets_visible"] = is_section_visible("pets")
+	## The server only shows this player's Discord badges when this is true
+	## (get_profile, migration 124). The badges themselves are server-side.
+	data["badges_visible"] = is_section_visible("discord_badges")
 	await SupabaseClient.request_json("POST", "/rest/v1/rpc/publish_profile", {
 		"p_device_hash": MarketplaceAccount._device_hash(),
 		"p_level": p["level"] if is_section_visible("level") else null,
