@@ -19,6 +19,11 @@ var _tokens_label: Label = null  ## Online marketplace token balance (server-aut
 var _market_grid: VBoxContainer = null
 var _tab_bar: HBoxContainer = null
 var _seeds_content: VBoxContainer = null
+## Bumped on every _rebuild_seed_shop() call. The rebuild awaits between rows,
+## so an older call checks this after each await and stops if a newer rebuild
+## has started (otherwise its leftover rows got appended after the newer
+## rebuild's sapling section — duplicated seeds under Saplings).
+var _seed_shop_gen: int = 0
 var _tools_content: VBoxContainer = null
 var _items_content: VBoxContainer = null
 var _food_content: VBoxContainer = null
@@ -712,6 +717,8 @@ func _get_qty() -> int:
 
 
 func _rebuild_seed_shop() -> void:
+	_seed_shop_gen += 1
+	var gen := _seed_shop_gen
 	Garden._check_seed_shop_refresh()
 	if get_node_or_null("/root/Orchard") != null:
 		Orchard._check_sapling_shop_refresh()
@@ -749,6 +756,8 @@ func _rebuild_seed_shop() -> void:
 		_seed_batch += 1
 		if _seed_batch % 10 == 0:
 			await get_tree().process_frame
+			if gen != _seed_shop_gen or not is_instance_valid(shop_grid):
+				return  ## a newer rebuild took over
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 		var stock: int = Garden.get_seed_shop_stock(i)
 
@@ -761,6 +770,10 @@ func _rebuild_seed_shop() -> void:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
+		if gen != _seed_shop_gen or not is_instance_valid(shop_grid):
+			row.queue_free()
+			icon_btn.queue_free()
+			return  ## a newer rebuild took over
 		if tex:
 			var frame_w: float = tex.get_width() / 4.0
 			var atlas := AtlasTexture.new()
