@@ -1,14 +1,14 @@
 extends BaseScreen
 ## Lemonaid Stand extra — Fruit Catch (Business Extras).
 ## Lemons and watermelons fall from the top; move the basket (swipe / drag, or
-## the ← → / A D keys on PC) to catch them. Miss too many in a row and the game
+## the ← → / A D keys on PC) to catch them. Miss too many in total and the game
 ## ends. Every N lemons + N watermelons caught make 1 Citrus Melon Lemonade
 ## recipe. Leftover fruit doesn't carry over.
 ## Needs the Lemonaid Stand at Level 1+ and slotted (or maxed).
 ##
 ## Lemonaid Stand level perks (scattered across the 15 levels):
 ##   Fruit per recipe (of each): 10 · L4 9 · L7 8 · L10 7 · L13 6 · L15 5
-##   Misses in a row allowed:    3 · L5 4 · L10 5 · L15 6
+##   Misses allowed (total):     3 · L5 4 · L10 5 · L15 6
 ##   Basket width:               normal · L3 +15% · L8 +30% · L12 +50%
 ##   Golden lemon (worth 5 lemons + 5 watermelons): L6 3% · L11 5% · L14 8% of fruit
 
@@ -155,7 +155,7 @@ func _show_ready() -> void:
 		lines.append("Deposit lemons into the Lemonaid Stand to reach Level 1 and unlock Fruit Catch.")
 	elif not playable():
 		lines.append("⚠ Put the Lemonaid Stand in a district slot (or max it) to play.")
-	lines.append("Swipe (or ← → on PC) to move the basket. Miss %d in a row and it's over. Every %d lemons + %d watermelons = 1 Citrus Melon Lemonade recipe." % [
+	lines.append("Swipe (or ← → on PC) to move the basket. Miss %d in total and it's over. Every %d lemons + %d watermelons = 1 Citrus Melon Lemonade recipe." % [
 		misses_allowed(), per_recipe(), per_recipe()])
 	var perks: Array[String] = []
 	if basket_mult() > 1.0:
@@ -184,9 +184,9 @@ func _update_hud() -> void:
 		return
 	var l := _canvas.lemons
 	var w := _canvas.melons
-	_hud.text = "🍋 %s   🍉 %s   →   %d recipe%s   •   Misses in a row: %d/%d" % [
+	_hud.text = "🍋 %s   🍉 %s   →   %d recipe%s   •   Misses: %d/%d" % [
 		PlayerData.format_number(l), PlayerData.format_number(w), _recipes_for(l, w),
-		"" if _recipes_for(l, w) == 1 else "s", _canvas.miss_streak, misses_allowed()]
+		"" if _recipes_for(l, w) == 1 else "s", _canvas.misses, misses_allowed()]
 
 
 static func _recipes_for(lemons: int, melons: int) -> int:
@@ -233,7 +233,7 @@ class _CatchCanvas extends Control:
 
 	var lemons := 0
 	var melons := 0
-	var miss_streak := 0
+	var misses := 0
 	var running := false
 	var _misses_allowed := 3
 	var _basket_w := BASKET_W
@@ -269,7 +269,7 @@ class _CatchCanvas extends Control:
 		_fruits.clear()
 		lemons = 0
 		melons = 0
-		miss_streak = 0
+		misses = 0
 		_basket_x = size.x / 2.0
 		_spawn_left = 0.4
 		running = true
@@ -350,18 +350,17 @@ class _CatchCanvas extends Control:
 						melons += _golden_worth
 						golden_caught += 1
 				_catches += 1
-				miss_streak = 0
 				node.queue_free()
 				_fruits.remove_at(i)
 				changed.emit()
 				continue
 			## Missed: hit the ground.
 			if y >= size.y:
-				miss_streak += 1
+				misses += 1
 				node.queue_free()
 				_fruits.remove_at(i)
 				changed.emit()
-				if miss_streak >= _misses_allowed:
+				if misses >= _misses_allowed:
 					_end()
 					return
 		queue_redraw()
