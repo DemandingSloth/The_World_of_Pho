@@ -5577,7 +5577,10 @@ func award_xp(amount: int) -> void:
 	var badge_mult := 1.0
 	if get_node_or_null("/root/DiscordBadges") != null:
 		badge_mult = DiscordBadges.xp_multiplier()
-	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")) * badge_mult, float(XP_HARD_CAP)))
+	## Rounded to the nearest whole XP, never below 1 (so small awards still
+	## feel percentage bonuses).
+	var raw_xp := float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")) * badge_mult
+	var boosted := int(clampf(roundf(raw_xp), 1.0, float(XP_HARD_CAP)))
 	var old_level := level
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)
