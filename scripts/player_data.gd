@@ -2942,15 +2942,22 @@ var _CHEAT_CODES: Dictionary = {
 	## Test/QA: REPLACES the orchard with a full, ~6-month-old one: every tree
 	## type in equal numbers, remainder as Christmas Conifers. Repeatable.
 	"SlothsAgedOrchard": func(): _cheat_generate_aged_orchard(),
-	## Test/QA: grants exactly enough POLISHED emeralds to max Lucky's Lucky
-	## Loot (deposit them in the shop yourself). Repeatable.
-	"SlothsLuckyFill": func(): _cheat_lucky_emeralds(),
-	## Test/QA: grants exactly enough GOLD INGOTS to max The Bank of Pho
-	## (deposit them in the shop yourself). Repeatable.
-	"SlothsBankFill": func(): _cheat_fill_shop("bank", "resource:gold_ingot"),
-	## Test/QA: enough WOOD to max the Carpenter's Shop + 10,000 extra to split
-	## (deposit it all; with the lock at Level 15 the extra rides the conveyor).
-	"SlothsCarpenterFill": func(): _cheat_fill_shop("carpenter", "resource:wood", 10_000),
+	## ── Business fill codes (Test/QA, ONE-TIME use each) ────────────
+	## Each grants 50,000 of one item the shop accepts — exactly the Level 1
+	## threshold — so depositing them UNLOCKS the shop without maxing it.
+	"SlothsFlowerFill":     func(): _cheat_fill_shop("flower", "crop:sunflower"),
+	"SlothsFarmerFill":     func(): _cheat_fill_shop("farmer", "crop:beans"),
+	"SlothsSmoothieFill":   func(): _cheat_fill_shop("smoothie", "fruit:plum"),
+	"SlothsLemonaidFill":   func(): _cheat_fill_shop("lemonaid", "fruit:lemon"),
+	"SlothsSeedFill":       func(): _cheat_fill_shop("seed", ItemKeyRegistry.seed_key(0)),
+	"SlothsMinersFill":     func(): _cheat_fill_shop("miners", "tool:shovel"),
+	"SlothsJewelersFill":   func(): _cheat_fill_shop("jewelers", "polished:blue_stone"),
+	"SlothsLuckyFill":      func(): _cheat_fill_shop("lucky", "polished:emerald"),
+	"SlothsBlackPearlFill": func(): _cheat_fill_shop("blackpearl", "polished:black_pearl"),
+	"SlothsValentineFill":  func(): _cheat_fill_shop("valentine", "polished:pink_stone"),
+	"SlothsCarpenterFill":  func(): _cheat_fill_shop("carpenter", "resource:wood"),
+	"SlothsCarlFill":       func(): _cheat_fill_shop("carl", "resource:iron_bar"),
+	"SlothsBankFill":       func(): _cheat_fill_shop("bank", "resource:gold_ingot"),
 	## Test/QA: grants the exact XP from the start of level 14 to the start of
 	## level 25 (raw — not boosted by Scholar/jewelry). Repeatable.
 	"SlothsXp14to25": func(): _cheat_grant_level_span_xp(14, 25),
@@ -3105,7 +3112,9 @@ var cash_stash_lifetime_granted: int = 0
 ## Debug/utility codes that can be entered repeatedly. They are NOT recorded in
 ## redeemed_codes and never persist, so they work unlimited times on any device
 ## (handy for testing where the save file isn't reachable, e.g. Android).
-const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsLuckyFill", "SlothsXp14to25", "SlothsPlayTokens", "SlothsBankFill", "SlothsCarpenterFill"]
+const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsXp14to25", "SlothsPlayTokens"]
+## (Business fill codes — Sloths*Fill — are intentionally NOT repeatable:
+## each can be redeemed once per save.)
 
 func redeem_code(code: String) -> String:
 	if not _CHEAT_CODES.has(code):
@@ -3308,26 +3317,25 @@ func _cheat_grant_play_tokens(amount: int) -> void:
 		GameNotification.show_message("🎟 Play Tokens ❌", str(res.get("message", "Couldn't grant tokens.")))
 
 
-## Cheat: grants exactly enough of `item_key` to take a Business District shop
-## from its current deposits to max level. The player deposits them.
-func _cheat_fill_shop(shop_id: String, item_key: String, extra: int = 0) -> void:
+## Cheat: grants a flat 50,000 of `item_key` (the Level 1 threshold, so
+## depositing them unlocks a Business District shop without maxing it). The
+## player deposits them.
+const CHEAT_SHOP_FILL_QTY := 50_000
+
+func _cheat_fill_shop(shop_id: String, item_key: String) -> void:
 	if get_node_or_null("/root/BusinessDistrict") == null:
 		return
 	var shop_name := str(BusinessDistrict.get_shop_def(shop_id).get("name", shop_id))
-	var need: int = maxi(0, BusinessDistrict.THRESHOLDS[BusinessDistrict.MAX_LEVEL - 1] \
-		- BusinessDistrict.get_deposit_count(shop_id)) + maxi(0, extra)
-	if need <= 0:
+	if not market_add_owned(item_key, CHEAT_SHOP_FILL_QTY):
 		if get_node_or_null("/root/GameNotification") != null:
-			GameNotification.show_message(shop_name, "Already maxed — nothing needed.")
-		return
-	if not market_add_owned(item_key, need):
+			GameNotification.show_message("%s fill" % shop_name, "Couldn't add %s." % item_key)
 		return
 	save_data()
 	data_changed.emit()
 	if get_node_or_null("/root/GameNotification") != null:
 		GameNotification.show_message("%s fill" % shop_name,
-			"Added %s %s — deposit them in %s to max it." % [
-				format_number(need), ItemKeyRegistry.display_name(item_key), shop_name])
+			"Added %s %s — deposit them in %s to unlock it (Level 1)." % [
+				format_number(CHEAT_SHOP_FILL_QTY), ItemKeyRegistry.display_name(item_key), shop_name])
 
 
 ## Cheat: grants the raw XP between the start of `from_level` and the start of
