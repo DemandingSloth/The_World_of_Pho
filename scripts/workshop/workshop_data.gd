@@ -24,12 +24,17 @@ const SAVE_PATH := "user://workshop_save.cfg"
 ## ── Saw tuning ─────────────────────────────────────────────────
 const SAW_CUT_TIME := 300.0              ## 5 minutes per batch (base)
 const SAW_BASE_CAPACITY := 10            ## Gems that fit in the saw at once (base)
-const SAW_MAX_CAPACITY := 10000          ## Cap via prestige
+const SAW_MAX_CAPACITY := 100_000        ## Cap via prestige (level 10)
 
 ## ── Foundry tuning (mirrors the saw) ───────────────────────────
 const FOUNDRY_SMELT_TIME := 300.0        ## 5 minutes per smelt (base)
 const FOUNDRY_BASE_CAPACITY := 10        ## Ores that fit in the foundry at once (base)
-const FOUNDRY_MAX_CAPACITY := 10000      ## Cap via prestige
+const FOUNDRY_MAX_CAPACITY := 100_000    ## Cap via prestige (level 10)
+
+## Items processed at once (saw and foundry) by Multi-Blade / Multi-Crucible
+## prestige level 0..10. Same growing shape as before (each level adds more
+## than the last), scaled so level 10 = 175.
+const PARALLEL_BY_LEVEL: Array[int] = [1, 4, 10, 20, 33, 48, 67, 90, 115, 143, 175]
 
 ## ── Hourglass tuning ───────────────────────────────────────────
 const HOURGLASS_BASE_CLICKS := 3         ## Free hourglass uses per day (base)
@@ -117,19 +122,25 @@ func get_saw_cut_time() -> float:
 		mult *= maxf(0.0, 1.0 - PlayerData.boost_value("precision_cutting"))
 	return maxf(SAW_CUT_TIME * mult, 1.0)
 
-## How many gems the saw cuts simultaneously. Base 1, plus a GROWING bonus per
-## prestige level: level 1 adds +1, level 2 adds +2, ... (triangular), so total
-## = 1 + n(n+1)/2. See _parallel_bonus.
+## How many gems the saw cuts simultaneously (see PARALLEL_BY_LEVEL).
 func get_saw_parallelism() -> int:
-	return 1 + _parallel_bonus(PlayerData.get_prestige_level("saw_parallel"))
+	return parallelism_for_level(PlayerData.get_prestige_level("saw_parallel"))
 
 
-## Cumulative parallelism bonus for a prestige level `n`: +1 at L1, +2 at L2,
-## +3 at L3, ... = 1+2+...+n = n(n+1)/2. (0 at level 0.)
-func _parallel_bonus(n: int) -> int:
-	if n <= 0:
-		return 0
-	return n * (n + 1) / 2
+## Items processed at once for a Multi-Blade / Multi-Crucible level (0..10).
+## Static so the Prestige screen shows the exact same numbers.
+static func parallelism_for_level(n: int) -> int:
+	return PARALLEL_BY_LEVEL[clampi(n, 0, PARALLEL_BY_LEVEL.size() - 1)]
+
+
+## An Array of `count` copies of `value` (built in one step, not a loop).
+static func _repeat_array(value: Variant, count: int) -> Array:
+	var a: Array = []
+	if count <= 0:
+		return a
+	a.resize(count)
+	a.fill(value)
+	return a
 
 ## Total hourglass clicks allowed per day (base + hourglass prestige, +1/level).
 func get_hourglass_limit() -> int:
@@ -159,10 +170,9 @@ func get_foundry_smelt_time() -> float:
 		mult *= maxf(0.0, 1.0 - PlayerData.boost_value("furnace_fuel"))
 	return maxf(FOUNDRY_SMELT_TIME * mult, 1.0)
 
-## How many ores the foundry smelts simultaneously. Base 1, plus the same
-## growing per-level bonus as the saw (see _parallel_bonus).
+## How many ores the foundry smelts simultaneously (same table as the saw).
 func get_foundry_parallelism() -> int:
-	return 1 + _parallel_bonus(PlayerData.get_prestige_level("foundry_parallel"))
+	return parallelism_for_level(PlayerData.get_prestige_level("foundry_parallel"))
 
 
 ## ── Textures ───────────────────────────────────────────────────
@@ -290,12 +300,11 @@ func add_to_saw(gem_type: String, qty: int, priority: bool = false) -> int:
 	if priority:
 		## Insert after the active batch (finished + currently-cutting) so the
 		## new gems are next in line, ahead of the rest of the waiting queue.
+		## Rebuilt in one pass (inserting one at a time is O(n²) on big queues).
 		var insert_at: int = mini(_completed_count() + get_saw_parallelism(), saw_queue.size())
-		for i in range(addable):
-			saw_queue.insert(insert_at + i, gem_type)
+		saw_queue = saw_queue.slice(0, insert_at) + _repeat_array(gem_type, addable) + saw_queue.slice(insert_at)
 	else:
-		for _i in range(addable):
-			saw_queue.append(gem_type)
+		saw_queue.append_array(_repeat_array(gem_type, addable))
 	PlayerData.save_data()
 	save_data()
 	PlayerData.data_changed.emit()
@@ -309,10 +318,11 @@ func collect_ready() -> Dictionary:
 	var done := _completed_count()
 	if done <= 0:
 		return collected
-	## Pull the finished gems off the front of the queue.
-	for _i in range(done):
-		var gt: String = saw_queue.pop_front()
+	## Pull the finished gems off the front of the queue in one slice
+	## (pop_front in a loop is O(n²) on big queues).
+	for gt in saw_queue.slice(0, done):
 		collected[gt] = int(collected.get(gt, 0)) + 1
+	saw_queue = saw_queue.slice(done)
 	## Advance the processing clock past the whole windows those gems consumed,
 	## preserving the remainder so partially-cut gems keep their progress.
 	var cut := get_saw_cut_time()
@@ -465,11 +475,9 @@ func add_to_foundry(raw_id: String, qty: int, priority: bool = false) -> int:
 		foundry_start = TrustedClock.now()
 	if priority:
 		var insert_at: int = mini(_foundry_completed_count() + get_foundry_parallelism(), foundry_queue.size())
-		for i in range(addable):
-			foundry_queue.insert(insert_at + i, raw_id)
+		foundry_queue = foundry_queue.slice(0, insert_at) + _repeat_array(raw_id, addable) + foundry_queue.slice(insert_at)
 	else:
-		for _i in range(addable):
-			foundry_queue.append(raw_id)
+		foundry_queue.append_array(_repeat_array(raw_id, addable))
 	PlayerData.save_data()
 	save_data()
 	PlayerData.data_changed.emit()
@@ -483,10 +491,10 @@ func collect_foundry_ready() -> Dictionary:
 	var done := _foundry_completed_count()
 	if done <= 0:
 		return collected
-	for _i in range(done):
-		var raw: String = foundry_queue.pop_front()
+	for raw in foundry_queue.slice(0, done):
 		var out: String = FOUNDRY_OUTPUTS.get(raw, raw)
 		collected[out] = int(collected.get(out, 0)) + 1
+	foundry_queue = foundry_queue.slice(done)
 	var smelt := get_foundry_smelt_time()
 	var p := get_foundry_parallelism()
 	var windows_consumed := int(ceil(float(done) / float(p)))

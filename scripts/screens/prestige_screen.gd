@@ -112,7 +112,7 @@ const UPGRADE_DEFS: Array[Dictionary] = [
 	{
 		"id": "saw_capacity",
 		"title": "Bigger Saw",
-		"desc": "Increase how many gems the Workshop saw holds at once (base 10, up to 10000 at level 10).",
+		"desc": "Increase how many gems the Workshop saw holds at once (base 10, up to 100,000 at level 10).",
 		"effect_fmt": "Saw holds %d gems",
 		"icon": "🪚",
 	},
@@ -126,7 +126,7 @@ const UPGRADE_DEFS: Array[Dictionary] = [
 	{
 		"id": "saw_parallel",
 		"title": "Multi-Blade",
-		"desc": "The Workshop saw cuts more gems at once (base 1). Each level adds more than the last: +1, then +2, then +3, and so on.",
+		"desc": "The Workshop saw cuts more gems at once (base 1, up to 175 at level 10). Each level adds more than the last.",
 		"effect_fmt": "Cuts %d gems at once",
 		"icon": "🪚",
 	},
@@ -140,7 +140,7 @@ const UPGRADE_DEFS: Array[Dictionary] = [
 	{
 		"id": "foundry_capacity",
 		"title": "Bigger Foundry",
-		"desc": "Increase how many ores the Workshop foundry holds at once (base 10, up to 10000 at level 10).",
+		"desc": "Increase how many ores the Workshop foundry holds at once (base 10, up to 100,000 at level 10).",
 		"effect_fmt": "Foundry holds %d ores",
 		"icon": "🏭",
 	},
@@ -154,7 +154,7 @@ const UPGRADE_DEFS: Array[Dictionary] = [
 	{
 		"id": "foundry_parallel",
 		"title": "Multi-Crucible",
-		"desc": "The Workshop foundry smelts more ores at once (base 1). Each level adds more than the last: +1, then +2, then +3, and so on.",
+		"desc": "The Workshop foundry smelts more ores at once (base 1, up to 175 at level 10). Each level adds more than the last.",
 		"effect_fmt": "Smelts %d ores at once",
 		"icon": "🏭",
 	},
@@ -482,7 +482,7 @@ func _update_effect_label(lbl: Label, def: Dictionary, current_lvl: int) -> void
 			## Binary unlock — level 1+ enables it.
 			lbl.text = def["effect_fmt"] % ("" if current_lvl >= 1 else "not ")
 		"saw_capacity":
-			## Linear BASE -> MAX (10000) over 10 levels, snapped to even; level 10 = MAX.
+			## Linear BASE -> MAX (100,000) over 10 levels, snapped to even; level 10 = MAX.
 			var s_lvl: int = clampi(current_lvl, 0, 10)
 			var s_raw: int = WorkshopData.SAW_BASE_CAPACITY + int(round((WorkshopData.SAW_MAX_CAPACITY - WorkshopData.SAW_BASE_CAPACITY) * s_lvl / 10.0))
 			var cap: int = clampi(int(round(s_raw / 2.0)) * 2, WorkshopData.SAW_BASE_CAPACITY, WorkshopData.SAW_MAX_CAPACITY)
@@ -490,13 +490,12 @@ func _update_effect_label(lbl: Label, def: Dictionary, current_lvl: int) -> void
 		"saw_speed":
 			lbl.text = def["effect_fmt"] % (current_lvl * 5)
 		"saw_parallel":
-			## Base 1 + growing per-level bonus (+1,+2,+3...) = 1 + n(n+1)/2.
-			lbl.text = def["effect_fmt"] % (1 + current_lvl * (current_lvl + 1) / 2)
+			lbl.text = def["effect_fmt"] % WorkshopData.parallelism_for_level(current_lvl)
 		"hourglass":
 			## +1 use per level (base 3 shown in the description).
 			lbl.text = def["effect_fmt"] % current_lvl
 		"foundry_capacity":
-			## Linear BASE -> MAX (10000) over 10 levels, snapped to even; level 10 = MAX (mirrors the saw).
+			## Linear BASE -> MAX (100,000) over 10 levels, snapped to even; level 10 = MAX (mirrors the saw).
 			var f_lvl: int = clampi(current_lvl, 0, 10)
 			var f_raw: int = WorkshopData.FOUNDRY_BASE_CAPACITY + int(round((WorkshopData.FOUNDRY_MAX_CAPACITY - WorkshopData.FOUNDRY_BASE_CAPACITY) * f_lvl / 10.0))
 			var f_cap: int = clampi(int(round(f_raw / 2.0)) * 2, WorkshopData.FOUNDRY_BASE_CAPACITY, WorkshopData.FOUNDRY_MAX_CAPACITY)
@@ -504,8 +503,7 @@ func _update_effect_label(lbl: Label, def: Dictionary, current_lvl: int) -> void
 		"foundry_speed":
 			lbl.text = def["effect_fmt"] % (current_lvl * 5)
 		"foundry_parallel":
-			## Base 1 + growing per-level bonus (+1,+2,+3...) = 1 + n(n+1)/2.
-			lbl.text = def["effect_fmt"] % (1 + current_lvl * (current_lvl + 1) / 2)
+			lbl.text = def["effect_fmt"] % WorkshopData.parallelism_for_level(current_lvl)
 		"money_gun":
 			## Print rate = round(2^(level/2)) Benjamins/hour (matches server tuning,
 			## before the Clam Market global bonus).
