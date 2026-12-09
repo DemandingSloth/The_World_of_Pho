@@ -3446,13 +3446,21 @@ var notify_workshop: bool = true      ## Banner when the Workshop saw has polish
 var notify_foundry: bool = true       ## Banner when the Workshop foundry has bars ready
 var notify_missions: bool = true      ## Banner when a mission is ready to claim
 
-## Notification thresholds: alert only once the ready count reaches this many.
-## Saw/foundry: number of processed items (10/50/100). Orchard: number of ready
-## trees (10/50/100). Garden: number of ready rows (1/5/10, or 0 = full garden).
-var notify_saw_threshold: int = 10
-var notify_foundry_threshold: int = 10
-var notify_garden_threshold: int = 1   ## 0 means "the whole garden"
-var notify_orchard_threshold: int = 10
+## Notification thresholds. Saw/foundry/garden: a PERCENT of the total that
+## must be ready — 50 (1/2), 75 (3/4) or 100 (Max). Totals (see NotificationWatcher):
+##   saw/foundry: items finished out of items in the queue
+##   garden:      crops ready out of crops planted (per garden)
+## Orchard: a reminder interval in HOURS — 3, 6 or 24 (daily) since the last
+## orchard harvest (or the last reminder), while fruit is ready.
+const NOTIFY_PCT_OPTIONS: Array[int] = [50, 75, 100]
+const NOTIFY_PCT_DEFAULT := 50
+const NOTIFY_ORCHARD_HOURS_OPTIONS: Array[int] = [3, 6, 24]
+const NOTIFY_ORCHARD_HOURS_DEFAULT := 6
+var notify_saw_threshold: int = NOTIFY_PCT_DEFAULT
+var notify_foundry_threshold: int = NOTIFY_PCT_DEFAULT
+var notify_garden_threshold: int = NOTIFY_PCT_DEFAULT
+var notify_orchard_threshold: int = NOTIFY_ORCHARD_HOURS_DEFAULT   ## hours
+var notify_orchard_last_alert: float = 0.0   ## unix time of the last orchard reminder
 
 ## Daily "message of the day" banner — fires once per day at a random time.
 var motd_last_shown_day: int = -1     ## Day index the MOTD was last shown on
@@ -4177,10 +4185,13 @@ func save_data() -> void:
 	config.set_value("notifications", "workshop", notify_workshop)
 	config.set_value("notifications", "foundry", notify_foundry)
 	config.set_value("notifications", "missions", notify_missions)
-	config.set_value("notifications", "saw_threshold", notify_saw_threshold)
-	config.set_value("notifications", "foundry_threshold", notify_foundry_threshold)
-	config.set_value("notifications", "garden_threshold", notify_garden_threshold)
-	config.set_value("notifications", "orchard_threshold", notify_orchard_threshold)
+	## Percent thresholds use new keys; the old count-based *_threshold keys
+	## are ignored (they meant item/row counts, not percents).
+	config.set_value("notifications", "saw_pct", notify_saw_threshold)
+	config.set_value("notifications", "foundry_pct", notify_foundry_threshold)
+	config.set_value("notifications", "garden_pct", notify_garden_threshold)
+	config.set_value("notifications", "orchard_hours", notify_orchard_threshold)
+	config.set_value("notifications", "orchard_last_alert", notify_orchard_last_alert)
 	config.set_value("notifications", "motd_last_shown_day", motd_last_shown_day)
 
 	## Save marketplace daily refresh counter
@@ -4425,10 +4436,11 @@ func load_data() -> void:
 	notify_workshop = bool(config.get_value("notifications", "workshop", true))
 	notify_foundry = bool(config.get_value("notifications", "foundry", true))
 	notify_missions = bool(config.get_value("notifications", "missions", true))
-	notify_saw_threshold = int(config.get_value("notifications", "saw_threshold", 10))
-	notify_foundry_threshold = int(config.get_value("notifications", "foundry_threshold", 10))
-	notify_garden_threshold = int(config.get_value("notifications", "garden_threshold", 1))
-	notify_orchard_threshold = int(config.get_value("notifications", "orchard_threshold", 10))
+	notify_saw_threshold = _valid_notify_pct(config.get_value("notifications", "saw_pct", NOTIFY_PCT_DEFAULT))
+	notify_foundry_threshold = _valid_notify_pct(config.get_value("notifications", "foundry_pct", NOTIFY_PCT_DEFAULT))
+	notify_garden_threshold = _valid_notify_pct(config.get_value("notifications", "garden_pct", NOTIFY_PCT_DEFAULT))
+	notify_orchard_threshold = _valid_notify_value("orchard", config.get_value("notifications", "orchard_hours", NOTIFY_ORCHARD_HOURS_DEFAULT))
+	notify_orchard_last_alert = float(config.get_value("notifications", "orchard_last_alert", 0.0))
 	motd_last_shown_day = int(config.get_value("notifications", "motd_last_shown_day", -1))
 
 	## Load marketplace daily refresh counter (resets if the day has changed)
@@ -5047,9 +5059,22 @@ func set_notification_enabled(category: String, enabled: bool) -> void:
 	save_data()
 
 
-## Sets the alert threshold for a category and persists it.
-## saw/foundry/orchard: item/tree count; garden: row count (0 = full garden).
+## A saved percent threshold, or the default if it isn't one of the options.
+func _valid_notify_pct(v) -> int:
+	var pct := int(v)
+	return pct if NOTIFY_PCT_OPTIONS.has(pct) else NOTIFY_PCT_DEFAULT
+
+## Validates a threshold for its category (orchard = hours, others = percent).
+func _valid_notify_value(category: String, v) -> int:
+	if category == "orchard":
+		var hrs := int(v)
+		return hrs if NOTIFY_ORCHARD_HOURS_OPTIONS.has(hrs) else NOTIFY_ORCHARD_HOURS_DEFAULT
+	return _valid_notify_pct(v)
+
+## Sets the alert threshold for a category and persists it
+## (orchard: hours 3/6/24; saw/foundry/garden: percent 50/75/100).
 func set_notification_threshold(category: String, value: int) -> void:
+	value = _valid_notify_value(category, value)
 	match category:
 		"workshop": notify_saw_threshold = value
 		"foundry":  notify_foundry_threshold = value

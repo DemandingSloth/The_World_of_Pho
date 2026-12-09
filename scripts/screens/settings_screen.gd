@@ -97,25 +97,23 @@ static func show_popup(host: Node) -> void:
 	daily_cb.toggled.connect(func(on): PlayerData.set_notification_enabled("daily_bonus", on))
 	vbox_settings.add_child(daily_cb)
 
-	## Garden: alert after N ready rows (1 / 5 / 10 / Full).
+	## Garden / Orchard / Saw / Foundry: alert when 1/2, 3/4 or all of it is
+	## ready (values are percents; see PlayerData.NOTIFY_PCT_OPTIONS).
+	var pct_options := [["1/2", 50], ["3/4", 75], ["Max", 100]]
 	vbox_settings.add_child(_build_notif_threshold_row(
-		"garden", "Garden rows ready",
-		[["1", 1], ["5", 5], ["10", 10], ["Full", 0]]))
+		"garden", "Garden ready to harvest", pct_options))
 
-	## Orchard: alert after N ready trees (10 / 50 / 100).
+	## Orchard: a reminder every 3 hr / 6 hr / day since the last harvest
+	## while fruit is ready (values are hours).
 	vbox_settings.add_child(_build_notif_threshold_row(
-		"orchard", "Orchard trees ready",
-		[["10", 10], ["50", 50], ["100", 100]]))
+		"orchard", "Orchard fruit to pick",
+		[["3 hr", 3], ["6 hr", 6], ["Daily", 24]]))
 
-	## Workshop saw: alert after N polished gems (10 / 50 / 100).
 	vbox_settings.add_child(_build_notif_threshold_row(
-		"workshop", "Saw gems polished",
-		[["10", 10], ["50", 50], ["100", 100]]))
+		"workshop", "Saw gems polished", pct_options))
 
-	## Workshop foundry: alert after N bars smelted (10 / 50 / 100).
 	vbox_settings.add_child(_build_notif_threshold_row(
-		"foundry", "Foundry bars ready",
-		[["10", 10], ["50", 50], ["100", 100]]))
+		"foundry", "Foundry bars ready", pct_options))
 
 	var missions_cb := CheckBox.new()
 	missions_cb.text = "Missions ready to claim"

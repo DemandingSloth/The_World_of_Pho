@@ -7,14 +7,17 @@ extends Node
 ##
 ## Triggers:
 ##   - Daily bonus: when the daily bonus becomes claimable.
-##   - Garden: when a garden row has >= 3/4 of its columns ready to harvest.
-##   - Orchard: when a tree first has fruit ready this cycle, or >10 fruit
-##     (first-fruit always fires first, so a single 0 -> ready edge covers both).
-##   - Workshop: when the saw first has polished gems ready to collect.
+##   - Garden / Saw / Foundry: when the player's chosen share (1/2, 3/4 or
+##     Max — a percent on PlayerData) of the total is ready:
+##       garden:  crops ready out of crops planted, per garden
+##       saw:     gems finished out of gems in the saw
+##       foundry: bars finished out of ores in the foundry
+##     Each fires once, then re-arms when it drops back below the share.
+##   - Orchard: a reminder every 3 hr / 6 hr / day (since the last harvest or
+##     reminder) while any tree has fruit ready.
 ##   - Missions: when a mission slot becomes ready to claim.
 
 const POLL_INTERVAL := 10.0                 ## Seconds between readiness checks
-const GARDEN_ROW_READY_FRACTION := 0.75     ## 3/4 of a row's columns ready
 
 const MOTD_TEXT := "Be the good you want to see in the world"
 
@@ -22,7 +25,6 @@ var _daily_notified: bool = false            ## True while the daily banner is "
 ## Threshold-based alerts: each stays "armed as used" until the ready count
 ## drops back below the player's chosen threshold, then re-arms.
 var _garden_notified: bool = false           ## Garden reached its row threshold
-var _orchard_notified: bool = false          ## Orchard reached its tree threshold
 var _saw_notified: bool = false              ## Saw reached its item threshold
 var _foundry_notified: bool = false          ## Foundry reached its item threshold
 ## Per-slot flag: true while we've already alerted that this slot's current
@@ -91,31 +93,49 @@ func _check_missions() -> void:
 			"", "mission_board")
 
 
+## ── Share helpers ──────────────────────────────────────────────
+
+## True when at least `pct` percent of `total` is ready (and something is).
+static func _share_reached(ready: int, total: int, pct: int) -> bool:
+	return total > 0 and ready > 0 and ready * 100 >= total * clampi(pct, 1, 100)
+
+## "Half", "Three quarters" or "All" for a percent threshold.
+static func _share_word(pct: int) -> String:
+	if pct >= 100:
+		return "All"
+	if pct >= 75:
+		return "Three quarters"
+	return "Half"
+
+
 ## ── Workshop saw ───────────────────────────────────────────────
 
-## Fires once when the saw's ready-count reaches the player's chosen threshold
-## (10/50/100). Re-arms when the ready count drops back below it (e.g. collected).
+## Fires once when the chosen share of the gems in the saw is polished.
+## Re-arms when it drops back below that share (e.g. collected).
 func _check_saw() -> void:
 	if not PlayerData.is_notification_enabled("workshop"):
 		return
 	if get_node_or_null("/root/Workshop") == null:
 		return
-	var threshold: int = maxi(1, PlayerData.get_notification_threshold("workshop"))
+	var pct: int = PlayerData.get_notification_threshold("workshop")
 	var ready: int = Workshop.get_ready_count()
-	if ready >= threshold and not _saw_notified:
-		_saw_notified = true
-		GameNotification.show_message(
-			"🪚 Gems Polished",
-			"%d polished gems are ready to collect in the Workshop!" % ready,
-			"", "workshop")
-	elif ready < threshold:
+	var total: int = Workshop.get_saw_load()
+	if _share_reached(ready, total, pct):
+		if not _saw_notified:
+			_saw_notified = true
+			GameNotification.show_message(
+				"🪚 Gems Polished",
+				"%s of your saw is done: %s of %s gems ready to collect!" % [
+					_share_word(pct), PlayerData.format_number(ready), PlayerData.format_number(total)],
+				"", "workshop")
+	else:
 		_saw_notified = false
 
 
 ## ── Workshop foundry ───────────────────────────────────────────
 
-## Fires once when the foundry's ready bar-count reaches the chosen threshold
-## (10/50/100). Re-arms when the ready count drops back below it.
+## Fires once when the chosen share of the ores in the foundry is smelted.
+## Re-arms when it drops back below that share.
 func _check_foundry() -> void:
 	if not PlayerData.is_notification_enabled("foundry"):
 		return
@@ -123,15 +143,18 @@ func _check_foundry() -> void:
 		return
 	if not Workshop.has_method("get_foundry_ready_count"):
 		return
-	var threshold: int = maxi(1, PlayerData.get_notification_threshold("foundry"))
+	var pct: int = PlayerData.get_notification_threshold("foundry")
 	var ready: int = Workshop.get_foundry_ready_count()
-	if ready >= threshold and not _foundry_notified:
-		_foundry_notified = true
-		GameNotification.show_message(
-			"🏭 Bars Ready",
-			"%d bars are ready to collect in the Workshop!" % ready,
-			"", "workshop")
-	elif ready < threshold:
+	var total: int = Workshop.get_foundry_load()
+	if _share_reached(ready, total, pct):
+		if not _foundry_notified:
+			_foundry_notified = true
+			GameNotification.show_message(
+				"🏭 Bars Ready",
+				"%s of your foundry is done: %s of %s bars ready to collect!" % [
+					_share_word(pct), PlayerData.format_number(ready), PlayerData.format_number(total)],
+				"", "workshop")
+	else:
 		_foundry_notified = false
 
 
@@ -199,53 +222,37 @@ func _check_garden() -> void:
 	if garden == null:
 		return
 
-	## Threshold is a row count; 0 means "the whole garden" (all current rows).
-	## Checked for each owned garden (Garden 1 and, if bought, Garden 2) no
-	## matter which one is being viewed.
-	var threshold: int = PlayerData.get_notification_threshold("garden")
+	## Share of planted crops that are ready, checked for each owned garden
+	## (Garden 1 and, if bought, Garden 2) no matter which one is being viewed.
+	var pct: int = PlayerData.get_notification_threshold("garden")
 	var gardens: Array = garden.get_owned_gardens()
 	var ready_names: Array = []
-	var ready_rows_total := 0
 	for g in gardens:
 		var rows: int = int(g["rows"])
 		var cols: int = int(g["cols"])
 		var cells: Array = g["grid"]
-		## A row is "ready" when >= 3/4 of its columns are harvestable.
-		var needed: int = int(ceil(cols * GARDEN_ROW_READY_FRACTION))
-		var ready_rows := 0
+		var planted := 0
+		var ready := 0
 		for r in range(mini(rows, cells.size())):
-			var planted := 0
-			var ready := 0
 			for c in range(mini(cols, cells[r].size())):
 				var cell = cells[r][c]
 				if cell != null:
 					planted += 1
 					if garden.is_cell_harvestable(cell):
 						ready += 1
-			if planted > 0 and ready >= needed:
-				ready_rows += 1
-		var target: int = rows if threshold <= 0 else mini(threshold, rows)
-		target = maxi(1, target)
-		if ready_rows >= target:
+		if _share_reached(ready, planted, pct):
 			ready_names.append("Garden %d" % (int(g["index"]) + 1))
-			ready_rows_total += ready_rows
 
-	if not ready_names.is_empty() and not _garden_notified:
-		_garden_notified = true
-		## Only name the garden when the player owns more than one.
-		var where: String = "Your whole garden" if gardens.size() <= 1 else " & ".join(ready_names)
-		if threshold <= 0:
+	if not ready_names.is_empty():
+		if not _garden_notified:
+			_garden_notified = true
+			## Only name the garden when the player owns more than one.
+			var where: String = "your garden" if gardens.size() <= 1 else " & ".join(ready_names)
 			GameNotification.show_message(
 				"🌾 Garden Ready",
-				"%s %s ready to harvest!" % [where, "are" if ready_names.size() > 1 else "is"],
+				"%s of %s is ready to harvest!" % [_share_word(pct), where],
 				"", "garden")
-		else:
-			var suffix: String = "" if gardens.size() <= 1 else " in " + " & ".join(ready_names)
-			GameNotification.show_message(
-				"🌾 Garden Ready",
-				"%d rows are ready to harvest%s!" % [ready_rows_total, suffix],
-				"", "garden")
-	elif ready_names.is_empty():
+	else:
 		_garden_notified = false
 
 
@@ -258,20 +265,25 @@ func _check_orchard() -> void:
 	if orchard == null:
 		return
 
-	## Count how many trees currently have fruit ready to pick.
+	## Reminder: fires when fruit is ready and the chosen interval (3 hr / 6 hr
+	## / daily) has passed since the last orchard harvest or the last reminder,
+	## whichever is later. Repeats on that interval until the player harvests.
 	var ready_trees := 0
 	for r in range(orchard.orchard_rows):
 		for c in range(orchard.orchard_cols):
 			if orchard.get_available_fruit(r, c) >= 1:
 				ready_trees += 1
+	if ready_trees <= 0:
+		return
 
-	## Threshold is a tree count (10/50/100). Fire once when reached; re-arm below.
-	var threshold: int = maxi(1, PlayerData.get_notification_threshold("orchard"))
-	if ready_trees >= threshold and not _orchard_notified:
-		_orchard_notified = true
-		GameNotification.show_message(
-			"🍎 Orchard Harvest",
-			"%d trees are ready to pick!" % ready_trees,
-			"", "orchard")
-	elif ready_trees < threshold:
-		_orchard_notified = false
+	var hours: int = maxi(1, PlayerData.get_notification_threshold("orchard"))
+	var since: float = maxf(float(orchard.last_harvest_time), PlayerData.notify_orchard_last_alert)
+	var now := TrustedClock.now()
+	if now - since < hours * 3600.0:
+		return
+	PlayerData.notify_orchard_last_alert = now
+	PlayerData.save_data()
+	GameNotification.show_message(
+		"🍎 Orchard Harvest",
+		"%d tree%s have fruit ready to pick!" % [ready_trees, "" if ready_trees == 1 else "s"],
+		"", "orchard")
