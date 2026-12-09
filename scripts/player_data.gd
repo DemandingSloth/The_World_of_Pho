@@ -1122,7 +1122,8 @@ func get_prospector_price(gem_type: String) -> int:
 	return int(price)
 
 ## Grants prospectors for free (from chest rewards). Unlike buy_prospector,
-## no coins are spent and no XP awarded. Still updates achievement tracking.
+## no coins are spent and no XP awarded. Still updates achievement and
+## mission tracking.
 func add_prospectors(gem_type: String, qty: int = 1) -> void:
 	if qty <= 0:
 		return
@@ -1136,6 +1137,9 @@ func add_prospectors(gem_type: String, qty: int = 1) -> void:
 		for gt in prospectors:
 			total_owned += prospectors[gt]
 		Achievements.record_prospector_purchase(total_owned)
+	## Mission tracking: chest prospectors count toward "acquire prospectors".
+	if get_node_or_null("/root/MissionBoard") != null:
+		MissionBoard.on_prospector_acquired(qty)
 
 
 ## Purchase a prospector. Returns true on success.
