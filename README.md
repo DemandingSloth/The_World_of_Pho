@@ -23,16 +23,15 @@ Available builds:
 ### Strategic Board Battles
 
 - **Turn-Based Grid Combat**: Draft pieces from your inventory, place them on the 2D board, maneuver across dynamic terrain, and score territory influence.
-- **Environmental Mechanics**: Battle across varied terrains including indoors, outdoors, ice (sliding), wind (pushing tiles), and mud.
-- **AI Opponents**: Test your strategy against four distinct AI personalities—**Random** (Easy), **NPC** (Medium), **Wolf** (Hard), and **Bear** (Brutal).
-- **Online Multiplayer**: Real-time matchmaking, lobbies, and synchronized board battles over WebSockets.
+- **Environmental Mechanics**: Battle across varied terrains including indoors, outdoors, and dessert with blowing wind tiles (pushing tiles).
+- **AI Opponents**: Test your strategy against three distinct AI personalities—) Wolves, Bears and NPCs.
 
 ### Town & Idle Economies
 
 - **Garden & Orchard**: Plant and water crops, grow fruit trees, and defend your harvest in the **Hare Chase** minigame.
 - **Mining, Deep Mine & Gold Panning**: Dig through multi-layer mines with excavator upgrades, or shake and sift for gold and gemstones.
-- **Workshop**: Cut raw gems and forge rings, necklaces, and charms for permanent stat bonuses.
-- **Business District**: Unlock and upgrade idle shops that generate revenue while you're away.
+- **Workshop**: Cut raw gems into their polished versions and send to the guilds for forging rings, and necklaces for permanent stat bonuses.
+- **Business District**: Unlock and upgrade idle shops that generate revenue while you're away. as well as unlocking fun mini games such as the carpenters shop - timber split, or the lemonade stand's - fruit catch
 - **Horse Racing**: Breed and train horses, compete in sprint and hurdle minigames, and place bets at the racetrack.
 - **Guilds**: Join cooperative guilds with shared gardens, mines, stockpiles, production, leaderboards, and a guild store.
 - **Online Marketplace**: Trade items with other players, track price history charts, and sync accounts.
