@@ -26,6 +26,8 @@ func enter(params: Dictionary = {}) -> void:
 		_set_status("Loading your profile…")
 		if get_node_or_null("/root/HorseRacing") != null and MarketplaceAccount.has_account():
 			await HorseRacing.refresh()
+		if get_node_or_null("/root/DiscordBadges") != null:
+			await DiscordBadges.refresh()
 		if not is_instance_valid(_content):
 			return
 		_render(Profiles.build_local_profile(), true)
@@ -158,6 +160,12 @@ func _render(p: Dictionary, own: bool) -> void:
 				_set_status(str(res.get("message", ""))))
 		_content.add_child(trade_btn)
 
+	## Discord badges (granted by the Discord bot; server sends them only when
+	## the player shows this section).
+	if own or p.get("badges", null) is Array:
+		_section("discord_badges", "🎮 Discord Badges", own)
+		_render_badges(p.get("badges", []) if p.get("badges", null) is Array else [], own)
+
 	## Level / Lifetime XP.
 	if own or p.get("level", null) != null:
 		_section("level", "⭐ Level", own)
@@ -268,6 +276,65 @@ func _render(p: Dictionary, own: bool) -> void:
 				names.append(str(a))
 			lbl.text = " • ".join(names)
 			_content.add_child(lbl)
+
+
+## Discord badge cards (icon, name, bonus). Unknown badge ids (from a newer
+## game version) are skipped.
+func _render_badges(ids: Array, own: bool) -> void:
+	var known: Array[String] = []
+	for b in ids:
+		if DiscordBadges.is_known(str(b)) and not known.has(str(b)):
+			known.append(str(b))
+	if known.is_empty():
+		if own:
+			_small("No Discord badges yet. Join the Pho Discord or the Moon Turtle Discord and link your account to earn badges. Each one gives a bonus.")
+		else:
+			_small("No Discord badges yet.")
+		return
+	for id in known:
+		_content.add_child(_badge_card(id))
+	if own:
+		_small("Badges and their bonuses come from the Discord servers you're in. Leave a server and its badge goes away.")
+
+
+func _badge_card(id: String) -> Control:
+	var def := DiscordBadges.badge_def(id)
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.20, 0.22, 0.38, 0.55)
+	sb.border_color = Color(0.45, 0.52, 0.95, 0.65)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 8; sb.content_margin_right = 8
+	sb.content_margin_top = 6; sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	var tex := DiscordBadges.badge_texture(id)
+	if tex != null:
+		var icon := TextureRect.new()
+		icon.texture = tex
+		icon.custom_minimum_size = Vector2(44, 44)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	var name_lbl := Label.new()
+	name_lbl.text = str(def.get("name", id))
+	name_lbl.add_theme_font_size_override("font_size", 13)
+	name_lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 1.0))
+	col.add_child(name_lbl)
+	var bonus_lbl := Label.new()
+	bonus_lbl.text = "Member of %s • %s" % [str(def.get("server", "")), str(def.get("bonus", ""))]
+	bonus_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bonus_lbl.add_theme_font_size_override("font_size", 10)
+	bonus_lbl.add_theme_color_override("font_color", Color(0.72, 0.75, 0.85))
+	col.add_child(bonus_lbl)
+	return card
 
 
 ## Section header with an optional "Show to crowd" checkbox (own profile only).

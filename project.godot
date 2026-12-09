@@ -62,6 +62,7 @@ GuildStore="*res://scripts/guilds/guild_store_data.gd"
 MoneyGun="*res://scripts/money_gun/money_gun_data.gd"
 HorseRacing="*res://scripts/horse_racing/horse_racing_data.gd"
 Profiles="*res://scripts/profiles/profile_data.gd"
+DiscordBadges="*res://scripts/profiles/discord_badges.gd"
 Trades="*res://scripts/profiles/trade_data.gd"
 
 [display]

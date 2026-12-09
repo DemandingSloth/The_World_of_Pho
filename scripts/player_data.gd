@@ -5573,7 +5573,11 @@ func award_xp(amount: int) -> void:
 	if amount <= 0:
 		return
 	## Smoothie Rush (Smoothie Bar, 1–99 band): +X% XP while active.
-	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")), float(XP_HARD_CAP)))
+	## Pho Discord badge: ×1.03 on top (DiscordBadges.xp_multiplier).
+	var badge_mult := 1.0
+	if get_node_or_null("/root/DiscordBadges") != null:
+		badge_mult = DiscordBadges.xp_multiplier()
+	var boosted := int(minf(float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")) * badge_mult, float(XP_HARD_CAP)))
 	var old_level := level
 	xp = mini(xp + boosted, XP_HARD_CAP)
 	lifetime_xp = mini(lifetime_xp + boosted, XP_HARD_CAP)

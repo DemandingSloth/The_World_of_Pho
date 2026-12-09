@@ -309,7 +309,7 @@ static func egg_hatch_time_mult() -> float:
 ## (0 normally, 1 while Kindred Code is active). The tag alphabet's neighbour
 ## order is up to the egg system.
 ## NOTE for the egg system: this is only ONE source of neighbour radius. Discord
-## profile badges (Moon Turtle, maybe others) will add to it too — sum every
-## source in one egg-side function. See docs/plans/eggs_and_badges_plan.md.
+## profile badges (Moon Turtle, maybe others) add to it too — EggTags.neighbor_radius()
+## (scripts/eggs/egg_tags.gd) sums every source.
 static func egg_tag_neighbor_radius() -> int:
 	return 1 if PlayerData.boost_active(EFFECT_KINDRED) else 0
