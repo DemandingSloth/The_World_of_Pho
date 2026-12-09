@@ -27,7 +27,7 @@ var _fert_selected: String = ""
 var _auto_next_sapling_enabled: bool = false
 
 var _status_label: Label = null
-var _sapling_bar: HBoxContainer = null
+var _sapling_bar: HFlowContainer = null
 var _auto_next_sapling_cb: CheckBox = null
 var _tool_status_label: Label = null
 var _auto_plant_btn: Button = null
@@ -81,6 +81,7 @@ func _build_ui() -> void:
 	_status_label.add_theme_font_size_override("font_size", 11)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_label.text = "Select a sapling, then tap a plot to plant."
 	add_child(_status_label)
 
@@ -96,9 +97,10 @@ func _build_ui() -> void:
 	sapling_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sapling_section.add_child(sapling_title)
 
-	_sapling_bar = HBoxContainer.new()
-	_sapling_bar.add_theme_constant_override("separation", 6)
-	_sapling_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_sapling_bar = HFlowContainer.new()
+	_sapling_bar.add_theme_constant_override("h_separation", 6)
+	_sapling_bar.add_theme_constant_override("v_separation", 4)
+	_sapling_bar.alignment = FlowContainer.ALIGNMENT_CENTER
 	_sapling_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sapling_section.add_child(_sapling_bar)
 
@@ -154,6 +156,7 @@ func _build_ui() -> void:
 	_tool_status_label.add_theme_font_size_override("font_size", 10)
 	_tool_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tool_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tool_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tool_status_label.modulate = Color(0.9, 0.9, 0.5)
 	add_child(_tool_status_label)
 

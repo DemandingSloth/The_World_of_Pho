@@ -19,7 +19,7 @@ var _status_label: Label = null
 var _current_tab: String = "browse"
 
 ## ── Sell tab widgets ────────────────────────────────────────────
-var _sell_item_dropdown: OptionButton = null
+var _sell_item_picker: ItemPickerBox = null
 var _sell_qty_spin: SpinBox = null
 var _sell_price_spin: SpinBox = null
 var _sell_limit_spin: SpinBox = null
@@ -1459,26 +1459,18 @@ func _render_sell() -> void:
 	item_lbl.add_theme_font_size_override("font_size", 13)
 	item_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 	item_row.add_child(item_lbl)
-	_sell_item_dropdown = OptionButton.new()
-	## Clip + a modest fixed width so a long item name can't push the row (and
-	## thus the whole content root) wider than the screen. We intentionally do
-	## NOT set per-item icons here: the source sprites are full-resolution and an
-	## OptionButton sizes itself to the native icon, which blew the entire tab
-	## (title included) off-screen. Text-only keeps the picker bounded.
-	_sell_item_dropdown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sell_item_dropdown.add_theme_font_size_override("font_size", 13)
-	_sell_item_dropdown.clip_text = true
-	_sell_item_dropdown.custom_minimum_size = Vector2(0, 40)
-	for i in range(_sell_owned_keys.size()):
-		var k: String = _sell_owned_keys[i]
-		_sell_item_dropdown.add_item("%s  (own %d)" % [
-			ItemKeyRegistry.display_name(k), PlayerData.market_count_owned(k)], i)
-	_sell_item_dropdown.item_selected.connect(_on_sell_item_selected)
-	## The native OptionButton popup (a PopupMenu) can't be swipe-scrolled on
-	## touch, and this list is long. Intercept the popup and show our own
-	## finger-scrollable picker instead; it drives the same select() path.
-	_sell_item_dropdown.get_popup().about_to_popup.connect(_on_sell_popup_about_to_show)
-	item_row.add_child(_sell_item_dropdown)
+	_sell_item_picker = ItemPickerBox.new()
+	_sell_item_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sell_item_picker.setup({
+		"title": "Choose an item to sell",
+		"placeholder": "Select an item...",
+		"search_placeholder": "Search owned items...",
+		"allow_clear": false,
+		"items": _build_sell_picker_items(),
+		"selected_id": _sell_owned_keys[0],
+	})
+	_sell_item_picker.item_selected.connect(_on_sell_item_selected)
+	item_row.add_child(_sell_item_picker)
 	_tab_body.add_child(item_row)
 
 	## Quantity / Price / Daily-limit spinboxes.
@@ -1498,7 +1490,7 @@ func _render_sell() -> void:
 	## price/limit from any existing listing. (The one-time "suggested pricing"
 	## nudge + its persistence are handled inside _on_sell_item_selected so the
 	## flag flips only after the first selection's async listing lookup resolves.)
-	_on_sell_item_selected(0)
+	_on_sell_item_selected(_sell_owned_keys[0])
 
 
 ## Builds a labeled SpinBox row and returns the SpinBox.
@@ -1525,10 +1517,40 @@ func _add_sell_number_row(label_text: String, value: float, min_v: float, max_v:
 ## Clamp the quantity spinbox to what's owned, and — if the player already has
 ## an active listing for this item — auto-fill its price + daily limit so adding
 ## more merges by default. Remembers that existing offer for the List handler.
-func _on_sell_item_selected(index: int) -> void:
-	if index < 0 or index >= _sell_owned_keys.size():
+func _sell_item_subtitle(item_key: String) -> String:
+	if item_key.begins_with("item:"):
+		var rid := item_key.substr("item:".length())
+		var rdef := PlayerData.get_recipe_def(rid)
+		if not rdef.is_empty():
+			var desc := str(rdef.get("description", ""))
+			if not desc.is_empty():
+				return desc
+		var jdef := PlayerData.get_jewelry_def(rid)
+		if not jdef.is_empty():
+			if jdef.has("description") and not str(jdef.get("description", "")).is_empty():
+				return str(jdef.get("description", ""))
+			var bonus := str(jdef.get("bonus", ""))
+			if not bonus.is_empty():
+				return "Equip bonus: %s" % bonus.capitalize()
+	return ItemKeyRegistry.category_of(item_key).capitalize()
+
+
+func _build_sell_picker_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for k in _sell_owned_keys:
+		items.append({
+			"id": k,
+			"name": ItemKeyRegistry.display_name(k),
+			"subtitle": _sell_item_subtitle(k),
+			"icon": ItemKeyRegistry.get_texture(k),
+			"count": PlayerData.market_count_owned(k),
+		})
+	return items
+
+
+func _on_sell_item_selected(key: String, _item_data: Dictionary = {}) -> void:
+	if key.is_empty():
 		return
-	var key: String = _sell_owned_keys[index]
 	var owned := PlayerData.market_count_owned(key)
 	if _sell_qty_spin != null:
 		_sell_qty_spin.max_value = maxi(owned, 1)
@@ -1547,9 +1569,9 @@ func _on_sell_item_selected(index: int) -> void:
 	if get_node_or_null("/root/MarketplaceAccount") != null and MarketplaceAccount.has_account():
 		var res: Dictionary = await MarketplaceAccount.get_my_listing_for(key)
 		## The selection may have changed during the await.
-		if _sell_item_dropdown == null or not is_instance_valid(_sell_item_dropdown):
+		if _sell_item_picker == null or not is_instance_valid(_sell_item_picker):
 			return
-		if _sell_item_dropdown.get_selected_id() != index:
+		if _sell_item_picker.get_selected_id() != key:
 			return
 		var listing: Dictionary = res.get("listing", {})
 		if not listing.is_empty():
@@ -1567,111 +1589,13 @@ func _on_sell_item_selected(index: int) -> void:
 				_sell_limit_spin.value = _existing_limit
 
 
-## Intercept the native (non-touch-scrollable) OptionButton popup and show our
-## own finger-scrollable picker instead.
-func _on_sell_popup_about_to_show() -> void:
-	if _sell_item_dropdown == null or not is_instance_valid(_sell_item_dropdown):
-		return
-	## Hide the native popup immediately (it was about to show) and open ours.
-	_sell_item_dropdown.get_popup().call_deferred("hide")
-	call_deferred("_show_sell_item_picker")
-
-
-## A swipe-scrollable item picker: a dim backdrop + a scrollable column of
-## buttons, one per owned item. Choosing drives the same select() + handler path
-## the native dropdown would have.
-func _show_sell_item_picker() -> void:
-	if _sell_item_dropdown == null or not is_instance_valid(_sell_item_dropdown):
-		return
-
-	var overlay := Control.new()
-	overlay.name = "SellItemPicker"
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	## Tap-outside-to-dismiss backdrop.
-	var dim := Button.new()
-	dim.flat = true
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var dim_style := StyleBoxFlat.new()
-	dim_style.bg_color = Color(0, 0, 0, 0.55)
-	dim.add_theme_stylebox_override("normal", dim_style)
-	dim.add_theme_stylebox_override("hover", dim_style)
-	dim.add_theme_stylebox_override("pressed", dim_style)
-	dim.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	dim.pressed.connect(overlay.queue_free)
-	overlay.add_child(dim)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(300, 420)
-	var pstyle := StyleBoxFlat.new()
-	pstyle.bg_color = Color(0.12, 0.12, 0.16, 1.0)
-	pstyle.set_corner_radius_all(8)
-	pstyle.set_border_width_all(2)
-	pstyle.border_color = Color(0.4, 0.6, 0.9)
-	pstyle.content_margin_left = 6; pstyle.content_margin_right = 6
-	pstyle.content_margin_top = 6; pstyle.content_margin_bottom = 6
-	panel.add_theme_stylebox_override("panel", pstyle)
-	center.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Choose an item to sell"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
-	vbox.add_child(title)
-
-	## Finger-scrollable list.
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.scroll_deadzone = 12   ## tolerate a little finger wobble before it counts as a tap
-	vbox.add_child(scroll)
-
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 2)
-	scroll.add_child(list)
-
-	var selected := _sell_item_dropdown.get_selected_id()
-	for i in range(_sell_item_dropdown.item_count):
-		var idx := i  ## capture per-iteration for the lambda
-		var btn := Button.new()
-		btn.text = _sell_item_dropdown.get_item_text(i)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.clip_text = true
-		btn.custom_minimum_size = Vector2(0, 38)
-		btn.add_theme_font_size_override("font_size", 13)
-		if i == selected:
-			btn.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
-		btn.pressed.connect(func():
-			overlay.queue_free()
-			if _sell_item_dropdown != null and is_instance_valid(_sell_item_dropdown):
-				_sell_item_dropdown.select(idx)
-				_on_sell_item_selected(idx))
-		list.add_child(btn)
-
-	add_child(overlay)
-
-
 func _on_list_pressed() -> void:
-	if _sell_item_dropdown == null:
+	if _sell_item_picker == null:
 		return
-	var idx := _sell_item_dropdown.get_selected_id()
-	if idx < 0 or idx >= _sell_owned_keys.size():
+	var key: String = _sell_item_picker.get_selected_id()
+	if key.is_empty():
 		_status_label.text = "Pick an item to list."
 		return
-	var key: String = _sell_owned_keys[idx]
 	var qty := int(_sell_qty_spin.value)
 	var price := int(_sell_price_spin.value)
 	var limit := int(_sell_limit_spin.value)

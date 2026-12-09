@@ -49,6 +49,7 @@ const SCREEN_PARENTS := {
 	"prospectors": "mining",
 	"deep_mine": "mining",
 	"workshop": "home",
+	"item_picker_test": "home",
 	"guilds": "home",
 	## Back from a guild goes Home, not to the "guilds" lobby: the lobby
 	## immediately redirects members back to guild_detail, which made Back
@@ -121,6 +122,7 @@ const SCREEN_PATHS: Dictionary = {
 	"notifications": "res://scenes/screens/notifications_screen.tscn",
 	"deep_mine": "res://scenes/screens/deep_mine_screen.tscn",
 	"workshop": "res://scenes/screens/workshop_screen.tscn",
+	"item_picker_test": "res://scenes/screens/item_picker_test_screen.tscn",
 	"guilds": "res://scenes/screens/guilds_screen.tscn",
 	"guild_detail": "res://scenes/screens/guild_detail_screen.tscn",
 	"active_bonuses": "res://scenes/screens/active_bonuses_screen.tscn",
