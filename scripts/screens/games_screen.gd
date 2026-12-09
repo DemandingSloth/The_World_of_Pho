@@ -13,6 +13,7 @@ extends BaseScreen
 ## Requirements: 1.2, 1.3, 1.5, 1.6
 
 const GOLD_PANNING_LEVEL := 3
+const CAMPAIGN_LEVEL := 4   ## matches the Home screen's Play Game of Pho lock
 
 @onready var margin_container: MarginContainer = $CenterWrapper/MarginContainer
 @onready var vbox: VBoxContainer = $CenterWrapper/MarginContainer/VBox
@@ -32,6 +33,10 @@ func _ready() -> void:
 
 
 func enter(_params: Dictionary = {}) -> void:
+	var campaign_open := PlayerData.level >= CAMPAIGN_LEVEL
+	play_game_btn.disabled = not campaign_open
+	play_game_btn.text = "Game of Pho (Campaign)" if campaign_open \
+		else "🔒 Game of Pho (Campaign) — Lv.%d" % CAMPAIGN_LEVEL
 	_refresh_games()
 
 

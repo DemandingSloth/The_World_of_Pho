@@ -27,7 +27,7 @@ const SCREENS := [
 	{ "group": "🏠 Home", "id": "equipment",       "short": "Jewelry",   "name": "Jewelry (Equipment)" },
 	{ "group": "🏘 Town", "id": "mission_board",   "short": "Missions",  "name": "Mission Board" },
 	{ "group": "🏘 Town", "id": "school",          "short": "School",    "name": "School" },
-	{ "group": "🏘 Town", "id": "games",           "short": "Games",     "name": "Games", "level": 4 },
+	{ "group": "🏘 Town", "id": "games",           "short": "Games",     "name": "Games", "level": 3 },
 	{ "group": "🏘 Town", "id": "prestige",        "short": "Prestige",  "name": "Prestige" },
 	{ "group": "🏘 Town", "id": "profile",         "short": "Profile",   "name": "My Profile" },
 	{ "group": "🏘 Town", "id": "crowd",           "short": "Crowd",     "name": "The Crowd (players)" },
