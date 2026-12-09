@@ -53,8 +53,9 @@ func _apply_level_locks() -> void:
 	var lvl: int = PlayerData.level
 	garden_btn.disabled = lvl < 1
 	garden_btn.text = "Garden" if lvl >= 1 else "🔒 Garden — Lv.1"
-	games_btn.disabled = lvl < 4
-	games_btn.text = "Games" if lvl >= 4 else "🔒 Games — Lv.4"
+	## Games opens at Lv.3 (Gold Panning); the Campaign inside stays Lv.4.
+	games_btn.disabled = lvl < 3
+	games_btn.text = "Games" if lvl >= 3 else "🔒 Games — Lv.3"
 	business_district_btn.disabled = lvl < 25
 	business_district_btn.text = "🏢 Business District" if lvl >= 25 else "🔒 Business District — Lv.25"
 
