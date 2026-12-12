@@ -64,6 +64,12 @@ func show_top_bar() -> bool:
 	return true
 
 
+## Fruit Catch uses horizontal swipes to move the basket; don't let an edge
+## swipe trigger "back".
+func allows_edge_swipe_back() -> bool:
+	return false
+
+
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
 	_show_ready()

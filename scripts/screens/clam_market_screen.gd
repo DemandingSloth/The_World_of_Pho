@@ -43,11 +43,16 @@ func _build_ui() -> void:
 	add_child(bg)
 
 	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	## Drag deadzone + PASS on cards/controls lets touch swipes scroll anywhere
+	## on the page rather than getting eaten by stock cards or buttons.
+	scroll.scroll_deadzone = 16
 	bg.add_child(scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 6)
+	_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(_content)
 
 	var top := HBoxContainer.new()
@@ -56,6 +61,7 @@ func _build_ui() -> void:
 	back_btn.text = "< Back"
 	back_btn.custom_minimum_size = Vector2(100, 44)
 	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	back_btn.pressed.connect(func(): _get_navigator().navigate_back())
 	top.add_child(back_btn)
 	var title := Label.new()
@@ -81,6 +87,7 @@ func _build_ui() -> void:
 
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 8)
+	_body.mouse_filter = Control.MOUSE_FILTER_PASS
 	_content.add_child(_body)
 
 
@@ -135,6 +142,7 @@ func _show(res: Dictionary) -> void:
 		bar.value = float(total)
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 14)
+		bar.mouse_filter = Control.MOUSE_FILTER_PASS
 		_body.add_child(bar)
 
 	var next_at := float(res.get("next_payout_at", 0.0))
@@ -172,6 +180,7 @@ func _bonus_for(threshold: int) -> int:
 func _stock_card(s: Dictionary) -> Control:
 	var id := str(s.get("stock", ""))
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var ps := StyleBoxFlat.new()
 	ps.bg_color = Color(0.12, 0.12, 0.18)
 	ps.set_corner_radius_all(6)
@@ -207,6 +216,8 @@ func _stock_card(s: Dictionary) -> Control:
 	amt.max_value = maxf(1.0, float(maxi(MarketplaceAccount.token_balance, principal)))
 	amt.value = 1
 	amt.custom_minimum_size = Vector2(130, 38)
+	amt.mouse_filter = Control.MOUSE_FILTER_PASS
+	amt.get_line_edit().mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(amt)
 	if not ClamMarket.stock_unlocked(id):
 		var lock := Label.new()
@@ -217,6 +228,7 @@ func _stock_card(s: Dictionary) -> Control:
 	var inv := Button.new()
 	inv.text = "Invest"
 	inv.custom_minimum_size = Vector2(80, 38)
+	inv.mouse_filter = Control.MOUSE_FILTER_PASS
 	inv.disabled = not ClamMarket.can_invest_now() or MarketplaceAccount.token_balance <= 0 \
 		or not ClamMarket.stock_unlocked(id)
 	inv.pressed.connect(func(): _do(true, id, int(amt.value)))
@@ -224,6 +236,7 @@ func _stock_card(s: Dictionary) -> Control:
 	var wd := Button.new()
 	wd.text = "Withdraw"
 	wd.custom_minimum_size = Vector2(90, 38)
+	wd.mouse_filter = Control.MOUSE_FILTER_PASS
 	wd.disabled = principal <= 0
 	wd.pressed.connect(func(): _do(false, id, mini(int(amt.value), principal)))
 	row.add_child(wd)

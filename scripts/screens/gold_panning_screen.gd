@@ -58,6 +58,12 @@ func show_top_bar() -> bool:
 	return true
 
 
+## Gold panning uses horizontal pan-shaking and edge particle swipes; don't let
+## an edge swipe trigger "back".
+func allows_edge_swipe_back() -> bool:
+	return false
+
+
 func enter(params: Dictionary = {}) -> void:
 	# Reset all state to defaults (Req 11.4, 11.5)
 	_current_phase = Phase.PANNING
