@@ -2269,9 +2269,9 @@ func _make_sell_qty_row(prev_id: int) -> Array:
 	return [qty_row, dd]
 
 
-## Quantity steps. Sell/use: 1 / 100 / 1000 / 10k / Max. Craft: 1 / 10 / 100 /
-## 1000 / 10k / Max. Max is the QTY_MAX sentinel (OptionButton ids can't be <0).
-const SELL_QTY_OPTIONS: Array[int] = [1, 100, 1000, 10000]
+## Quantity steps. Sell/use: 1 / 10 / 100 / 1000 / 10k / Max. Craft: 1 / 10 /
+## 100 / 1000 / 10k / Max. Max is the QTY_MAX sentinel (OptionButton ids can't be <0).
+const SELL_QTY_OPTIONS: Array[int] = [1, 10, 100, 1000, 10000]
 const CRAFT_QTY_OPTIONS: Array[int] = [1, 10, 100, 1000, 10000]
 
 

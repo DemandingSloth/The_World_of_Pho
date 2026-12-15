@@ -53,6 +53,9 @@ var move_source: Array = []
 var rotating_piece: Piece = null
 var last_player_score: int = 0
 var last_enemy_score: int = 0
+## [player, enemy] scores shown but not yet confirmed with Continue. If the
+## player leaves the screen first, exit() still records a WIN (see exit()).
+var _unconfirmed_scores: Array = []
 var _signals_connected: bool = false
 var _rotate_btn: Button = null
 
@@ -135,6 +138,16 @@ func exit() -> void:
 	## even when leaving normally to the result screen after a win.
 	_disconnect_signals()
 	if game_manager != null and is_instance_valid(game_manager):
+		## Scores were shown but the player left (Back, edge-swipe, app switch)
+		## before tapping Continue. If they WON, record the result anyway so the
+		## win, coins and mission progress aren't lost. Signals are already
+		## disconnected, so this doesn't trigger any navigation. A loss keeps
+		## the old forfeit behavior.
+		if _unconfirmed_scores.size() == 2 \
+				and game_manager.current_phase == GameManager.Phase.SCORING \
+				and int(_unconfirmed_scores[0]) >= int(_unconfirmed_scores[1]):
+			game_manager.confirm_result(int(_unconfirmed_scores[0]), int(_unconfirmed_scores[1]))
+		_unconfirmed_scores = []
 		game_manager.forfeit_battle()
 	if ResponsiveLayoutManager.layout_recalculated.is_connected(_on_layout_recalculated):
 		ResponsiveLayoutManager.layout_recalculated.disconnect(_on_layout_recalculated)
@@ -781,6 +794,7 @@ func _on_scores_ready(result: Dictionary) -> void:
 	last_enemy_score = result["enemy"]
 	var p: int = result["player"]
 	var e: int = result["enemy"]
+	_unconfirmed_scores = [p, e]   ## cleared when Continue is tapped (see exit())
 	var winner := "Victory!" if p >= e else "Defeat!"
 	score_label.text = "%s\nYou: %d pts  |  Enemy: %d pts" % [winner, p, e]
 	log_label.text = "\n".join(result["log"] as Array)
@@ -798,6 +812,7 @@ func _on_scores_ready(result: Dictionary) -> void:
 
 
 func _on_confirm_scoring(p: int, e: int) -> void:
+	_unconfirmed_scores = []
 	finish_placement_btn.visible = false
 	finish_placement_btn.text = "Done Placing"
 	if not finish_placement_btn.pressed.is_connected(_on_finish_placement):
