@@ -28,6 +28,7 @@ var _tools_content: VBoxContainer = null
 var _items_content: VBoxContainer = null
 var _food_content: VBoxContainer = null
 var _gems_content: VBoxContainer = null
+var _gems_tab_gen: int = 0
 var _tiles_scroll: ScrollContainer = null
 var _qty_dropdown: OptionButton = null
 var _sort_dropdown: OptionButton = null
@@ -766,9 +767,11 @@ func _rebuild_seed_shop() -> void:
 
 		# Seed icon (first frame of spritesheet)
 		var icon_btn := Button.new()
-		icon_btn.custom_minimum_size = Vector2(36, 36)
+		icon_btn.custom_minimum_size = Vector2(42, 42)
+		icon_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
 		if gen != _seed_shop_gen or not is_instance_valid(shop_grid):
 			row.queue_free()
@@ -780,9 +783,11 @@ func _rebuild_seed_shop() -> void:
 			atlas.atlas = tex
 			atlas.region = Rect2(0, 0, frame_w, tex.get_height())
 			icon_btn.icon = atlas
+			icon_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			icon_btn.expand_icon = true
 		var icon_style := StyleBoxFlat.new()
 		icon_style.bg_color = Color(0.18, 0.28, 0.18)
+		icon_style.set_content_margin_all(4)
 		icon_style.border_width_left = 1; icon_style.border_width_right = 1
 		icon_style.border_width_top = 1; icon_style.border_width_bottom = 1
 		icon_style.border_color = Color(0.35, 0.5, 0.35)
@@ -871,21 +876,22 @@ func _rebuild_seed_shop() -> void:
 			t_row.add_theme_constant_override("separation", 8)
 
 			var t_icon := Button.new()
-			t_icon.custom_minimum_size = Vector2(36, 36)
+			t_icon.custom_minimum_size = Vector2(42, 42)
+			t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			t_icon.focus_mode = Control.FOCUS_NONE
 			t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			## Fruit trees show their fruit icon; the Christmas Conifer produces
-			## presents, so it shows THIS SAVE's assigned present sprite.
-			var atlas = null
-			if bool(Orchard.TREE_DEFS[t].get("is_conifer", false)):
-				atlas = PlayerData.get_present_texture(PlayerData.ensure_present_variant())
-			else:
-				atlas = Orchard.get_fruit_texture(t)
+			t_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			## Show the stage-0 sapling sprite (first frame in each tree's row),
+			## cropped with a minimum 24px box so small saplings stay legible
+			## without blowing up to fill the frame.
+			var atlas := _crop_atlas_to_used(Orchard.get_tree_texture(t, 0), 24)
 			if atlas:
 				t_icon.icon = atlas
+				t_icon.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				t_icon.expand_icon = true
 			var icon_style := StyleBoxFlat.new()
 			icon_style.bg_color = Color(0.2, 0.3, 0.2)
+			icon_style.set_content_margin_all(4)
 			icon_style.border_width_left = 1; icon_style.border_width_right = 1
 			icon_style.border_width_top = 1; icon_style.border_width_bottom = 1
 			icon_style.border_color = Color(0.4, 0.7, 0.4)
@@ -936,6 +942,37 @@ func _rebuild_seed_shop() -> void:
 			t_row.add_child(t_sell_btn)
 
 			shop_grid.add_child(t_row)
+
+
+## Crops an AtlasTexture's region to its non-transparent pixels (padded to at
+## least `min_box` px within the cell) so small sprites inside tall cells
+## (e.g. stage-0 tree saplings) are legible without over-zooming.
+func _crop_atlas_to_used(tex: Texture2D, min_box: int = 24) -> Texture2D:
+	if not (tex is AtlasTexture):
+		return tex
+	var atlas_tex := tex as AtlasTexture
+	if atlas_tex.atlas == null:
+		return tex
+	var img := atlas_tex.atlas.get_image()
+	if img == null:
+		return tex
+	var region_i := Rect2i(atlas_tex.region)
+	if region_i.size.x <= 0 or region_i.size.y <= 0:
+		return tex
+	var sub := img.get_region(region_i)
+	var used := sub.get_used_rect()
+	if not used.has_area():
+		return tex
+	var target_w := mini(maxi(used.size.x, min_box), region_i.size.x)
+	var target_h := mini(maxi(used.size.y, min_box), region_i.size.y)
+	var cx := used.position.x + used.size.x / 2
+	var cy := used.position.y + used.size.y / 2
+	var x0 := clampi(cx - target_w / 2, 0, region_i.size.x - target_w)
+	var y0 := clampi(cy - target_h / 2, 0, region_i.size.y - target_h)
+	var cropped := AtlasTexture.new()
+	cropped.atlas = atlas_tex.atlas
+	cropped.region = Rect2(atlas_tex.region.position + Vector2(x0, y0), Vector2(target_w, target_h))
+	return cropped
 
 
 func _on_buy_seed(plant_type: int) -> void:
@@ -2446,6 +2483,9 @@ func _rebuild_gems_tab() -> void:
 	for child in gems_grid.get_children():
 		child.queue_free()
 
+	_gems_tab_gen += 1
+	var gen := _gems_tab_gen
+
 	_refresh_coins_label()
 
 	## Shared sell-quantity selector (1 / 5 / 10 / 25 / Max), matching the other
@@ -2499,7 +2539,7 @@ func _rebuild_gems_tab() -> void:
 		func(gt): return int(gem_counts[gt]["count"]))
 	for gem_type in uncut_types:
 		var data: Dictionary = gem_counts[gem_type]
-		_add_gem_sell_row(gems_grid, gem_type, data["count"], data["value"], false)
+		_add_gem_sell_row(gems_grid, gem_type, data["count"], data["value"], false, gen)
 
 	## Polished gems section (sorted the same way).
 	if not polished_counts.is_empty():
@@ -2519,7 +2559,7 @@ func _rebuild_gems_tab() -> void:
 			func(gt): return int(polished_counts[gt]))
 		for gem_type in polished_types:
 			_add_gem_sell_row(gems_grid, gem_type, polished_counts[gem_type],
-				PlayerData.get_polished_gem_sell_price(gem_type), true)
+				PlayerData.get_polished_gem_sell_price(gem_type), true, gen)
 
 
 ## Adds a centered category header label (e.g. "── Crops ──") to a grid.
@@ -2534,13 +2574,13 @@ func _add_category_header(grid: Control, text: String) -> void:
 
 ## Builds one sell row for a gem (uncut or polished). `polished` picks the
 ## polished sprite/name and routes selling to the polished handlers.
-func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: int, polished: bool) -> void:
+## Adds the row synchronously before awaiting the icon texture so section
+## dividers and sort order stay intact even when icons load asynchronously.
+func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: int, polished: bool, gen: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 
 	var icon_rect := TextureRect.new()
-	var sprite_name := "%s_polished" % gem_type if polished else gem_type
-	icon_rect.texture = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
 	icon_rect.custom_minimum_size = Vector2(48, 48)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -2572,6 +2612,11 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 	row.add_child(sell_btn)
 
 	gems_grid.add_child(row)
+
+	var sprite_name := "%s_polished" % gem_type if polished else gem_type
+	var tex := await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
+	if gen == _gems_tab_gen and is_instance_valid(icon_rect):
+		icon_rect.texture = tex
 
 
 ## Sells the dropdown-selected quantity of an uncut gem (looping the per-gem
