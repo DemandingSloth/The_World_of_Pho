@@ -129,12 +129,22 @@ static func open(host: Node) -> void:
 	search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_input.add_theme_font_size_override("font_size", 13)
 	search_input.custom_minimum_size.y = 38
+	for sb_name in ["normal", "focus"]:
+		var sb := search_input.get_theme_stylebox(sb_name)
+		if sb != null:
+			var dup := sb.duplicate()
+			dup.content_margin_right = maxf(dup.content_margin_right, 0.0) + 6.0
+			if dup is StyleBoxFlat:
+				dup.expand_margin_left = 0.0
+				dup.expand_margin_right = 0.0
+			search_input.add_theme_stylebox_override(sb_name, dup)
+	search_input.text_submitted.connect(func(_t: String): search_input.release_focus())
 	search_row.add_child(search_input)
 
 	var refresh_btn := Button.new()
 	refresh_btn.text = "↻"
 	refresh_btn.tooltip_text = "Refresh list"
-	refresh_btn.add_theme_font_size_override("font_size", 14)
+	refresh_btn.add_theme_font_size_override("font_size", 19)
 	refresh_btn.custom_minimum_size = Vector2(38, 38)
 	search_row.add_child(refresh_btn)
 
@@ -142,12 +152,20 @@ static func open(host: Node) -> void:
 	status_lbl.add_theme_font_size_override("font_size", 11)
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_lbl.visible = false
 	manage_box.add_child(status_lbl)
+
+	var list_scroll := ScrollContainer.new()
+	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_scroll.custom_minimum_size.y = 360
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	manage_box.add_child(list_scroll)
 
 	var list_vbox := VBoxContainer.new()
 	list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_vbox.add_theme_constant_override("separation", 6)
-	manage_box.add_child(list_vbox)
+	list_scroll.add_child(list_vbox)
 
 	# ── Tab 2: Create / Update Form ──────────────────────────────────────────
 	var create_box := VBoxContainer.new()
@@ -300,6 +318,8 @@ static func _load_codes(host: Node, list_vbox: VBoxContainer, status_lbl: Label,
 	)
 	loading_lbl.add_child(dot_timer)
 
+	status_lbl.visible = false
+	status_lbl.text = ""
 	var res := await _rpc(host, "promo_admin_list", {"p_limit": 250})
 	if not is_instance_valid(list_vbox):
 		return
@@ -308,6 +328,7 @@ static func _load_codes(host: Node, list_vbox: VBoxContainer, status_lbl: Label,
 	if not bool(res.get("ok", false)):
 		status_lbl.text = str(res.get("error", "Failed to load codes."))
 		status_lbl.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+		status_lbl.visible = true
 		return
 
 	var codes: Array = res.get("codes", [])
@@ -321,22 +342,45 @@ static func _load_codes(host: Node, list_vbox: VBoxContainer, status_lbl: Label,
 		var max_u := int(item.get("max_uses", 1))
 		var is_active := bool(item.get("active", true))
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		row.set_meta("search_text", ("%s %s %s %s" % [code_str, _format_code_name(code_str), label_str, rtype]).to_lower())
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color(0.14, 0.16, 0.21, 0.95) if is_active else Color(0.11, 0.12, 0.16, 0.65)
+		card_style.border_color = Color(0.24, 0.28, 0.36, 0.9) if is_active else Color(0.2, 0.2, 0.24, 0.5)
+		card_style.set_border_width_all(1)
+		card_style.set_corner_radius_all(6)
+		card_style.content_margin_left = 10
+		card_style.content_margin_right = 8
+		card_style.content_margin_top = 7
+		card_style.content_margin_bottom = 7
+		card.add_theme_stylebox_override("panel", card_style)
+		card.set_meta("search_text", ("%s %s %s" % [code_str, label_str, rtype]).to_lower())
 
-		var info := Label.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_font_size_override("font_size", 11)
-		info.clip_text = true
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+
+		var text_col := VBoxContainer.new()
+		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_col.add_theme_constant_override("separation", 2)
+		row.add_child(text_col)
+
+		var code_lbl := Label.new()
+		code_lbl.text = code_str
+		code_lbl.add_theme_font_size_override("font_size", 13)
+		code_lbl.clip_text = true
+		code_lbl.tooltip_text = code_str
+		code_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0) if is_active else Color(0.55, 0.57, 0.62))
+		text_col.add_child(code_lbl)
+
 		var max_txt := "∞" if max_u <= 0 else str(max_u)
 		var desc := label_str if label_str != "" else rtype
-		var display_name := _format_code_name(code_str)
-		info.text = "%s — %s (%d/%s)" % [display_name, desc, uses, max_txt]
-		info.tooltip_text = code_str
-		if not is_active:
-			info.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
-		row.add_child(info)
+		var meta_lbl := Label.new()
+		meta_lbl.text = "%s  •  %d/%s uses" % [desc, uses, max_txt]
+		meta_lbl.add_theme_font_size_override("font_size", 11)
+		meta_lbl.clip_text = true
+		meta_lbl.add_theme_color_override("font_color", Color(0.68, 0.72, 0.80) if is_active else Color(0.45, 0.47, 0.52))
+		text_col.add_child(meta_lbl)
 
 		var toggle_btn := Button.new()
 		toggle_btn.text = "Disable" if is_active else "Enable"
@@ -356,13 +400,14 @@ static func _load_codes(host: Node, list_vbox: VBoxContainer, status_lbl: Label,
 			if bool(t_res.get("ok", false)):
 				row_state["active"] = next_active
 				toggle_btn.text = "Disable" if next_active else "Enable"
-				if next_active:
-					info.remove_theme_color_override("font_color")
-				else:
-					info.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+				code_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0) if next_active else Color(0.55, 0.57, 0.62))
+				meta_lbl.add_theme_color_override("font_color", Color(0.68, 0.72, 0.80) if next_active else Color(0.45, 0.47, 0.52))
+				card_style.bg_color = Color(0.14, 0.16, 0.21, 0.95) if next_active else Color(0.11, 0.12, 0.16, 0.65)
+				card_style.border_color = Color(0.24, 0.28, 0.36, 0.9) if next_active else Color(0.2, 0.2, 0.24, 0.5)
 			else:
 				status_lbl.text = str(t_res.get("error", "Update failed."))
 				status_lbl.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+				status_lbl.visible = true
 		)
 		row.add_child(toggle_btn)
 
@@ -383,17 +428,19 @@ static func _load_codes(host: Node, list_vbox: VBoxContainer, status_lbl: Label,
 			if bool(d_res.get("ok", false)):
 				status_lbl.text = "Deleted %s" % code_str
 				status_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+				status_lbl.visible = true
 				_load_codes(host, list_vbox, status_lbl, search_input)
 			else:
 				status_lbl.text = str(d_res.get("error", "Delete failed."))
 				status_lbl.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+				status_lbl.visible = true
 				if is_instance_valid(delete_btn):
 					delete_btn.disabled = false
 				if is_instance_valid(toggle_btn):
 					toggle_btn.disabled = false
 		)
 		row.add_child(delete_btn)
-		list_vbox.add_child(row)
+		list_vbox.add_child(card)
 
 	if is_instance_valid(search_input):
 		_filter_rows(list_vbox, search_input.text)
