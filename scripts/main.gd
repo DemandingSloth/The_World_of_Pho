@@ -10,15 +10,23 @@ extends Node
 @onready var navigator: ScreenNavigator = $ScreenNavigator
 
 ## How close to the screen edge (in pixels) a swipe must start to count as an edge swipe.
-## Kept wide enough (80px) to extend past Android's OS edge-gesture zone in immersive mode.
-const EDGE_SWIPE_ZONE: float = 80.0
-## Minimum horizontal travel (in pixels) to register as a back swipe.
-const EDGE_SWIPE_MIN_DIST: float = 80.0
+const EDGE_SWIPE_ZONE: float = 32.0
+## Minimum inward horizontal travel (in pixels) to register as a back swipe.
+const EDGE_SWIPE_MIN_DIST: float = 100.0
 ## Maximum vertical drift allowed — keeps accidental scrolls from triggering back.
-const EDGE_SWIPE_MAX_VERTICAL: float = 60.0
+const EDGE_SWIPE_MAX_VERTICAL: float = 36.0
+## Maximum vertical-to-horizontal ratio once movement begins (rejects diagonal scrolls).
+const EDGE_SWIPE_MAX_SLOPE: float = 0.4
+## Movement (in pixels) before checking direction/slope, to tolerate initial touch jitter.
+const EDGE_SWIPE_JITTER_PX: float = 12.0
+## Maximum duration (in ms) for a swipe-back gesture — slow drags/pans won't trigger.
+const EDGE_SWIPE_MAX_TIME_MS: int = 500
 
 var _swipe_start: Vector2 = Vector2.ZERO
 var _swipe_active: bool = false
+var _swipe_from_left: bool = false
+var _swipe_index: int = -1
+var _swipe_start_ms: int = 0
 var _popstate_cb: JavaScriptObject
 
 
@@ -56,44 +64,71 @@ func _notification(what: int) -> void:
 		_try_navigate_back()
 
 
+func _reset_swipe() -> void:
+	_swipe_active = false
+	_swipe_index = -1
+
+
 func _input(event: InputEvent) -> void:
 	# Edge-swipe back gesture — left or right edge swipe navigates back,
 	# except on the home screen where there is nowhere to go back to.
 	var current := navigator.get_current_screen()
 	if current == null or current.get_screen_name() == "home":
+		_reset_swipe()
 		return
 	## Screens with drag gameplay near the edges (e.g. the hare chase, where cuts
 	## start at the side walls) opt out so a stroke isn't read as "back".
 	if not current.allows_edge_swipe_back():
-		_swipe_active = false
+		_reset_swipe()
 		return
 
 	var viewport_w: float = get_viewport().get_visible_rect().size.x
 
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			# Cancel if a second finger touches down (multi-touch / pinch)
+			if _swipe_active:
+				_reset_swipe()
+				return
 			var x: float = event.position.x
 			# Start tracking if touch begins within the edge zone on either side
 			if x <= EDGE_SWIPE_ZONE or x >= viewport_w - EDGE_SWIPE_ZONE:
 				_swipe_start = event.position
 				_swipe_active = true
+				_swipe_from_left = x <= EDGE_SWIPE_ZONE
+				_swipe_index = event.index
+				_swipe_start_ms = Time.get_ticks_msec()
 			else:
-				_swipe_active = false
-		else:
-			_swipe_active = false
+				_reset_swipe()
+		elif event.index == _swipe_index:
+			_reset_swipe()
 
-	elif event is InputEventScreenDrag and _swipe_active:
-		var delta: Vector2 = event.position - _swipe_start
-		var h_dist: float = absf(delta.x)
-		var v_dist: float = absf(delta.y)
-
-		# Once vertical drift exceeds limit, cancel — it's a scroll not a swipe
-		if v_dist > EDGE_SWIPE_MAX_VERTICAL:
-			_swipe_active = false
+	elif event is InputEventScreenDrag and _swipe_active and event.index == _swipe_index:
+		if Time.get_ticks_msec() - _swipe_start_ms > EDGE_SWIPE_MAX_TIME_MS:
+			_reset_swipe()
 			return
 
-		if h_dist >= EDGE_SWIPE_MIN_DIST:
-			_swipe_active = false
+		var delta: Vector2 = event.position - _swipe_start
+		var inward_dx: float = delta.x if _swipe_from_left else -delta.x
+		var v_dist: float = absf(delta.y)
+
+		# Cancel if vertical drift exceeds limit — it's a scroll, not a swipe
+		if v_dist > EDGE_SWIPE_MAX_VERTICAL:
+			_reset_swipe()
+			return
+
+		# Cancel if moving outward toward the screen edge
+		if inward_dx < -EDGE_SWIPE_JITTER_PX:
+			_reset_swipe()
+			return
+
+		# Cancel if the gesture is diagonal rather than predominantly horizontal
+		if maxf(inward_dx, v_dist) > EDGE_SWIPE_JITTER_PX and v_dist > maxf(inward_dx, 0.0) * EDGE_SWIPE_MAX_SLOPE:
+			_reset_swipe()
+			return
+
+		if inward_dx >= EDGE_SWIPE_MIN_DIST:
+			_reset_swipe()
 			get_viewport().set_input_as_handled()
 			_try_navigate_back()
 
