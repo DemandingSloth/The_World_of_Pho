@@ -42,6 +42,8 @@ var _seeds_sort_dropdown: OptionButton = null
 var _tools_sort_dropdown: OptionButton = null
 var _items_sort_dropdown: OptionButton = null
 var _gems_sort_dropdown: OptionButton = null
+var _seeds_list_gen: int = 0
+var _gems_list_gen: int = 0
 
 ## Quantity sentinel + options for the Items-tab Craft action (matches the
 ## Marketplace: 1 / 5 / 10 / 25 / Max). "Max" crafts as many as materials allow.
@@ -82,6 +84,55 @@ func _add_category_header(grid: Control, text: String) -> void:
 	header.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	grid.add_child(header)
+
+
+## Attaches a crisp, inset TextureRect icon inside an inventory icon button.
+func _add_icon_sprite(parent: Control, tex: Texture2D, inset: int = 5) -> void:
+	if tex == null:
+		return
+	var sprite := TextureRect.new()
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sprite.offset_left = inset
+	sprite.offset_top = inset
+	sprite.offset_right = -inset
+	sprite.offset_bottom = -inset
+	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(sprite)
+
+
+## Crops an AtlasTexture's region to its non-transparent pixels (padded to at
+## least `min_box` px within the cell) so small sprites inside tall cells
+## (e.g. stage-0 tree saplings/sprouts) are legible without over-zooming.
+func _crop_atlas_to_used(tex: Texture2D, min_box: int = 24) -> Texture2D:
+	if not (tex is AtlasTexture):
+		return tex
+	var atlas_tex := tex as AtlasTexture
+	if atlas_tex.atlas == null:
+		return tex
+	var img := atlas_tex.atlas.get_image()
+	if img == null:
+		return tex
+	var region_i := Rect2i(atlas_tex.region)
+	if region_i.size.x <= 0 or region_i.size.y <= 0:
+		return tex
+	var sub := img.get_region(region_i)
+	var used := sub.get_used_rect()
+	if not used.has_area():
+		return tex
+	var target_w := mini(maxi(used.size.x, min_box), region_i.size.x)
+	var target_h := mini(maxi(used.size.y, min_box), region_i.size.y)
+	var cx := used.position.x + used.size.x / 2
+	var cy := used.position.y + used.size.y / 2
+	var x0 := clampi(cx - target_w / 2, 0, region_i.size.x - target_w)
+	var y0 := clampi(cy - target_h / 2, 0, region_i.size.y - target_h)
+	var cropped := AtlasTexture.new()
+	cropped.atlas = atlas_tex.atlas
+	cropped.region = Rect2(atlas_tex.region.position + Vector2(x0, y0), Vector2(target_w, target_h))
+	return cropped
 
 
 ## Builds a "Qty:" row with a 1 / 5 / 10 / 25 / Max OptionButton, restoring the
@@ -305,6 +356,9 @@ func _rebuild_seeds_list() -> void:
 	for child in seeds_grid.get_children():
 		child.queue_free()
 
+	_seeds_list_gen += 1
+	var gen := _seeds_list_gen
+
 	## Sort row (Name / Cost / Owned).
 	var sort_parts := _make_sort_row("Cost", _sort_mode_seeds, _on_seeds_sort_changed)
 	_seeds_sort_dropdown = sort_parts[1]
@@ -329,6 +383,8 @@ func _rebuild_seeds_list() -> void:
 		_seed_batch += 1
 		if _seed_batch % 10 == 0:
 			await get_tree().process_frame
+			if gen != _seeds_list_gen or not is_instance_valid(seeds_grid):
+				return
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 
 		var row := HBoxContainer.new()
@@ -336,23 +392,21 @@ func _rebuild_seeds_list() -> void:
 
 		# Seed sprite (first frame of the strip)
 		var icon_btn := Button.new()
-		icon_btn.custom_minimum_size = Vector2(48, 48)
+		icon_btn.custom_minimum_size = Vector2(42, 42)
+		icon_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(def["sprite"]) as Texture2D
+		if gen != _seeds_list_gen or not is_instance_valid(seeds_grid):
+			row.queue_free()
+			icon_btn.queue_free()
+			return
 		if tex:
 			var frame_w: float = tex.get_width() / 4.0
 			var atlas := AtlasTexture.new()
 			atlas.atlas = tex
 			atlas.region = Rect2(0, 0, frame_w, tex.get_height())
-			var sprite := TextureRect.new()
-			sprite.texture = atlas
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+			_add_icon_sprite(icon_btn, _crop_atlas_to_used(atlas, 24), 4)
 		row.add_child(icon_btn)
 
 		# Name and count
@@ -370,9 +424,55 @@ func _rebuild_seeds_list() -> void:
 
 		seeds_grid.add_child(row)
 
+	## Tree Saplings section (Orchard), separated by a divider like Marketplace.
+	if get_node_or_null("/root/Orchard") != null:
+		var sapling_indices: Array = []
+		for ti in range(Orchard.TREE_DEFS.size()):
+			if Orchard.get_sapling_count(ti) > 0:
+				sapling_indices.append(ti)
+		if not sapling_indices.is_empty():
+			has_any = true
+			var sep := HSeparator.new()
+			seeds_grid.add_child(sep)
+			_add_category_header(seeds_grid, "Tree Saplings")
+
+			_apply_sort(sapling_indices, _sort_mode_seeds,
+				func(idx): return str(Orchard.TREE_DEFS[idx].get("fruit_name", "")),
+				func(idx): return int(Orchard.TREE_DEFS[idx].get("sapling_cost", 0)),
+				func(idx): return Orchard.get_sapling_count(idx))
+
+			for t in sapling_indices:
+				var t_def: Dictionary = Orchard.TREE_DEFS[t]
+				var sap_count := Orchard.get_sapling_count(t)
+
+				var t_row := HBoxContainer.new()
+				t_row.add_theme_constant_override("separation", 10)
+
+				var t_icon := Button.new()
+				t_icon.custom_minimum_size = Vector2(42, 42)
+				t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				t_icon.focus_mode = Control.FOCUS_NONE
+				t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_add_icon_sprite(t_icon, _crop_atlas_to_used(Orchard.get_tree_texture(t, 0), 24), 4)
+				t_row.add_child(t_icon)
+
+				var t_info := VBoxContainer.new()
+				t_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var t_name := Label.new()
+				t_name.text = "%s Sapling" % t_def["fruit_name"]
+				t_name.add_theme_font_size_override("font_size", 14)
+				t_info.add_child(t_name)
+				var t_count := Label.new()
+				t_count.text = "Owned: %s" % PlayerData.format_number(sap_count)
+				t_count.add_theme_font_size_override("font_size", 11)
+				t_info.add_child(t_count)
+				t_row.add_child(t_info)
+
+				seeds_grid.add_child(t_row)
+
 	if not has_any:
 		var empty_lbl := Label.new()
-		empty_lbl.text = "No seeds. Buy some at the Marketplace!"
+		empty_lbl.text = "No seeds or saplings. Buy some at the Marketplace!"
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		seeds_grid.add_child(empty_lbl)
@@ -414,15 +514,7 @@ func _rebuild_tools_list() -> void:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(def.get("sprite", "")) as Texture2D
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		# Name, description, and count
@@ -466,15 +558,7 @@ func _rebuild_tools_list() -> void:
 			ticon.focus_mode = Control.FOCUS_NONE
 			ticon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var ttex := TieredTools.icon(ttid, tier)
-			if ttex:
-				var tsprite := TextureRect.new()
-				tsprite.texture = ttex
-				tsprite.custom_minimum_size = Vector2(40, 40)
-				tsprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				tsprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				tsprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-				tsprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				ticon.add_child(tsprite)
+			_add_icon_sprite(ticon, ttex)
 			trow.add_child(ticon)
 			var tinfo := VBoxContainer.new()
 			tinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -508,15 +592,7 @@ func _rebuild_tools_list() -> void:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex := DeepMine.get_excavator_texture()
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -645,15 +721,7 @@ func _render_jewelry_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(str(def.get("sprite", ""))) as Texture2D
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -721,15 +789,7 @@ func _render_fruit_section() -> bool:
 			var fruit_idx: int = f_def.get("fruit_index", 0)
 			if get_node_or_null("/root/Orchard") != null:
 				var atlas = get_node("/root/Orchard").get_fruit_texture(fruit_idx)
-				if atlas:
-					var sprite := TextureRect.new()
-					sprite.texture = atlas
-					sprite.custom_minimum_size = Vector2(36, 36)
-					sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-					sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-					sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-					icon_btn.add_child(sprite)
+				_add_icon_sprite(icon_btn, _crop_atlas_to_used(atlas, 16))
 			row.add_child(icon_btn)
 
 			var info := VBoxContainer.new()
@@ -786,15 +846,7 @@ func _render_resources_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ore_tex := OreSprites.get_item_texture(str(r_def.get("ore_sprite", r_id)))
-		if ore_tex:
-			var sprite := TextureRect.new()
-			sprite.texture = ore_tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, ore_tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -859,15 +911,7 @@ func _render_presents_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex := PlayerData.get_present_texture(v)
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -1011,15 +1055,7 @@ func _render_crops_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var crop_tex: Texture2D = await LazyLoader.fetch(c_def["sprite"]) as Texture2D
-		if crop_tex:
-			var sprite := TextureRect.new()
-			sprite.texture = crop_tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, crop_tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -1065,15 +1101,7 @@ func _render_recipes_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(str(def.get("sprite", ""))) as Texture2D
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -1162,15 +1190,7 @@ func _render_wonder_section() -> bool:
 		ws_icon.focus_mode = Control.FOCUS_NONE
 		ws_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ws_tex := ItemKeyRegistry.get_texture(ItemKeyRegistry.material_key("wonderstone"))
-		if ws_tex:
-			var sprite := TextureRect.new()
-			sprite.texture = ws_tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ws_icon.add_child(sprite)
+		_add_icon_sprite(ws_icon, ws_tex)
 		ws_row.add_child(ws_icon)
 
 		var ws_info := VBoxContainer.new()
@@ -1220,15 +1240,7 @@ func _render_fertilizer_section() -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex := FertilizerData.get_icon_for_id(id)
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1277,15 +1289,7 @@ func _render_bouquet_section() -> bool:
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if r[0] != null:
-			var sprite := TextureRect.new()
-			sprite.texture = r[0]
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, r[0])
 		row.add_child(icon_btn)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1320,15 +1324,7 @@ func _make_vessel_row(tier: int) -> Control:
 	icon_btn.focus_mode = Control.FOCUS_NONE
 	icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tex := ItemKeyRegistry.get_texture(ItemKeyRegistry.vessel_key(tier))
-	if tex:
-		var sprite := TextureRect.new()
-		sprite.texture = tex
-		sprite.custom_minimum_size = Vector2(40, 40)
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-		sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon_btn.add_child(sprite)
+	_add_icon_sprite(icon_btn, tex)
 	row.add_child(icon_btn)
 
 	var info := VBoxContainer.new()
@@ -1842,6 +1838,9 @@ func _rebuild_gems_list() -> void:
 	for child in gems_grid.get_children():
 		child.queue_free()
 
+	_gems_list_gen += 1
+	var gen := _gems_list_gen
+
 	## Sort row (Name / Value / Owned).
 	var sort_parts := _make_sort_row("Value", _sort_mode_gems, _on_gems_sort_changed)
 	_gems_sort_dropdown = sort_parts[1]
@@ -1881,7 +1880,7 @@ func _rebuild_gems_list() -> void:
 		func(gt): return int(gem_counts[gt]["count"]))
 	for gem_type in gem_types:
 		var data: Dictionary = gem_counts[gem_type]
-		_add_gem_row(gem_type, int(data["count"]), int(data["value"]), false)
+		_add_gem_row(gem_type, int(data["count"]), int(data["value"]), false, gen)
 
 	## Polished gems section (same row style, sorted the same way).
 	if not polished_counts.is_empty():
@@ -1901,23 +1900,23 @@ func _rebuild_gems_list() -> void:
 			func(gt): return int(polished_counts[gt]))
 		for gem_type in polished_types:
 			_add_gem_row(gem_type, int(polished_counts[gem_type]),
-				PlayerData.get_polished_gem_value(gem_type), true)
+				PlayerData.get_polished_gem_value(gem_type), true, gen)
 
 
 ## Builds one view-only gem row (uncut or polished) in the gems grid. `polished`
 ## selects the polished sprite + name prefix.
-func _add_gem_row(gem_type: String, count: int, value: int, polished: bool) -> void:
+## Adds the row synchronously before awaiting the icon texture so section
+## dividers and sort order stay intact even when icons load asynchronously.
+func _add_gem_row(gem_type: String, count: int, value: int, polished: bool, gen: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 
 	# Gem icon (polished gems use the "_polished" sprite variant).
-	var icon_rect := TextureRect.new()
-	var sprite_name := ("%s_polished" % gem_type) if polished else gem_type
-	icon_rect.texture = await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
-	icon_rect.custom_minimum_size = Vector2(48, 48)
-	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(icon_rect)
+	var icon_btn := Button.new()
+	icon_btn.custom_minimum_size = Vector2(48, 48)
+	icon_btn.focus_mode = Control.FOCUS_NONE
+	icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon_btn)
 
 	# Name and info
 	var info := VBoxContainer.new()
@@ -1936,6 +1935,11 @@ func _add_gem_row(gem_type: String, count: int, value: int, polished: bool) -> v
 	row.add_child(info)
 
 	gems_grid.add_child(row)
+
+	var sprite_name := ("%s_polished" % gem_type) if polished else gem_type
+	var tex := await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
+	if gen == _gems_list_gen and is_instance_valid(icon_btn):
+		_add_icon_sprite(icon_btn, tex)
 
 
 func _on_sell_gem(gem_type: String, value: int) -> void:
