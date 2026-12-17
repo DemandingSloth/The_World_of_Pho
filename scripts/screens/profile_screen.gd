@@ -289,8 +289,10 @@ func _render_badges(ids: Array, own: bool) -> void:
 		if own:
 			_small("No Discord badges yet. Join the Pho Discord or the Moon Turtle Discord and link your account to earn badges. Each one gives a bonus.")
 		else:
-			_small("No Discord badges yet.")
+			_small("Not linked to a Discord server.")
 		return
+	if not own:
+		_small("✅ Linked to Discord")
 	for id in known:
 		_content.add_child(_badge_card(id))
 	if own:

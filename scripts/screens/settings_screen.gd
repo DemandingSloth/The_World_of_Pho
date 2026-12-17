@@ -125,6 +125,8 @@ static func show_popup(host: Node) -> void:
 	missions_cb.toggled.connect(func(on): PlayerData.set_notification_enabled("missions", on))
 	vbox_settings.add_child(missions_cb)
 
+	_build_discord_link_section(vbox_settings, host)
+
 	# ── Cheat Code Section ──────────────────────────────────────────
 	var cheat_sep := HSeparator.new()
 	vbox_settings.add_child(cheat_sep)
@@ -657,3 +659,198 @@ static func _reveal_if_promo_admin(host: Node, btn: Button) -> void:
 	var is_admin: bool = await _PromoAdminModal.is_current_user_admin(host)
 	if is_admin and is_instance_valid(btn):
 		btn.visible = true
+
+
+static func _build_discord_link_section(vbox_settings: VBoxContainer, host: Node) -> void:
+	# ── Link Discord Account Section ─────────────────────────────────
+	var discord_sep := HSeparator.new()
+	vbox_settings.add_child(discord_sep)
+
+	var discord_title := Label.new()
+	discord_title.text = "Link Discord Account"
+	discord_title.add_theme_font_size_override("font_size", 13)
+	discord_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox_settings.add_child(discord_title)
+
+	var status_row := HBoxContainer.new()
+	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_theme_constant_override("separation", 6)
+	vbox_settings.add_child(status_row)
+
+	var badge_icon := TextureRect.new()
+	badge_icon.custom_minimum_size = Vector2(20, 20)
+	badge_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge_icon.visible = false
+	status_row.add_child(badge_icon)
+
+	var status_lbl := Label.new()
+	status_lbl.add_theme_font_size_override("font_size", 11)
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(status_lbl)
+
+	var update_status := func() -> void:
+		if not is_instance_valid(status_lbl):
+			return
+		var has_badges_node := host.get_node_or_null("/root/DiscordBadges") != null
+		var known: Array[String] = DiscordBadges.owned_known() if has_badges_node else []
+		if has_badges_node and DiscordBadges.has_badge("pho"):
+			var def := DiscordBadges.badge_def("pho")
+			var tex := DiscordBadges.badge_texture("pho")
+			if tex != null:
+				badge_icon.texture = tex
+				badge_icon.visible = true
+			else:
+				badge_icon.visible = false
+			status_lbl.text = "✅ Linked (%s: %s)" % [
+				str(def.get("name", "Pho Discord")),
+				str(def.get("bonus", "+3% XP"))
+			]
+			status_lbl.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+		elif not known.is_empty():
+			var first_id := known[0]
+			var def := DiscordBadges.badge_def(first_id)
+			var tex := DiscordBadges.badge_texture(first_id)
+			if tex != null:
+				badge_icon.texture = tex
+				badge_icon.visible = true
+			else:
+				badge_icon.visible = false
+			status_lbl.text = "✅ Linked (%s: %s)" % [
+				str(def.get("name", first_id)),
+				str(def.get("bonus", "Badge active"))
+			]
+			status_lbl.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+		else:
+			badge_icon.visible = false
+			status_lbl.text = "Not linked yet"
+			status_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+
+	update_status.call()
+
+	if host.get_node_or_null("/root/DiscordBadges") != null:
+		DiscordBadges.badges_changed.connect(update_status)
+		vbox_settings.tree_exited.connect(func():
+			if DiscordBadges.badges_changed.is_connected(update_status):
+				DiscordBadges.badges_changed.disconnect(update_status)
+		)
+
+	var code_box := VBoxContainer.new()
+	code_box.add_theme_constant_override("separation", 4)
+	code_box.visible = false
+	vbox_settings.add_child(code_box)
+
+	var code_lbl := Label.new()
+	code_lbl.add_theme_font_size_override("font_size", 18)
+	code_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+	code_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_box.add_child(code_lbl)
+
+	var instructions_lbl := Label.new()
+	instructions_lbl.add_theme_font_size_override("font_size", 11)
+	instructions_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	instructions_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	code_box.add_child(instructions_lbl)
+
+	var copy_btn := Button.new()
+	copy_btn.text = "Copy Code"
+	copy_btn.add_theme_font_size_override("font_size", 12)
+	copy_btn.custom_minimum_size.y = 32
+	code_box.add_child(copy_btn)
+
+	var discord_msg := Label.new()
+	discord_msg.add_theme_font_size_override("font_size", 11)
+	discord_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	discord_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox_settings.add_child(discord_msg)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 6)
+	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox_settings.add_child(btn_row)
+
+	var gen_btn := Button.new()
+	gen_btn.text = "Generate Link Code"
+	gen_btn.add_theme_font_size_override("font_size", 12)
+	gen_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gen_btn.custom_minimum_size.y = 36
+	btn_row.add_child(gen_btn)
+
+	var refresh_btn := Button.new()
+	refresh_btn.text = "Refresh Status"
+	refresh_btn.add_theme_font_size_override("font_size", 12)
+	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_btn.custom_minimum_size.y = 36
+	btn_row.add_child(refresh_btn)
+
+	var has_acct := host.get_node_or_null("/root/MarketplaceAccount") != null and MarketplaceAccount.has_account()
+	var has_supa := host.get_node_or_null("/root/SupabaseClient") != null and SupabaseClient.is_configured()
+	if not has_supa:
+		gen_btn.disabled = true
+		refresh_btn.disabled = true
+		discord_msg.text = "Online features are not configured."
+		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
+	elif not has_acct:
+		gen_btn.disabled = true
+		refresh_btn.disabled = true
+		discord_msg.text = "Online account not ready yet. Check your connection and try again."
+		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
+
+	var current_code := {"value": ""}
+	copy_btn.pressed.connect(func():
+		if current_code["value"] == "":
+			return
+		DisplayServer.clipboard_set(current_code["value"])
+		discord_msg.text = "Code copied to clipboard!"
+		discord_msg.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+	)
+
+	gen_btn.pressed.connect(func():
+		gen_btn.disabled = true
+		discord_msg.text = "Generating link code…"
+		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+		var res: Dictionary = await SupabaseClient.request_json(
+			"POST",
+			"/rest/v1/rpc/create_discord_link_code",
+			{"p_device_hash": MarketplaceAccount._device_hash()}
+		)
+		if not is_instance_valid(gen_btn):
+			return
+		gen_btn.disabled = false
+		if not res.get("ok", false):
+			discord_msg.text = str(res.get("error", "Failed to generate link code. Check your connection."))
+			discord_msg.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+			return
+		var data = res.get("data", null)
+		if data is Dictionary and bool(data.get("ok", false)):
+			var code := str(data.get("code", ""))
+			current_code["value"] = code
+			code_lbl.text = code
+			instructions_lbl.text = "Run /link %s in Discord\n(Expires in 10 minutes)" % code
+			code_box.visible = true
+			discord_msg.text = ""
+		else:
+			var err_text := "Failed to generate link code."
+			if data is Dictionary and data.has("error"):
+				err_text = str(data["error"])
+			discord_msg.text = err_text
+			discord_msg.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+	)
+
+	refresh_btn.pressed.connect(func():
+		if host.get_node_or_null("/root/DiscordBadges") == null:
+			return
+		refresh_btn.disabled = true
+		discord_msg.text = "Refreshing Discord status…"
+		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+		await DiscordBadges.refresh()
+		if not is_instance_valid(refresh_btn):
+			return
+		refresh_btn.disabled = false
+		update_status.call()
+		discord_msg.text = "Status updated."
+		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+	)
