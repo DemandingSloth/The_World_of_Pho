@@ -186,6 +186,15 @@ static func import_code(code: String) -> String:
 		f.store_string(to_write[key])
 		f.close()
 
+	var ml := Engine.get_main_loop() as SceneTree
+	if ml and ml.root.has_node("DebugRecorder"):
+		ml.root.get_node("DebugRecorder").record_event(
+			"save",
+			"Imported backup code (%d files)" % to_write.size(),
+			{"keys": to_write.keys()},
+			"warn"
+		)
+
 	return ""
 
 

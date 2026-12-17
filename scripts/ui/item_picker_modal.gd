@@ -7,7 +7,7 @@ extends RefCounted
 ##   - "id": String (required)
 ##   - "name": String (required)
 ##   - "icon": Texture2D (optional)
-##   - "count": int (optional, shown as "xN" badge if > 0)
+##   - "count": int (optional, shown as formatted number badge if > 0)
 ##   - "subtitle": String (optional, muted secondary text)
 ##   - "color": Color (optional, accent/rarity tint on the icon border)
 
@@ -175,7 +175,7 @@ static func _build_item_row(entry: Dictionary, is_selected: bool) -> Button:
 	var count: int = int(entry.get("count", 0))
 	if count > 0:
 		var count_lbl := Label.new()
-		count_lbl.text = "x%s" % FormatUtils.format_number(count)
+		count_lbl.text = FormatUtils.format_number(count)
 		count_lbl.add_theme_font_size_override("font_size", 14)
 		count_lbl.add_theme_color_override("font_color", UIColors.TEXT_GOLD)
 		count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

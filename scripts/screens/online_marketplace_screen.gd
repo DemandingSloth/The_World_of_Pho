@@ -383,26 +383,13 @@ func _add_item_icon(row: HBoxContainer, item_key: String) -> void:
 	row.add_child(frame)
 
 
-## Builds the info text for an item key. Recipes show their name + boost effect;
-## everything else shows its display name (and a short category note).
+## Builds the info text for an item key: display name plus description (when available).
 func _item_info_text(item_key: String) -> String:
-	## Recipes use item:<id> keys. Prefer the recipe def (name + description),
-	## which already spells out the boost in plain language.
-	if item_key.begins_with("item:"):
-		var rid := item_key.substr("item:".length())
-		var rdef := PlayerData.get_recipe_def(rid)
-		if not rdef.is_empty():
-			return "%s\n\n%s" % [str(rdef.get("name", rid)), str(rdef.get("description", ""))]
-		var jdef := PlayerData.get_jewelry_def(rid)
-		if not jdef.is_empty():
-			var bonus := str(jdef.get("bonus", ""))
-			var txt := str(jdef.get("name", rid))
-			if jdef.has("description"):
-				txt += "\n\n" + str(jdef.get("description", ""))
-			elif bonus != "":
-				txt += "\n\nEquip bonus: %s" % bonus.capitalize()
-			return txt
-	return ItemKeyRegistry.display_name(item_key)
+	var title := ItemKeyRegistry.display_name(item_key)
+	var desc := ItemKeyRegistry.description(item_key)
+	if desc != "":
+		return "%s\n\n%s" % [title, desc]
+	return title
 
 
 ## Shows a small dismissable popup describing the item (its function/benefit).
@@ -534,6 +521,17 @@ func _add_browse_row(l: Dictionary) -> void:
 	name_lbl.add_theme_font_size_override("font_size", 14)
 	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	info.add_child(name_lbl)
+
+	var desc := ItemKeyRegistry.description(item_key)
+	if desc != "":
+		var desc_lbl := Label.new()
+		desc_lbl.text = desc
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		desc_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+		desc_lbl.add_theme_font_size_override("font_size", 11)
+		desc_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
+		info.add_child(desc_lbl)
 
 	var detail := Label.new()
 	var limit_txt := "no limit" if int(l.get("per_buyer_daily_limit", 0)) <= 0 \
@@ -1004,75 +1002,173 @@ func _on_buy_pressed(l: Dictionary) -> void:
 		_status_label.text = "You can't afford any of this item."
 		return
 
-	var dialog := ConfirmationDialog.new()
-	dialog.title = "Buy %s" % ItemKeyRegistry.display_name(str(l.get("item_key", "")))
-	dialog.ok_button_text = "Buy"
-	## Constrain to the viewport so the OK/Cancel row can never fall off the
-	## bottom of a short screen (Android gesture bar / small devices).
 	var _vp := get_viewport().get_visible_rect().size
-	dialog.min_size = Vector2(mini(320, int(_vp.x - 20.0)), mini(180, int(_vp.y - 60.0)))
-	dialog.max_size = Vector2i(int(_vp.x - 20.0), int(_vp.y - 40.0))
+	var overlay := ColorRect.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.0, 0.0, 0.0, 0.65)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+
+	## Anchor near the top of the screen so the entire card — including the
+	## Buy / Cancel buttons — stays above the mobile virtual keyboard.
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	margin.add_theme_constant_override("margin_top", int(maxf(24.0, _vp.y * 0.08)))
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(margin)
+
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(minf(340.0, _vp.x - 32.0), 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.10, 0.12, 0.18, 0.98)
+	style.border_color = Color(0.32, 0.38, 0.52, 0.95)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 16; style.content_margin_right = 16
+	style.content_margin_top = 14; style.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	## Don't let the content expand to fill a tall screen — that would push the
-	## dialog's OK/Cancel button row off the bottom (see the reprice dialog fix).
-	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "Buy %s" % ItemKeyRegistry.display_name(item_key)
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lbl.add_theme_font_size_override("font_size", 15)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	box.add_child(title_lbl)
+
 	var info := Label.new()
 	info.text = "%s tokens each  •  %s available%s%s" % [
 		PlayerData.format_number(unit_price), PlayerData.format_number(stock),
 		("  •  limit %d/day" % limit) if limit > 0 else "",
 		("  •  room for %d" % space) if space >= 0 else ""]
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_color_override("font_color", Color(0.82, 0.85, 0.90))
 	box.add_child(info)
 
 	var qty_row := HBoxContainer.new()
-	qty_row.add_theme_constant_override("separation", 8)
-	var qty_lbl := Label.new()
-	qty_lbl.text = "Quantity:"
-	qty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	qty_row.add_child(qty_lbl)
-	var qty_spin := SpinBox.new()
-	qty_spin.min_value = 1
-	qty_spin.max_value = max_qty
-	qty_spin.step = 1
-	qty_spin.value = 1
-	qty_spin.custom_minimum_size = Vector2(110, 40)
-	qty_row.add_child(qty_spin)
+	qty_row.add_theme_constant_override("separation", 6)
 	box.add_child(qty_row)
+
+	var minus_btn := Button.new()
+	minus_btn.text = "−"
+	minus_btn.custom_minimum_size = Vector2(44, 42)
+	minus_btn.add_theme_font_size_override("font_size", 16)
+	qty_row.add_child(minus_btn)
+
+	var qty_edit := LineEdit.new()
+	qty_edit.text = "1"
+	qty_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	qty_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	qty_edit.select_all_on_focus = true
+	qty_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qty_edit.custom_minimum_size = Vector2(72, 42)
+	qty_edit.add_theme_font_size_override("font_size", 15)
+	qty_row.add_child(qty_edit)
+
+	var plus_btn := Button.new()
+	plus_btn.text = "+"
+	plus_btn.custom_minimum_size = Vector2(44, 42)
+	plus_btn.add_theme_font_size_override("font_size", 16)
+	qty_row.add_child(plus_btn)
+
+	var max_btn := Button.new()
+	max_btn.text = "Max"
+	max_btn.custom_minimum_size = Vector2(54, 42)
+	max_btn.add_theme_font_size_override("font_size", 12)
+	qty_row.add_child(max_btn)
 
 	var total_lbl := Label.new()
 	total_lbl.text = "Total: %s tokens" % PlayerData.format_number(unit_price)
-	total_lbl.add_theme_font_size_override("font_size", 12)
+	total_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	total_lbl.add_theme_font_size_override("font_size", 13)
 	total_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	box.add_child(total_lbl)
-	## Live-update the total as quantity changes.
-	qty_spin.value_changed.connect(func(v):
-		total_lbl.text = "Total: %s tokens" % PlayerData.format_number(unit_price * int(v)))
 
-	dialog.add_child(box)
-	dialog.confirmed.connect(func():
-		var q := int(qty_spin.value)
-		dialog.queue_free()
-		_do_buy(listing_id, q, item_key))
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.close_requested.connect(dialog.queue_free)
-	add_child(dialog)
-	## Center within the VISIBLE viewport at a compact size so the Buy/Cancel
-	## row always sits on-screen. Width capped; height auto-fits (0) then clamped
-	## by max_size above. Without an explicit size, popup_centered() could place
-	## the dialog so its bottom button row ran under the Android nav bar.
-	var pop_w := mini(360, int(_vp.x - 20.0))
-	dialog.popup_centered(Vector2i(pop_w, 0))
-	## After layout, if the dialog is taller than the visible area, nudge it up
-	## so the bottom (button row) stays fully on-screen.
-	await get_tree().process_frame
-	if is_instance_valid(dialog):
-		var dh := dialog.size.y
-		var max_y := int(_vp.y) - dh - 10
-		if dialog.position.y > max_y:
-			dialog.position.y = maxi(max_y, 10)
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	box.add_child(btn_row)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel_btn.custom_minimum_size = Vector2(0, 42)
+	cancel_btn.add_theme_font_size_override("font_size", 13)
+	cancel_btn.pressed.connect(overlay.queue_free)
+	btn_row.add_child(cancel_btn)
+
+	var buy_btn := Button.new()
+	buy_btn.text = "Buy"
+	buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy_btn.custom_minimum_size = Vector2(0, 42)
+	buy_btn.add_theme_font_size_override("font_size", 13)
+	btn_row.add_child(buy_btn)
+
+	var parse_qty := func(raw: String) -> int:
+		var digits := ""
+		for i in range(raw.length()):
+			var ch := raw.unicode_at(i)
+			if ch >= 48 and ch <= 57:
+				digits += raw[i]
+		if digits == "":
+			return 0
+		return clampi(int(digits), 1, max_qty)
+
+	var sync_ui := func(q: int) -> void:
+		if q <= 0:
+			buy_btn.disabled = true
+			total_lbl.text = "Enter quantity (1–%s)" % PlayerData.format_number(max_qty)
+			return
+		buy_btn.disabled = false
+		total_lbl.text = "Total: %s tokens" % PlayerData.format_number(unit_price * q)
+
+	var set_qty := func(q: int) -> void:
+		var clamped := clampi(q, 1, max_qty)
+		qty_edit.text = str(clamped)
+		qty_edit.caret_column = qty_edit.text.length()
+		sync_ui.call(clamped)
+
+	qty_edit.text_changed.connect(func(new_text: String):
+		var q: int = parse_qty.call(new_text)
+		if q > 0 and new_text != str(q):
+			qty_edit.text = str(q)
+			qty_edit.caret_column = qty_edit.text.length()
+		elif q == 0 and new_text != "":
+			qty_edit.text = ""
+		sync_ui.call(q))
+
+	minus_btn.pressed.connect(func():
+		var cur: int = parse_qty.call(qty_edit.text)
+		set_qty.call((cur if cur > 0 else 1) - 1))
+	plus_btn.pressed.connect(func():
+		var cur: int = parse_qty.call(qty_edit.text)
+		set_qty.call((cur if cur > 0 else 0) + 1))
+	max_btn.pressed.connect(func():
+		set_qty.call(max_qty))
+
+	var submit := func() -> void:
+		var q: int = parse_qty.call(qty_edit.text)
+		if q < 1:
+			return
+		overlay.queue_free()
+		_do_buy(listing_id, q, item_key)
+
+	buy_btn.pressed.connect(submit)
+	qty_edit.text_submitted.connect(func(_t: String): submit.call())
 
 
 func _do_buy(listing_id: String, quantity: int, item_key: String = "") -> void:
@@ -1518,20 +1614,9 @@ func _add_sell_number_row(label_text: String, value: float, min_v: float, max_v:
 ## an active listing for this item — auto-fill its price + daily limit so adding
 ## more merges by default. Remembers that existing offer for the List handler.
 func _sell_item_subtitle(item_key: String) -> String:
-	if item_key.begins_with("item:"):
-		var rid := item_key.substr("item:".length())
-		var rdef := PlayerData.get_recipe_def(rid)
-		if not rdef.is_empty():
-			var desc := str(rdef.get("description", ""))
-			if not desc.is_empty():
-				return desc
-		var jdef := PlayerData.get_jewelry_def(rid)
-		if not jdef.is_empty():
-			if jdef.has("description") and not str(jdef.get("description", "")).is_empty():
-				return str(jdef.get("description", ""))
-			var bonus := str(jdef.get("bonus", ""))
-			if not bonus.is_empty():
-				return "Equip bonus: %s" % bonus.capitalize()
+	var desc := ItemKeyRegistry.description(item_key)
+	if desc != "":
+		return desc
 	return ItemKeyRegistry.category_of(item_key).capitalize()
 
 

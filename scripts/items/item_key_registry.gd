@@ -355,6 +355,112 @@ static func display_name(key: String) -> String:
 	return _prettify(id)
 
 
+## Human-readable description (effect, usage, or source) for any item key.
+## Returns "" if no description is available.
+static func description(key: String) -> String:
+	var parts := split_key(key)
+	var cat: String = parts[0]
+	var id: String = parts[1]
+	match cat:
+		CAT_ITEM:
+			if id.begins_with("smoothie_"):
+				return str(Smoothies.def_for(id).get("description", ""))
+			var rdef := PlayerData.get_recipe_def(id)
+			if not rdef.is_empty():
+				var rdesc := str(rdef.get("description", ""))
+				if rdesc != "":
+					return rdesc
+			for def in PlayerData.ITEM_DEFS:
+				if not def.has("fruit_index") and str(def.get("id", "")) == id:
+					var d := str(def.get("description", ""))
+					if d != "":
+						return d
+					var bonus := str(def.get("bonus", ""))
+					if bonus != "":
+						return "Equip bonus: %s." % bonus.capitalize()
+		CAT_FRUIT:
+			for def in PlayerData.ITEM_DEFS:
+				if def.has("fruit_index") and str(def.get("id", "")) == id:
+					return str(def.get("description", ""))
+		CAT_RESOURCE:
+			var rdef := PlayerData.get_resource_def(id)
+			if not rdef.is_empty():
+				return str(rdef.get("description", ""))
+		CAT_TOOL:
+			for t in PlayerData.TOOL_DEFS:
+				if TOOL_SLUGS.get(int(t["id"]), "") == id:
+					return str(t.get("description", ""))
+		CAT_TTOOL:
+			var parsed := TieredTools.parse_id(id)
+			if parsed[0] >= 0:
+				return TieredTools.effect_text(parsed[0], parsed[1])
+		CAT_FERTILIZER:
+			var parsed := FertilizerData.parse_id(id)
+			if parsed[0] >= 0:
+				return FertilizerData.effect_text(parsed[0], parsed[1])
+		CAT_BOUQUET:
+			var parsed := Bouquets.parse_id(id)
+			if parsed[0] > 0:
+				return "Bouquet of %s." % Bouquets.flowers_text(parsed[1])
+		CAT_VASE:
+			return "Vase for arranging Flower Shop bouquets."
+		CAT_VESSEL:
+			if id.is_valid_int():
+				var tier := int(id)
+				if tier >= 1 and tier <= PlayerData.WONDERVESSEL_DEFS.size():
+					var vdef := PlayerData.WONDERVESSEL_DEFS[tier - 1]
+					var types := int(vdef.get("types", 1))
+					var cap := int(vdef.get("cap", 1))
+					var n := int(vdef.get("n", 1))
+					var type_str := "%d item type%s" % [types, "" if types == 1 else "s"]
+					if str(vdef.get("mode", "")) == "add":
+						return "Single-use duplicator: adds +%s to up to %s (max %s each)." % [PlayerData.format_number(n), type_str, PlayerData.format_number(cap)]
+					return "Single-use duplicator: %d× up to %s (max %s each)." % [n, type_str, PlayerData.format_number(cap)]
+		CAT_MATERIAL:
+			if id == "wonderstone":
+				return "Rare crafting material used to power WonderVessels."
+		CAT_CROP:
+			var cdef := PlayerData.get_crop_def(id)
+			if not cdef.is_empty():
+				return "Harvested garden crop (base value: %s coins)." % PlayerData.format_number(int(cdef.get("base_price", 0)))
+		CAT_SEED:
+			var g = _garden()
+			var pt := _plant_type_from_name(id)
+			if g != null and pt >= 0 and pt < g.PLANT_DEFS.size():
+				var secs := int(g.PLANT_DEFS[pt].get("harvest_time", 0))
+				return "Plant in the Garden. Grows in %s." % _format_duration(secs)
+			return "Plant in the Garden."
+		CAT_SAPLING:
+			var tdef := _tree_def_for_id(id)
+			if bool(tdef.get("is_conifer", false)):
+				return "Plantable Orchard tree. Drops Presents."
+			if not tdef.is_empty():
+				return "Plantable Orchard tree. Grows %s." % str(tdef.get("fruit_name", "fruit"))
+			return "Plantable Orchard tree."
+		CAT_GEM:
+			return "Raw gem from the Mines or Prospectors. Polish in the Workshop or craft into jewelry."
+		CAT_POLISHED:
+			return "Polished gem from the Workshop Saw. Used to craft guild jewelry."
+		CAT_TILE:
+			return "Pho game piece tile."
+		CAT_PRESENT:
+			return "Festive Present from a Christmas Conifer tree. Open for rewards."
+		CAT_HOUSE:
+			if Population.is_valid_house_id(id):
+				return "Adds %d population capacity for Prospectors and Farmers." % Population.HOUSE_POP[int(id) - 1]
+	return ""
+
+
+static func _format_duration(secs: int) -> String:
+	if secs >= 3600:
+		var h := secs / 3600
+		var m := (secs % 3600) / 60
+		return "%dh %dm" % [h, m] if m > 0 else "%dh" % h
+	if secs >= 60:
+		return "%dm" % (secs / 60)
+	return "%ds" % secs
+
+
 ## Resolves a canonical item key to its display Texture2D (icon), centralizing
 ## the per-category sprite lookups the shop screens each did ad-hoc. Returns
 ## null if unavailable (caller should fall back to a placeholder). Safe to call

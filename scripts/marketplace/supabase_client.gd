@@ -265,6 +265,15 @@ func _finish_active(result: Dictionary, reached_server: bool) -> void:
 	if not entry.is_empty():
 		entry["result"] = result
 		entry["done"] = true
+		if not bool(result.get("ok", false)) and has_node("/root/DebugRecorder"):
+			var status := int(result.get("status", 0))
+			var err_msg := str(result.get("error", "Unknown error"))
+			DebugRecorder.record_event(
+				"net",
+				"Supabase %s %s failed (HTTP %d): %s" % [str(entry.get("method", "?")), str(entry.get("path", "?")), status, err_msg],
+				{"status": status},
+				"error" if status >= 500 or status == 0 else "warn"
+			)
 
 	_set_online(reached_server)
 
