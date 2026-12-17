@@ -1758,7 +1758,9 @@ func market_remove_owned(item_key: String, qty: int) -> bool:
 
 ## Adds `qty` of a canonical item-key to local inventory (no coins/XP). Used when
 ## claiming purchased/returned items out of server escrow into the local save.
-func market_add_owned(item_key: String, qty: int) -> bool:
+## Pass defer=true to skip save_data() + data_changed.emit() during bulk
+## operations; call flush_bulk_adds() once when done.
+func market_add_owned(item_key: String, qty: int, defer: bool = false) -> bool:
 	if qty <= 0:
 		return false
 	## Safety net: refuse to add a non-tradeable/unique item (e.g. a second
@@ -1853,8 +1855,9 @@ func market_add_owned(item_key: String, qty: int) -> bool:
 				return false
 		_:
 			return false
-	save_data()
-	data_changed.emit()
+	if not defer:
+		save_data()
+		data_changed.emit()
 	return true
 
 ## Removes `count` tiles of a piece type from the inventory array (no payout).
@@ -2298,9 +2301,8 @@ func remove_fertilizer(bag_id: String, qty: int = 1, defer: bool = false) -> boo
 	fertilizer_bags[bag_id] = get_fertilizer_count(bag_id) - qty
 	if int(fertilizer_bags[bag_id]) <= 0:
 		fertilizer_bags.erase(bag_id)
-	if not defer:
-		save_data()
-		data_changed.emit()
+	save_data()
+	data_changed.emit()
 	return true
 
 ## Coins one bag sells for to the game (before jewelry bonus): 10 per suggested
@@ -2760,242 +2762,7 @@ func craft_sticks(batches: int = 1) -> int:
 
 
 ## ── Cheat Codes ─────────────────────────────────────────────────
-## Registry of cheat codes. Each entry maps a code string to a Callable reward.
-## Add new codes here to extend the system.
-var _CHEAT_CODES: Dictionary = {
-	"SlothLovesFreeStuff": func(): add_diamond_ring(),
-	## One-time fix for the old 1–10%/hr Steady Learner runaway: removes 10T XP.
-	"SlothXpRollback": func(): _rollback_xp(10_000_000_000_000),
-	## ── Jewelry grants: one of each produced ring/necklace ─────────────
-	## For testing the equip bonuses + Guild Fronts without crafting them.
-	"SlothsGoldRing":      func(): _grant_jewelry(["gold_ring"]),
-	"SlothsBlueStone":     func(): _grant_jewelry(["blue_stone_necklace"]),
-	"SlothsPinkStone":     func(): _grant_jewelry(["pink_stone_necklace"]),
-	"SlothsVioletRing":    func(): _grant_jewelry(["violet_stone_ring"]),
-	"SlothsBlackPearl":    func(): _grant_jewelry(["black_pearl_necklace"]),
-	"SlothsEmerald":       func(): _grant_jewelry(["emerald_necklace"]),
-	"SlothsRubyRing":      func(): _grant_jewelry(["ruby_ring"]),
-	"SlothsDiamondRing":   func(): _grant_jewelry(["diamond_ring"]),
-	## One of EVERY jewelry item at once.
-	"SlothsJewelryBox":    func(): _grant_jewelry(jewelry_ids()),
-	## Money Gun alpha cheats (server-authoritative; fire-and-forget async).
-	##   SlothPrintsMoney  — grants the Money Gun (skips the 500B coin cost).
-	##   SlothMakeItRain   — grants 10 Benjamins (secret-gated grant RPC).
-	"SlothPrintsMoney": func(): _cheat_grant_money_gun(),
-	"SlothMakeItRain": func(): _cheat_grant_benjamins(10),
-	"SlothsStarterPack": func(): _grant_starter_pack(),
-	"SlothsFatStacks": func(): _grant_cash(1000000),
-	"SlothsMassiveGiveaway": func(): _grant_cash(1000000000),
-	"SlothsFreshStart": func(): sloths_fresh_start(),
-	"SlothsPocketChange": func(): _grant_cash(1400000),
-	"SlothsGoldenAcorn": func(): _grant_cash(2900000),
-	"SlothsLazyLoot": func(): _grant_cash(3100000),
-	"SlothsTreeVault": func(): _grant_cash(4900000),
-	"SlothsHiddenStash": func(): _grant_cash(5700000),
-	"SlothsBranchBonus": func(): _grant_cash(6900000),
-	"SlothsCanopyCash": func(): _grant_cash(7800000),
-	"SlothsJungleJackpot": func(): _grant_cash(8900000),
-	"SlothsRainforestRiches": func(): _grant_cash(9100000),
-	"SlothsNapTimeNestEgg": func(): _grant_cash(10500000),
-	"SlothsSlowBurnBounty": func(): _grant_cash(11800000),
-	"SlothsMossyMoney": func(): _grant_cash(12900000),
-	"SlothsChilledCoins": func(): _grant_cash(13500000),
-	"SlothsHangoutHoard": func(): _grant_cash(14800000),
-	"SlothsComfyCapital": func(): _grant_cash(15900000),
-	"SlothsTreehouseTreasures": func(): _grant_cash(16400000),
-	"SlothsBarkBounty": func(): _grant_cash(17800000),
-	"SlothsSnoozeFund": func(): _grant_cash(18900000),
-	"SlothsPillowPayout": func(): _grant_cash(19500000),
-	"SlothsDreamDollars": func(): _grant_cash(20800000),
-	"SlothsHammockHeist": func(): _grant_cash(21900000),
-	"SlothsSnackStash": func(): _grant_cash(22400000),
-	"SlothsMellowMillions": func(): _grant_cash(23900000),
-	"SlothsYawnYield": func(): _grant_cash(24100000),
-	"SlothsRestingRichness": func(): _grant_cash(25900000),
-	"SlothsCozyCoins": func(): _grant_cash(26800000),
-	"SlothsSnuggleStash": func(): _grant_cash(27500000),
-	"SlothsLethargicLoot": func(): _grant_cash(28900000),
-	"SlothsSleepySurprise": func(): _grant_cash(29100000),
-	"SlothsPeacefulPayout": func(): _grant_cash(30500000),
-	"SlothsTranquilTreasures": func(): _grant_cash(31900000),
-	"SlothsQuietQuarters": func(): _grant_cash(32800000),
-	"SlothsCalmCapital": func(): _grant_cash(33900000),
-	"SlothsGentleGold": func(): _grant_cash(34100000),
-	"SlothsSoftStack": func(): _grant_cash(35800000),
-	"SlothsSereneSavings": func(): _grant_cash(36900000),
-	"SlothsEasyEarnings": func(): _grant_cash(37500000),
-	"SlothsPlacidVault": func(): _grant_cash(38900000),
-	"SlothsUntroubledTreasure": func(): _grant_cash(39100000),
-	"SlothsStaticStash": func(): _grant_cash(40800000),
-	"SlothsSedentarySupply": func(): _grant_cash(41900000),
-	"SlothsMotionlessMoney": func(): _grant_cash(42500000),
-	"SlothsPassivePayout": func(): _grant_cash(43900000),
-	"SlothsInertInheritance": func(): _grant_cash(44100000),
-	"SlothsDormantDollars": func(): _grant_cash(45800000),
-	"SlothsLatentLoot": func(): _grant_cash(46900000),
-	"SlothsStagnantStacks": func(): _grant_cash(47500000),
-	"SlothsIdleIncome": func(): _grant_cash(48900000),
-	"SlothsStillnessStash": func(): _grant_cash(49100000),
-	"SlothsHeavyHandout": func(): _grant_cash(50800000),
-	"SlothsGiantGrant": func(): _grant_cash(51900000),
-	"SlothsMassiveMoney": func(): _grant_cash(52500000),
-	"SlothsColossalCoins": func(): _grant_cash(53900000),
-	"SlothsHugeHoard": func(): _grant_cash(54100000),
-	"SlothsEnormousEarnings": func(): _grant_cash(55800000),
-	"SlothsGiganticGold": func(): _grant_cash(56900000),
-	"SlothsTremendousTreasures": func(): _grant_cash(57500000),
-	"SlothsMonumentalMillions": func(): _grant_cash(58900000),
-	"SlothsMammothMoney": func(): _grant_cash(59100000),
-	"SlothsImmenseIncome": func(): _grant_cash(60800000),
-	"SlothsVastVault": func(): _grant_cash(61900000),
-	"SlothsBroadBounty": func(): _grant_cash(62500000),
-	"SlothsExpansiveEstate": func(): _grant_cash(63900000),
-	"SlothsGrandGain": func(): _grant_cash(64100000),
-	"SlothsMajorMillions": func(): _grant_cash(65800000),
-	"SlothsPrimePayout": func(): _grant_cash(66900000),
-	"SlothsSupremeStash": func(): _grant_cash(67500000),
-	"SlothsUltimateYield": func(): _grant_cash(68900000),
-	"SlothsInfiniteIncome": func(): _grant_cash(69100000),
-	"SlothsLimitlessLoot": func(): _grant_cash(70800000),
-	"SlothsBoundlessBounty": func(): _grant_cash(71900000),
-	"SlothsUnendingEarnings": func(): _grant_cash(72500000),
-	"SlothsCoutureCapital": func(): _grant_cash(73900000),
-	"SlothsRoyalRiches": func(): _grant_cash(74100000),
-	"SlothsKingpinKitties": func(): _grant_cash(75800000),
-	"SlothsEmperorEstate": func(): _grant_cash(76900000),
-	"SlothsDynastyDollars": func(): _grant_cash(77500000),
-	"SlothsSovereignSupply": func(): _grant_cash(78900000),
-	"SlothsMonarchMoney": func(): _grant_cash(79100000),
-	"SlothsRegalRiches": func(): _grant_cash(80800000),
-	"SlothsImperialIncome": func(): _grant_cash(81900000),
-	"SlothsNobleNestEgg": func(): _grant_cash(82500000),
-	"SlothsAristocratAssets": func(): _grant_cash(83900000),
-	"SlothsEliteEarnings": func(): _grant_cash(84100000),
-	"SlothsPrestigePayout": func(): _grant_cash(85800000),
-	"SlothsOpulentOffer": func(): _grant_cash(86900000),
-	"SlothsLuxuriousLoot": func(): _grant_cash(87500000),
-	"SlothsGrandioseGold": func(): _grant_cash(88900000),
-	"SlothsSumptuousSavings": func(): _grant_cash(89100000),
-	"SlothsLavishLoot": func(): _grant_cash(90800000),
-	"SlothsBountifulBank": func(): _grant_cash(91900000),
-	"SlothsPlentifulPayout": func(): _grant_cash(92500000),
-	"SlothsAbundantAssets": func(): _grant_cash(93900000),
-	"SlothsCopiousCapital": func(): _grant_cash(94100000),
-	"SlothsProfusePayout": func(): _grant_cash(95800000),
-	"SlothsOverflowingOption": func(): _grant_cash(96900000),
-	"SlothsRichRewards": func(): _grant_cash(975000000),
-	"SlothsBillionaireBounty": func(): _grant_cash(989000000),
-	## ── Seed cheat codes ──────────────────────────────────────
-	"BeanBunch": func(): _grant_seeds(0, 256),
-	"PickleBarrel": func(): _grant_seeds(1, 256),
-	"PepperStash": func(): _grant_seeds(2, 256),
-	"SquashTheComp": func(): _grant_seeds(3, 256),
-	"GrapesOfWrath": func(): _grant_seeds(4, 256),
-	"SunflowerPower": func(): _grant_seeds(5, 256),
-	"CauliflowerCloud": func(): _grant_seeds(6, 256),
-	"PineappleExpress": func(): _grant_seeds(7, 256),
-	"WatermelonWave": func(): _grant_seeds(8, 256),
-	## ── Orchard Sapling cheat codes ───────────────────────────
-	"PlumGrove": func(): _grant_saplings(0, 10),
-	"LemonGrove": func(): _grant_saplings(1, 10),
-	"AppleGrove": func(): _grant_saplings(2, 10),
-	"BananaGrove": func(): _grant_saplings(3, 10),
-	"CoconutGrove": func(): _grant_saplings(4, 10),
-	"OrchardOverload": func(): _grant_all_saplings(10),
-	"SlothsOrchardPack": func(): _grant_all_saplings(10),
-	## ── Resource cheat codes (wood, sticks, ores, bars) ───────
-	## Each grants 10 of a single resource item (with the chest popup).
-	"TimberHaul": func(): _grant_items(["wood"], 10),
-	"StickBundle": func(): _grant_items(["stick"], 10),
-	"IronVein": func(): _grant_items(["iron_ore"], 10),
-	"IronStack": func(): _grant_items(["iron_bar"], 10),
-	"CopperVein": func(): _grant_items(["copper_ore"], 10),
-	"CopperStack": func(): _grant_items(["copper_ingot"], 10),
-	"GoldStack": func(): _grant_items(["gold_ingot"], 10),
-	## ── Resource pack codes ───────────────────────────────────
-	## Grant 10 of each ore, each bar, or everything.
-	"SlothsOrePack": func(): _grant_items(["iron_ore", "copper_ore"], 10),
-	"SlothsBarPack": func(): _grant_items(["iron_bar", "copper_ingot", "gold_ingot"], 10),
-	"SlothsResourcePack": func(): _grant_items(["wood", "stick", "iron_ore", "iron_bar", "copper_ore", "copper_ingot", "gold_ingot"], 10),
-	## ── Alpha seeding cheats: 10,000,000 of a single bar/ingot ─────────
-	## For stocking the base account to list on the market. Repeatable (see
-	## REPEATABLE_CODES) so you can stack them for even larger stockpiles.
-	"SlothsIronMountain":   func(): _grant_items(["iron_bar"], 10_000_000),
-	"SlothsCopperMountain": func(): _grant_items(["copper_ingot"], 10_000_000),
-	## ── Debug: marketplace backend connectivity test ─────────────
-	## Pings Supabase and shows the result as a notification banner.
-	"SlothPingMarket": func(): _debug_ping_marketplace(),
-	## Registers (or re-fetches) this device's marketplace account. Shows the
-	## one-time recovery-code popup if a brand-new account is created.
-	"SlothRegisterMarket": func(): _debug_register_marketplace(),
-	## Test listing flow: lists 1 Iron Bar at 100 tokens (grant some with
-	## "IronStack" first). Deducts locally only if the server accepts.
-	"SlothListTest": func(): _debug_list_test(),
-	## Admin override: the NEXT online name change skips the 50M coin cost.
-	## Then open the online market and use "✏ Change Name".
-	"FreeNameChange": func(): _grant_free_name_change(),
-	## Test/QA: pops a random Valentine's Valor message banner (to check the
-	## long-message scrolling notification). Repeatable.
-	"SlothValentine": func(): _debug_valentine_message(),
-	## Grants 1 present of this save's assigned variant (repeatable for testing).
-	"SlothPresent": func(): add_present(1),
-	## Test/QA: REPLACES the orchard with a full, ~6-month-old one: every tree
-	## type in equal numbers, remainder as Christmas Conifers. Repeatable.
-	"SlothsAgedOrchard": func(): _cheat_generate_aged_orchard(),
-	## ── Business fill codes (Test/QA, ONE-TIME use each) ────────────
-	## Each grants 50,000 of one item the shop accepts — exactly the Level 1
-	## threshold — so depositing them UNLOCKS the shop without maxing it.
-	"SlothsFlowerFill":     func(): _cheat_fill_shop("flower", "crop:sunflower"),
-	"SlothsFarmerFill":     func(): _cheat_fill_shop("farmer", "crop:beans"),
-	"SlothsSmoothieFill":   func(): _cheat_fill_shop("smoothie", "fruit:plum"),
-	"SlothsLemonaidFill":   func(): _cheat_fill_shop("lemonaid", "fruit:lemon"),
-	"SlothsSeedFill":       func(): _cheat_fill_shop("seed", ItemKeyRegistry.seed_key(0)),
-	"SlothsMinersFill":     func(): _cheat_fill_shop("miners", "tool:shovel"),
-	"SlothsJewelersFill":   func(): _cheat_fill_shop("jewelers", "polished:blue_stone"),
-	"SlothsLuckyFill":      func(): _cheat_fill_shop("lucky", "polished:emerald"),
-	"SlothsBlackPearlFill": func(): _cheat_fill_shop("blackpearl", "polished:black_pearl"),
-	"SlothsValentineFill":  func(): _cheat_fill_shop("valentine", "polished:pink_stone"),
-	"SlothsCarpenterFill":  func(): _cheat_fill_shop("carpenter", "resource:wood"),
-	"SlothsCarlFill":       func(): _cheat_fill_shop("carl", "resource:iron_bar"),
-	"SlothsBankFill":       func(): _cheat_fill_shop("bank", "resource:gold_ingot"),
-	## Test/QA: grants the exact XP from the start of level 14 to the start of
-	## level 25 (raw — not boosted by Scholar/jewelry). Repeatable.
-	"SlothsXp14to25": func(): _cheat_grant_level_span_xp(14, 25),
-	## Test/QA: +5 Lucky Play Tokens. Server-side and ADMIN-ONLY (migration 115),
-	## so it only works on the prize-manager account. Repeatable.
-	"SlothsPlayTokens": func(): _cheat_grant_play_tokens(5),
-	## ── Recipes / WonderStone / WonderVessels (testing) ───────────────
-	## Each recipe code grants 10 of that recipe. "SlothsRecipeBox" grants 10
-	## of EVERY recipe at once. All repeatable (see REPEATABLE_CODES).
-	"SlothsGrapeJuice":   func(): _grant_recipes(["sparkling_grape_juice"], 10),
-	"SlothsTrailMix":     func(): _grant_recipes(["sun_dried_trail_mix"], 10),
-	"SlothsMelonSalad":   func(): _grant_recipes(["summer_melon_salad"], 10),
-	"SlothsStuffedPeppers": func(): _grant_recipes(["stuffed_roasted_peppers"], 10),
-	"SlothsPlumJam":      func(): _grant_recipes(["spicy_plum_jam"], 10),
-	"SlothsSquashSoup":   func(): _grant_recipes(["roasted_cauliflower_and_squash_soup"], 10),
-	"SlothsAppleGlaze":   func(): _grant_recipes(["smoked_apple_glaze"], 10),
-	"SlothsFruitMash":    func(): _grant_recipes(["tropical_oat_and_fruit_mash"], 10),
-	"SlothsCoconutWater": func(): _grant_recipes(["coconut_water_hydration"], 10),
-	"SlothsBananaCrisp":  func(): _grant_recipes(["sweet_banana_crisp"], 10),
-	"SlothsMelonLemonade": func(): _grant_recipes(["citrus_melon_lemonade"], 10),
-	"SlothsVeggieBowl":   func(): _grant_recipes(["curried_veggie_bowl"], 10),
-	"SlothsPhoBowl":      func(): _grant_recipes(["spiced_pho_noodle_bowl"], 10),
-	"SlothsRecipeBox":    func(): _grant_recipes(recipe_ids(), 10),
-	## WonderStones — grant 20 (one Lv10-chest's worth) per use.
-	"SlothsWonderStones": func(): _grant_wonderstone(20),
-	## WonderVessels — one of a given tier. "SlothsVesselSet" grants one of each.
-	"SlothsVessel1":  func(): _grant_vessel(1),
-	"SlothsVessel2":  func(): _grant_vessel(2),
-	"SlothsVessel3":  func(): _grant_vessel(3),
-	"SlothsVessel4":  func(): _grant_vessel(4),
-	"SlothsVessel5":  func(): _grant_vessel(5),
-	"SlothsVessel6":  func(): _grant_vessel(6),
-	"SlothsVessel7":  func(): _grant_vessel(7),
-	"SlothsVessel8":  func(): _grant_vessel(8),
-	"SlothsVessel9":  func(): _grant_vessel(9),
-	"SlothsVessel10": func(): _grant_vessel(10),
-	"SlothsVesselSet": func(): _grant_vessel_set(),
-}
+## Cheat code definitions and redemption live in `CheatCodes` (scripts/cheat_codes.gd).
 
 
 ## Debug helper: lists 1 "resource:iron_bar" at 100 tokens to exercise the
@@ -3101,37 +2868,27 @@ func _run_marketplace_ping() -> void:
 
 ## Tracks which codes have been redeemed (persisted in save file).
 var redeemed_codes: Array[String] = []
+## Server promo codes entered while offline, flushed automatically on reconnect.
+var pending_promo_codes: Array[String] = []
 
 ## Lifetime coins granted via SlothsCashStash (persisted). Cap is 25,000,000.
 const CASH_STASH_LIFETIME_CAP: int = 25_000_000
 var cash_stash_lifetime_granted: int = 0
 
 
-## Attempts to redeem a cheat code. Returns a message string.
-## Empty string means success; non-empty means error.
-## Debug/utility codes that can be entered repeatedly. They are NOT recorded in
-## redeemed_codes and never persist, so they work unlimited times on any device
-## (handy for testing where the save file isn't reachable, e.g. Android).
-const REPEATABLE_CODES: Array[String] = ["SlothPingMarket", "SlothRegisterMarket", "SlothListTest", "FreeNameChange", "SlothValentine", "SlothPresent", "SlothPrintsMoney", "SlothMakeItRain", "SlothsIronMountain", "SlothsCopperMountain", "SlothsGoldRing", "SlothsBlueStone", "SlothsPinkStone", "SlothsVioletRing", "SlothsBlackPearl", "SlothsEmerald", "SlothsRubyRing", "SlothsDiamondRing", "SlothsJewelryBox", "SlothsAgedOrchard", "SlothsXp14to25", "SlothsPlayTokens"]
-## (Business fill codes — Sloths*Fill — are intentionally NOT repeatable:
-## each can be redeemed once per save.)
+const _CheatCodes := preload("res://scripts/cheat_codes.gd")
 
+## Attempts to redeem a cheat code. Returns "" on success, or an error string.
 func redeem_code(code: String) -> String:
-	if not _CHEAT_CODES.has(code):
-		return "Invalid code."
-	## Repeatable debug codes bypass the one-time redemption tracking entirely.
-	if code in REPEATABLE_CODES:
-		var repeat_fn: Callable = _CHEAT_CODES[code]
-		repeat_fn.call()
-		return ""
-	if code in redeemed_codes:
-		return "Code already redeemed."
-	# Execute the reward
-	var reward_fn: Callable = _CHEAT_CODES[code]
-	reward_fn.call()
-	redeemed_codes.append(code)
-	save_data()
-	return ""
+	return _CheatCodes.redeem(self, code)
+
+## Attempts local redemption first, then falls back to Supabase promo codes.
+## Returns {"ok": bool, "message": String}.
+func redeem_code_async(code: String) -> Dictionary:
+	return await _CheatCodes.redeem_async(self, code)
+
+func _flush_pending_promo_codes() -> void:
+	await _CheatCodes.flush_pending(self)
 func sloths_fresh_start() -> String:
 	redeemed_codes = [] as Array[String]
 	save_data()
@@ -3214,6 +2971,13 @@ func _grant_jewelry(item_ids: Array, qty_each: int = 1) -> void:
 	if get_node_or_null("/root/GameNotification") != null:
 		var label := names[0] if names.size() == 1 else "%d jewelry items" % names.size()
 		GameNotification.show_message("Jewelry granted", "Added %s — equip from Inventory → Jewelry." % label)
+
+
+## Grants `qty` standard shovels and shows a notification banner.
+func _grant_shovels(qty: int) -> void:
+	add_tool(ToolType.SHOVEL, qty)
+	if get_node_or_null("/root/GameNotification") != null:
+		GameNotification.show_message("Shovels granted", "Added %s shovels!" % format_number(qty))
 
 
 ## Cheat: grants `qty_each` of each recipe id into the recipes store. Reports via
@@ -4127,6 +3891,15 @@ func _ready() -> void:
 	shop_timer.timeout.connect(_check_shop_pool_refresh)
 	add_child(shop_timer)
 
+	## Flush any queued offline promo codes on startup and whenever we reconnect.
+	var supa: Node = get_node_or_null("/root/SupabaseClient")
+	if supa != null and supa.has_signal("online_status_changed"):
+		supa.online_status_changed.connect(func(online: bool):
+			if online:
+				_flush_pending_promo_codes()
+		)
+	call_deferred("_flush_pending_promo_codes")
+
 	var tool_timer := Timer.new()
 	tool_timer.wait_time = 60.0
 	tool_timer.autostart = true
@@ -4257,6 +4030,7 @@ func save_data() -> void:
 
 	## Save redeemed cheat codes
 	config.set_value("cheats", "redeemed_codes", redeemed_codes)
+	config.set_value("cheats", "pending_promo_codes", pending_promo_codes)
 	config.set_value("cheats", "cash_stash_lifetime_granted", cash_stash_lifetime_granted)
 
 	## Save guild membership (cached; server is authoritative)
@@ -4656,6 +4430,12 @@ func load_data() -> void:
 				redeemed_codes.append(code)
 	else:
 		redeemed_codes.clear()
+	var loaded_pending = config.get_value("cheats", "pending_promo_codes", [])
+	pending_promo_codes.clear()
+	if loaded_pending is Array:
+		for code in loaded_pending:
+			if code is String:
+				pending_promo_codes.append(code)
 	cash_stash_lifetime_granted = int(config.get_value("cheats", "cash_stash_lifetime_granted", 0))
 
 	## Load prospectors
@@ -6163,6 +5943,7 @@ func reset() -> void:
 	fruits.clear()
 	crops.clear()
 	redeemed_codes.clear()
+	pending_promo_codes.clear()
 	inventory.clear()
 	gemstones.clear()
 	tutorial_completed = false

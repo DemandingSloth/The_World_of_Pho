@@ -3,6 +3,8 @@ extends RefCounted
 ## Relocated settings popup: name change, account restore, hotbar customization,
 ## notification preferences, cheat codes, save backup/restore, and progress wipe.
 
+const _PromoAdminModal := preload("res://scripts/ui/promo_admin_modal.gd")
+
 
 static func show_popup(host: Node) -> void:
 	var vbox_settings := VBoxContainer.new()
@@ -149,6 +151,17 @@ static func show_popup(host: Node) -> void:
 	redeem_btn.custom_minimum_size.y = 36
 	vbox_settings.add_child(redeem_btn)
 
+	## Admin-only Cheat Code Manager (shown only when Supabase confirms game_admins).
+	var admin_cheats_btn := Button.new()
+	admin_cheats_btn.text = "🛠 Manage Cheat Codes"
+	admin_cheats_btn.add_theme_font_size_override("font_size", 12)
+	admin_cheats_btn.custom_minimum_size.y = 34
+	admin_cheats_btn.visible = _PromoAdminModal.is_cached_admin(host)
+	admin_cheats_btn.pressed.connect(func(): _PromoAdminModal.open(host))
+	vbox_settings.add_child(admin_cheats_btn)
+	if not admin_cheats_btn.visible:
+		_reveal_if_promo_admin(host, admin_cheats_btn)
+
 	redeem_btn.pressed.connect(func():
 		var code := cheat_input.text.strip_edges()
 		if code == "SlothsCashStash":
@@ -158,13 +171,20 @@ static func show_popup(host: Node) -> void:
 				return
 			_show_cash_stash_popup(host, cheat_input, cheat_msg)
 			return
-		var result := PlayerData.redeem_code(code)
-		if result == "":
-			cheat_msg.text = "✅ Code redeemed!"
-			cheat_msg.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+		redeem_btn.disabled = true
+		cheat_msg.text = "Checking code…"
+		cheat_msg.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+		var result: Dictionary = await PlayerData.redeem_code_async(code)
+		if not is_instance_valid(redeem_btn):
+			return
+		redeem_btn.disabled = false
+		if bool(result.get("ok", false)):
+			cheat_msg.text = str(result.get("message", "✅ Code redeemed!"))
+			var msg_color := Color(0.95, 0.85, 0.45) if bool(result.get("queued", false)) else Color(0.3, 1.0, 0.3)
+			cheat_msg.add_theme_color_override("font_color", msg_color)
 			cheat_input.text = ""
 		else:
-			cheat_msg.text = result
+			cheat_msg.text = str(result.get("message", "Invalid code."))
 			cheat_msg.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	)
 
@@ -609,3 +629,9 @@ static func _parse_shorthand_number(text: String) -> int:
 		return -1
 	var value := int(numeric.to_float() * multiplier)
 	return value
+
+
+static func _reveal_if_promo_admin(host: Node, btn: Button) -> void:
+	var is_admin: bool = await _PromoAdminModal.is_current_user_admin(host)
+	if is_admin and is_instance_valid(btn):
+		btn.visible = true
