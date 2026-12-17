@@ -43,12 +43,17 @@ var _tools_sort_dropdown: OptionButton = null
 var _items_sort_dropdown: OptionButton = null
 var _gems_sort_dropdown: OptionButton = null
 var _seeds_list_gen: int = 0
+var _tools_list_gen: int = 0
 var _items_list_gen: int = 0
 var _gems_list_gen: int = 0
+const VALID_TABS := ["tiles", "seeds", "tools", "items", "gems"]
 var _active_tab: String = "tiles"
 var _dirty_tabs: Dictionary = {}
 var _refresh_queued: bool = false
 var _opening_presents: bool = false
+var _pending_scroll: Dictionary = {}  ## ScrollContainer -> int
+var _scroll_tokens: Dictionary = {}   ## ScrollContainer -> int
+var _row_card_style: StyleBoxFlat = null
 
 ## Quantity sentinel + options for the Items-tab Craft action (matches the
 ## Marketplace: 1 / 5 / 10 / 25 / Max). "Max" crafts as many as materials allow.
@@ -89,6 +94,36 @@ func _add_category_header(grid: Control, text: String) -> void:
 	header.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	grid.add_child(header)
+
+
+func _get_row_card_style() -> StyleBoxFlat:
+	if _row_card_style == null:
+		_row_card_style = StyleBoxFlat.new()
+		_row_card_style.bg_color = Color(0.14, 0.14, 0.2, 0.65)
+		_row_card_style.corner_radius_top_left = 4
+		_row_card_style.corner_radius_top_right = 4
+		_row_card_style.corner_radius_bottom_left = 4
+		_row_card_style.corner_radius_bottom_right = 4
+		_row_card_style.border_width_left = 1
+		_row_card_style.border_width_right = 1
+		_row_card_style.border_width_top = 1
+		_row_card_style.border_width_bottom = 1
+		_row_card_style.border_color = Color(0.26, 0.26, 0.36, 0.5)
+		_row_card_style.content_margin_left = 8
+		_row_card_style.content_margin_right = 8
+		_row_card_style.content_margin_top = 6
+		_row_card_style.content_margin_bottom = 6
+	return _row_card_style
+
+
+## Wraps an inventory list row in a subtle card PanelContainer for scannability.
+func _wrap_row_card(row: Control) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _get_row_card_style())
+	card.add_child(row)
+	return card
 
 
 ## Attaches a crisp, inset TextureRect icon inside an inventory icon button.
@@ -263,10 +298,20 @@ func enter(params: Dictionary = {}) -> void:
 	PlayerData.data_changed.connect(_refresh_display)
 	Garden.garden_updated.connect(_refresh_display)
 
+	# Restore persisted shared sort mode and last active tab
+	var shared_sort: int = PlayerData.get_market_pref("inv_sort", SortMode.NAME)
+	_sort_mode_seeds = shared_sort
+	_sort_mode_tools = shared_sort
+	_sort_mode_items = shared_sort
+	_sort_mode_gems = shared_sort
+
+	var tab_idx: int = PlayerData.get_market_pref("inv_last_tab", 0)
+	var initial_tab: String = VALID_TABS[tab_idx] if (tab_idx >= 0 and tab_idx < VALID_TABS.size()) else "tiles"
+
 	# Initial display
-	_active_tab = "tiles"
+	_active_tab = initial_tab
 	_do_refresh_display()
-	_show_tab("tiles")
+	_show_tab(initial_tab)
 
 
 func exit() -> void:
@@ -331,13 +376,64 @@ func _do_refresh_display() -> void:
 		seeds_txt = "%d / %d" % [Garden.get_total_seeds_and_saplings(), Garden.MAX_SEED_STORAGE]
 	else:
 		seeds_txt = str(Garden.get_total_seeds_and_saplings())
-	summary_label.text = "Pho Tiles: %d / %d  |  Seeds/Saplings: %s  |  Coins: %s" % [
-		PlayerData.get_inventory_size(), PlayerData.MAX_INVENTORY,
+	var inv_size := PlayerData.get_inventory_size()
+	var is_tiles_full := inv_size >= PlayerData.MAX_INVENTORY
+	var full_tag := " (FULL)" if is_tiles_full else ""
+	summary_label.text = "Pho Tiles: %d / %d%s  |  Seeds/Saplings: %s  |  Coins: %s" % [
+		inv_size, PlayerData.MAX_INVENTORY, full_tag,
 		seeds_txt, PlayerData.format_number(PlayerData.coins)]
+	if is_tiles_full:
+		summary_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+	else:
+		summary_label.remove_theme_color_override("font_color")
 
 	for t in ["tiles", "seeds", "tools", "items", "gems"]:
 		_dirty_tabs[t] = true
 	_rebuild_tab(_active_tab)
+
+
+func _capture_scroll(grid: Control) -> Array:
+	if grid == null or not is_instance_valid(grid):
+		return [null, 0]
+	var scroll := grid.get_parent() as ScrollContainer
+	if scroll == null:
+		return [null, 0]
+	if not _pending_scroll.has(scroll):
+		_pending_scroll[scroll] = scroll.scroll_vertical
+	var token: int = int(_scroll_tokens.get(scroll, 0)) + 1
+	_scroll_tokens[scroll] = token
+	return [scroll, token]
+
+
+func _restore_scroll(scroll_state: Array) -> void:
+	var scroll := scroll_state[0] as ScrollContainer
+	var token: int = int(scroll_state[1])
+	if scroll == null or not is_instance_valid(scroll):
+		return
+	if int(_scroll_tokens.get(scroll, 0)) != token:
+		return
+	if not _pending_scroll.has(scroll):
+		return
+	var target: int = int(_pending_scroll[scroll])
+	if target <= 0 or not is_inside_tree():
+		_pending_scroll.erase(scroll)
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not is_inside_tree():
+		return
+	if int(_scroll_tokens.get(scroll, 0)) != token:
+		return
+	_pending_scroll.erase(scroll)
+	scroll.scroll_vertical = target
+
+
+func _swap_grid_children(grid: Control, staging: Control) -> void:
+	for child in grid.get_children():
+		child.queue_free()
+	for child in staging.get_children():
+		staging.remove_child(child)
+		grid.add_child(child)
+	staging.queue_free()
 
 
 func _rebuild_tab(tab_name: String) -> void:
@@ -357,6 +453,9 @@ func _rebuild_tab(tab_name: String) -> void:
 
 func _show_tab(tab_name: String) -> void:
 	_active_tab = tab_name
+	var tab_idx := VALID_TABS.find(tab_name)
+	if tab_idx >= 0:
+		PlayerData.set_market_pref("inv_last_tab", tab_idx)
 	tiles_scroll.visible = (tab_name == "tiles")
 	seeds_scroll.visible = (tab_name == "seeds")
 	tools_scroll.visible = (tab_name == "tools")
@@ -386,16 +485,20 @@ func _rebuild_tiles_grid() -> void:
 
 
 func _rebuild_seeds_list() -> void:
-	for child in seeds_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(seeds_grid)
 
 	_seeds_list_gen += 1
 	var gen := _seeds_list_gen
 
+	## Build into an off-tree staging container so seeds_grid keeps its existing
+	## rows (and height) during async icon awaits instead of collapsing
+	## seeds_scroll.scroll_vertical to 0 mid-rebuild.
+	var staging := VBoxContainer.new()
+
 	## Sort row (Name / Cost / Owned).
 	var sort_parts := _make_sort_row("Cost", _sort_mode_seeds, _on_seeds_sort_changed)
 	_seeds_sort_dropdown = sort_parts[1]
-	seeds_grid.add_child(sort_parts[0])
+	staging.add_child(sort_parts[0])
 
 	## Sorted list of seed indices per the selected mode.
 	var seed_indices: Array = []
@@ -417,11 +520,13 @@ func _rebuild_seeds_list() -> void:
 		if _seed_batch % 10 == 0:
 			await get_tree().process_frame
 			if gen != _seeds_list_gen or not is_instance_valid(seeds_grid):
+				staging.queue_free()
 				return
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		# Seed sprite (first frame of the strip)
 		var icon_btn := Button.new()
@@ -433,6 +538,7 @@ func _rebuild_seeds_list() -> void:
 		if gen != _seeds_list_gen or not is_instance_valid(seeds_grid):
 			row.queue_free()
 			icon_btn.queue_free()
+			staging.queue_free()
 			return
 		if tex:
 			var frame_w: float = tex.get_width() / 4.0
@@ -455,7 +561,7 @@ func _rebuild_seeds_list() -> void:
 		info.add_child(count_lbl)
 		row.add_child(info)
 
-		seeds_grid.add_child(row)
+		staging.add_child(_wrap_row_card(row))
 
 	## Tree Saplings section (Orchard), separated by a divider like Marketplace.
 	if get_node_or_null("/root/Orchard") != null:
@@ -466,8 +572,8 @@ func _rebuild_seeds_list() -> void:
 		if not sapling_indices.is_empty():
 			has_any = true
 			var sep := HSeparator.new()
-			seeds_grid.add_child(sep)
-			_add_category_header(seeds_grid, "Tree Saplings")
+			staging.add_child(sep)
+			_add_category_header(staging, "Tree Saplings")
 
 			_apply_sort(sapling_indices, _sort_mode_seeds,
 				func(idx): return str(Orchard.TREE_DEFS[idx].get("fruit_name", "")),
@@ -480,6 +586,7 @@ func _rebuild_seeds_list() -> void:
 
 				var t_row := HBoxContainer.new()
 				t_row.add_theme_constant_override("separation", 10)
+				t_row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 				var t_icon := Button.new()
 				t_icon.custom_minimum_size = Vector2(42, 42)
@@ -501,24 +608,32 @@ func _rebuild_seeds_list() -> void:
 				t_info.add_child(t_count)
 				t_row.add_child(t_info)
 
-				seeds_grid.add_child(t_row)
+				staging.add_child(_wrap_row_card(t_row))
 
 	if not has_any:
 		var empty_lbl := Label.new()
 		empty_lbl.text = "No seeds or saplings. Buy some at the Marketplace!"
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		seeds_grid.add_child(empty_lbl)
+		staging.add_child(empty_lbl)
+
+	_swap_grid_children(seeds_grid, staging)
+	_fit_labels_to_width(seeds_grid)
+	_restore_scroll(scroll_state)
 
 
 func _rebuild_tools_list() -> void:
-	for child in tools_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(tools_grid)
+
+	_tools_list_gen += 1
+	var gen := _tools_list_gen
+
+	var staging := VBoxContainer.new()
 
 	## Sort row (Name / Cost / Owned).
 	var sort_parts := _make_sort_row("Cost", _sort_mode_tools, _on_tools_sort_changed)
 	_tools_sort_dropdown = sort_parts[1]
-	tools_grid.add_child(sort_parts[0])
+	staging.add_child(sort_parts[0])
 
 	var tool_defs: Array = PlayerData.TOOL_DEFS.duplicate()
 	_apply_sort(tool_defs, _sort_mode_tools,
@@ -537,9 +652,13 @@ func _rebuild_tools_list() -> void:
 		_tool_batch += 1
 		if _tool_batch % 10 == 0:
 			await get_tree().process_frame
+			if gen != _tools_list_gen or not is_instance_valid(tools_grid):
+				staging.queue_free()
+				return
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		# Tool sprite
 		var icon_btn := Button.new()
@@ -547,6 +666,11 @@ func _rebuild_tools_list() -> void:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(def.get("sprite", "")) as Texture2D
+		if gen != _tools_list_gen or not is_instance_valid(tools_grid):
+			row.queue_free()
+			icon_btn.queue_free()
+			staging.queue_free()
+			return
 		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
@@ -575,7 +699,7 @@ func _rebuild_tools_list() -> void:
 			info.add_child(perm_lbl)
 		row.add_child(info)
 
-		tools_grid.add_child(row)
+		staging.add_child(_wrap_row_card(row))
 
 	## Bronze / Silver / Gold tools (Tool Forge) — best tier first.
 	for ttid in TieredTools.TIERED_TOOL_IDS:
@@ -586,6 +710,7 @@ func _rebuild_tools_list() -> void:
 			has_any = true
 			var trow := HBoxContainer.new()
 			trow.add_theme_constant_override("separation", 10)
+			trow.mouse_filter = Control.MOUSE_FILTER_PASS
 			var ticon := Button.new()
 			ticon.custom_minimum_size = Vector2(48, 48)
 			ticon.focus_mode = Control.FOCUS_NONE
@@ -611,7 +736,7 @@ func _rebuild_tools_list() -> void:
 			tcount.add_theme_font_size_override("font_size", 11)
 			tinfo.add_child(tcount)
 			trow.add_child(tinfo)
-			tools_grid.add_child(trow)
+			staging.add_child(_wrap_row_card(trow))
 
 	## Deep Mine Excavator — a permanent tool owned via DeepMine (not the tools
 	## dict), so it isn't covered by the TOOL_DEFS loop above. Show it as owned.
@@ -619,6 +744,7 @@ func _rebuild_tools_list() -> void:
 		has_any = true
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -648,64 +774,76 @@ func _rebuild_tools_list() -> void:
 		info.add_child(perm_lbl)
 		row.add_child(info)
 
-		tools_grid.add_child(row)
+		staging.add_child(_wrap_row_card(row))
 
 	if not has_any:
 		var empty_lbl := Label.new()
 		empty_lbl.text = "No tools. Buy some at the Marketplace!"
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tools_grid.add_child(empty_lbl)
+		staging.add_child(empty_lbl)
+
+	_swap_grid_children(tools_grid, staging)
+	_fit_labels_to_width(tools_grid)
+	_restore_scroll(scroll_state)
 
 
 func _rebuild_items_list() -> void:
-	for child in items_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(items_grid)
 
 	_items_list_gen += 1
 	var gen := _items_list_gen
+
+	## Build into an off-tree staging container so items_grid keeps its existing
+	## rows (and height) during async icon awaits instead of collapsing
+	## items_scroll.scroll_vertical to 0 mid-rebuild.
+	var staging := VBoxContainer.new()
 
 	## Quantity selector (used by the Wood → Sticks Craft action). Preserve the
 	## prior selection across rebuilds.
 	var prev_qty_id := PlayerData.get_market_pref("qty_inventory", 1)
 	var qty_parts := _make_qty_row(prev_qty_id)
 	_items_qty_dropdown = qty_parts[1]
-	items_grid.add_child(qty_parts[0])
+	staging.add_child(qty_parts[0])
 
 	## Sort row (Name / Value / Owned), applied within each category below.
 	var sort_parts := _make_sort_row("Value", _sort_mode_items, _on_items_sort_changed)
 	_items_sort_dropdown = sort_parts[1]
-	items_grid.add_child(sort_parts[0])
+	staging.add_child(sort_parts[0])
 
 	## Render categories in a fixed order, each with a header shown only when the
 	## category has owned items. Sorting applies WITHIN each category. Matches the
 	## Marketplace Items tab for consistency.
 	var has_any := false
-	if await _render_crops_section():
+	if await _render_crops_section(staging):
 		has_any = true
 	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
 		return
-	if await _render_fruit_section():
+	if await _render_fruit_section(staging):
 		has_any = true
 	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
 		return
-	if await _render_resources_section():
+	if await _render_resources_section(staging):
 		has_any = true
 	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
 		return
-	if _render_presents_section():
+	if _render_presents_section(staging):
 		has_any = true
 	## Jewelry (incl. Diamond Rings) now lives on the Jewelry screen (💍 button),
 	## where it can be equipped and sold.
-	if await _render_recipes_section():
+	if await _render_recipes_section(staging):
 		has_any = true
 	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
 		return
-	if _render_wonder_section():
+	if _render_wonder_section(staging):
 		has_any = true
-	if _render_fertilizer_section():
+	if _render_fertilizer_section(staging):
 		has_any = true
-	if _render_bouquet_section():
+	if _render_bouquet_section(staging):
 		has_any = true
 
 	if not has_any:
@@ -713,10 +851,12 @@ func _rebuild_items_list() -> void:
 		empty_lbl.text = "No special items owned"
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		items_grid.add_child(empty_lbl)
+		staging.add_child(empty_lbl)
 
+	_swap_grid_children(items_grid, staging)
 	## Keep the tab inside the screen width (see _fit_labels_to_width).
 	_fit_labels_to_width(items_grid)
+	_restore_scroll(scroll_state)
 
 
 ## The Items tab lives in a ScrollContainer with horizontal scrolling disabled,
@@ -744,7 +884,7 @@ func _fit_labels_to_width(node: Node) -> void:
 ## Wearable jewelry the player owns (rings/necklaces/misc — includes the Diamond
 ## Ring). Excludes horseshoes (slot "horse") and food recipes. View-only here —
 ## sell at the Marketplace, equip from the Jewelry screen. Returns true if any.
-func _render_jewelry_section() -> bool:
+func _render_jewelry_section(target_grid: Control = items_grid) -> bool:
 	var rendered := false
 	for jid in PlayerData.jewelry_ids():
 		var def := PlayerData.get_jewelry_def(jid)
@@ -754,11 +894,12 @@ func _render_jewelry_section() -> bool:
 		if count <= 0:
 			continue
 		if not rendered:
-			_add_category_header(items_grid, "Jewelry")
+			_add_category_header(target_grid, "Jewelry")
 			rendered = true
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -798,12 +939,12 @@ func _render_jewelry_section() -> bool:
 			info.add_child(eq_lbl)
 
 		row.add_child(info)
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
 ## Orchard fruit, sorted by the selected mode. Returns true if any shown.
-func _render_fruit_section() -> bool:
+func _render_fruit_section(target_grid: Control = items_grid) -> bool:
 	var fruit_defs: Array = []
 	for fi in range(1, PlayerData.ITEM_DEFS.size()):
 		fruit_defs.append(PlayerData.ITEM_DEFS[fi])
@@ -821,10 +962,11 @@ func _render_fruit_section() -> bool:
 			if _fruit_batch % 10 == 0:
 				await get_tree().process_frame
 			if not rendered:
-				_add_category_header(items_grid, "Fruit")
+				_add_category_header(target_grid, "Fruit")
 				rendered = true
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
+			row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 			var icon_btn := Button.new()
 			icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -858,12 +1000,12 @@ func _render_fruit_section() -> bool:
 			info.add_child(count_lbl)
 
 			row.add_child(info)
-			items_grid.add_child(row)
+			target_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
 ## Resource items (wood, sticks, ores, bars, ingots). Returns true if any shown.
-func _render_resources_section() -> bool:
+func _render_resources_section(target_grid: Control = items_grid) -> bool:
 	var resource_defs: Array = PlayerData.RESOURCE_DEFS.duplicate()
 	_apply_sort(resource_defs, _sort_mode_items,
 		func(d): return str(d.get("name", "")),
@@ -880,10 +1022,11 @@ func _render_resources_section() -> bool:
 		if _res_batch % 10 == 0:
 			await get_tree().process_frame
 		if not rendered:
-			_add_category_header(items_grid, "Ores & Ingots")
+			_add_category_header(target_grid, "Ores & Ingots")
 			rendered = true
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -917,10 +1060,10 @@ func _render_resources_section() -> bool:
 
 		row.add_child(info)
 
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 		## Wood can be crafted into sticks right here, with its own qty picker.
 		if r_id == "wood":
-			items_grid.add_child(_make_stick_craft_row())
+			target_grid.add_child(_make_stick_craft_row())
 	return rendered
 
 
@@ -938,17 +1081,18 @@ func _on_craft_sticks() -> void:
 ## Presents (Christmas Conifer output). Only owned variants are shown. Each has a
 ## "Use" button that opens N presents (via the Qty selector), granting a random
 ## item per present. Returns true if any shown.
-func _render_presents_section() -> bool:
+func _render_presents_section(target_grid: Control = items_grid) -> bool:
 	var rendered := false
 	for v in range(PlayerData.PRESENT_COUNT):
 		var count: int = PlayerData.get_present_count(v)
 		if count <= 0:
 			continue
 		if not rendered:
-			_add_category_header(items_grid, "Presents")
+			_add_category_header(target_grid, "Presents")
 			rendered = true
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -989,7 +1133,7 @@ func _render_presents_section() -> bool:
 		use_btn.pressed.connect(_on_use_present.bind(v))
 		row.add_child(use_btn)
 
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -1086,7 +1230,7 @@ func _consume_presents(variant: int, qty: int = 1, defer: bool = false) -> void:
 
 
 ## Harvested crops (garden output). View-only here — sell at the Marketplace.
-func _render_crops_section() -> bool:
+func _render_crops_section(target_grid: Control = items_grid) -> bool:
 	var crop_defs: Array = PlayerData.CROP_DEFS.duplicate()
 	_apply_sort(crop_defs, _sort_mode_items,
 		func(d): return str(d.get("name", "")),
@@ -1099,10 +1243,11 @@ func _render_crops_section() -> bool:
 		if c_count <= 0:
 			continue
 		if not rendered:
-			_add_category_header(items_grid, "Crops")
+			_add_category_header(target_grid, "Crops")
 			rendered = true
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -1129,26 +1274,27 @@ func _render_crops_section() -> bool:
 		info.add_child(count_lbl)
 
 		row.add_child(info)
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
 ## Food recipes (gardening-guild crafted). Each owned recipe shows its boost +
 ## a "Use" button that activates the timed/counted boost. Returns true if any
 ## rendered.
-func _render_recipes_section() -> bool:
+func _render_recipes_section(target_grid: Control = items_grid) -> bool:
 	var rendered := false
 	for rid in PlayerData.owned_recipe_ids():
 		var count := PlayerData.get_recipe_count(rid)
 		if count <= 0:
 			continue
 		if not rendered:
-			_add_category_header(items_grid, "Food Recipes")
+			_add_category_header(target_grid, "Food Recipes")
 			rendered = true
 		var def := PlayerData.get_recipe_def(rid)
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -1191,7 +1337,7 @@ func _render_recipes_section() -> bool:
 		use_btn.pressed.connect(_on_use_recipe.bind(rid))
 		row.add_child(use_btn)
 
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -1215,7 +1361,7 @@ func _on_use_recipe(rid: String) -> void:
 ## shown (the craft row is always shown when the player owns ≥1 WonderStone).
 
 
-func _render_wonder_section() -> bool:
+func _render_wonder_section(target_grid: Control = items_grid) -> bool:
 	var ws_count := PlayerData.get_wonderstone_count()
 	var owned_vessels: Array = []
 	for tier in range(1, PlayerData.WONDERVESSEL_DEFS.size() + 1):
@@ -1232,12 +1378,13 @@ func _render_wonder_section() -> bool:
 	if ws_count <= 0 and owned_vessels.is_empty() and not any_affordable:
 		return false
 
-	_add_category_header(items_grid, "WonderStones & WonderVessels")
+	_add_category_header(target_grid, "WonderStones & WonderVessels")
 
 	## WonderStone row (view-only — sold at the Marketplace).
 	if ws_count > 0:
 		var ws_row := HBoxContainer.new()
 		ws_row.add_theme_constant_override("separation", 10)
+		ws_row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var ws_icon := Button.new()
 		ws_icon.custom_minimum_size = Vector2(48, 48)
@@ -1266,29 +1413,30 @@ func _render_wonder_section() -> bool:
 		ws_cl.modulate = Color(1.0, 0.9, 0.5)
 		ws_info.add_child(ws_cl)
 		ws_row.add_child(ws_info)
-		items_grid.add_child(ws_row)
+		target_grid.add_child(_wrap_row_card(ws_row))
 
 	## Owned vessel rows, each with a "Use" button.
 	for tier in owned_vessels:
-		items_grid.add_child(_make_vessel_row(tier))
+		target_grid.add_child(_make_vessel_row(tier))
 
 	## Craft row — tier dropdown (affordable only) + qty SpinBox + Craft button.
-	items_grid.add_child(_make_vessel_craft_row())
+	target_grid.add_child(_make_vessel_craft_row())
 	return true
 
 
 ## ── Items tab: Fertilizer bags (Seed Shop extra) ─────────────────
 ## View-only rows; bags are used from the Garden / Orchard 🧪 Fertilizer menu
 ## and traded on the Online Marketplace.
-func _render_fertilizer_section() -> bool:
+func _render_fertilizer_section(target_grid: Control = items_grid) -> bool:
 	var ids := PlayerData.owned_fertilizer_ids()
 	if ids.is_empty():
 		return false
-	_add_category_header(items_grid, "Fertilizer")
+	_add_category_header(target_grid, "Fertilizer")
 	for id in ids:
 		var p := FertilizerData.parse_id(id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
@@ -1315,14 +1463,14 @@ func _render_fertilizer_section() -> bool:
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
 		row.add_child(info)
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return true
 
 
 ## ── Items tab: Vases & Bouquets (Flower Shop extra) ─────────────
 ## View-only rows; bouquets are made / sold from Business Extras → Bouquets
 ## and the Marketplace, vases are bought at the Marketplace.
-func _render_bouquet_section() -> bool:
+func _render_bouquet_section(target_grid: Control = items_grid) -> bool:
 	var rows: Array = []   ## [texture, name, desc, count]
 	for t in range(1, Bouquets.MAX_VASE + 1):
 		var vc := Bouquets.vase_count(t)
@@ -1335,10 +1483,11 @@ func _render_bouquet_section() -> bool:
 				PlayerData.format_coins(Bouquets.sell_value(id))], Bouquets.count(id)])
 	if rows.is_empty():
 		return false
-	_add_category_header(items_grid, "Vases & Bouquets")
+	_add_category_header(target_grid, "Vases & Bouquets")
 	for r in rows:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
@@ -1363,7 +1512,7 @@ func _render_bouquet_section() -> bool:
 		count_lbl.modulate = Color(1.0, 0.9, 0.5)
 		info.add_child(count_lbl)
 		row.add_child(info)
-		items_grid.add_child(row)
+		target_grid.add_child(_wrap_row_card(row))
 	return true
 
 
@@ -1372,6 +1521,7 @@ func _make_vessel_row(tier: int) -> Control:
 	var def := PlayerData.get_vessel_def(tier)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var icon_btn := Button.new()
 	icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -1406,7 +1556,7 @@ func _make_vessel_row(tier: int) -> Control:
 	use_btn.custom_minimum_size = Vector2(64, 48)
 	use_btn.pressed.connect(_open_vessel_use_dialog.bind(tier))
 	row.add_child(use_btn)
-	return row
+	return _wrap_row_card(row)
 
 
 ## Human-readable summary of a vessel tier's duplication effect.
@@ -1802,63 +1952,74 @@ func _toast(title: String, body: String) -> void:
 ## ── Private: Button handlers ─────────────────────────────────────
 
 
+func _set_shared_sort_mode(mode: int) -> void:
+	_sort_mode_seeds = mode
+	_sort_mode_tools = mode
+	_sort_mode_items = mode
+	_sort_mode_gems = mode
+	PlayerData.set_market_pref("inv_sort", mode)
+	for t in ["seeds", "tools", "items", "gems"]:
+		_dirty_tabs[t] = true
+
+
 ## Sort-change handlers read the selected SortMode id from the tab's dropdown.
 func _on_seeds_sort_changed(_index: int) -> void:
 	if _seeds_sort_dropdown != null and is_instance_valid(_seeds_sort_dropdown):
-		_sort_mode_seeds = _seeds_sort_dropdown.get_selected_id()
+		_set_shared_sort_mode(_seeds_sort_dropdown.get_selected_id())
+	_dirty_tabs["seeds"] = false
 	_rebuild_seeds_list()
 
 
 func _on_tools_sort_changed(_index: int) -> void:
 	if _tools_sort_dropdown != null and is_instance_valid(_tools_sort_dropdown):
-		_sort_mode_tools = _tools_sort_dropdown.get_selected_id()
+		_set_shared_sort_mode(_tools_sort_dropdown.get_selected_id())
+	_dirty_tabs["tools"] = false
 	_rebuild_tools_list()
 
 
 func _on_items_sort_changed(_index: int) -> void:
 	if _items_sort_dropdown != null and is_instance_valid(_items_sort_dropdown):
-		_sort_mode_items = _items_sort_dropdown.get_selected_id()
+		_set_shared_sort_mode(_items_sort_dropdown.get_selected_id())
+	_dirty_tabs["items"] = false
 	_rebuild_items_list()
 
 
 func _on_gems_sort_changed(_index: int) -> void:
 	if _gems_sort_dropdown != null and is_instance_valid(_gems_sort_dropdown):
-		_sort_mode_gems = _gems_sort_dropdown.get_selected_id()
+		_set_shared_sort_mode(_gems_sort_dropdown.get_selected_id())
+	_dirty_tabs["gems"] = false
 	_rebuild_gems_list()
 
 
-## Builds a row of feature-shortcut buttons (Money Gun, Jewelry) under the tab
-## bar, so they're reachable regardless of the active tab. Built dynamically to
-## avoid editing the inventory scene. Idempotent (guards against re-adding).
+## Adds compact icon-pill feature shortcuts (Money Gun, Jewelry) into TopRow
+## before BackBtn so they stay reachable without taking an extra vertical row.
+## Idempotent (guards against re-adding).
 func _build_feature_buttons() -> void:
-	if vbox.get_node_or_null("FeatureRow") != null:
+	if top_row.get_node_or_null("MoneyGunBtn") != null:
 		return
-	var row := HBoxContainer.new()
-	row.name = "FeatureRow"
-	row.add_theme_constant_override("separation", 8)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var gun_btn := Button.new()
 	gun_btn.name = "MoneyGunBtn"
-	gun_btn.text = "💵 Money Gun"
-	gun_btn.add_theme_font_size_override("font_size", 12)
-	gun_btn.custom_minimum_size = Vector2(0, 36)
-	gun_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gun_btn.text = "💵"
+	gun_btn.tooltip_text = "Money Gun"
+	gun_btn.add_theme_font_size_override("font_size", 15)
+	gun_btn.custom_minimum_size = Vector2(42, 40)
+	gun_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gun_btn.pressed.connect(func(): _get_navigator().navigate_to("money_gun"))
-	row.add_child(gun_btn)
+	top_row.add_child(gun_btn)
 
 	var jewelry_btn := Button.new()
 	jewelry_btn.name = "JewelryBtn"
-	jewelry_btn.text = "💍 Jewelry"
-	jewelry_btn.add_theme_font_size_override("font_size", 12)
-	jewelry_btn.custom_minimum_size = Vector2(0, 36)
-	jewelry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jewelry_btn.text = "💍"
+	jewelry_btn.tooltip_text = "Jewelry"
+	jewelry_btn.add_theme_font_size_override("font_size", 15)
+	jewelry_btn.custom_minimum_size = Vector2(42, 40)
+	jewelry_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	jewelry_btn.pressed.connect(func(): _get_navigator().navigate_to("equipment"))
-	row.add_child(jewelry_btn)
+	top_row.add_child(jewelry_btn)
 
-	# Place the row directly under the tab bar.
-	vbox.add_child(row)
-	vbox.move_child(row, tab_bar.get_index() + 1)
+	# Keep BackBtn on the far right.
+	top_row.move_child(back_btn, top_row.get_child_count() - 1)
 
 
 func _on_back_pressed() -> void:
@@ -1889,16 +2050,17 @@ func _on_tab_gems() -> void:
 
 
 func _rebuild_gems_list() -> void:
-	for child in gems_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(gems_grid)
 
 	_gems_list_gen += 1
 	var gen := _gems_list_gen
 
+	var staging := VBoxContainer.new()
+
 	## Sort row (Name / Value / Owned).
 	var sort_parts := _make_sort_row("Value", _sort_mode_gems, _on_gems_sort_changed)
 	_gems_sort_dropdown = sort_parts[1]
-	gems_grid.add_child(sort_parts[0])
+	staging.add_child(sort_parts[0])
 
 	# Count UNCUT gemstones by type from compact dictionary.
 	var gem_counts: Dictionary = {}  # gem_type -> { "count": int, "value": int }
@@ -1923,7 +2085,9 @@ func _rebuild_gems_list() -> void:
 		empty_lbl.text = "No gemstones. Try gold panning!"
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		gems_grid.add_child(empty_lbl)
+		staging.add_child(empty_lbl)
+		_swap_grid_children(gems_grid, staging)
+		_restore_scroll(scroll_state)
 		return
 
 	## Display each UNCUT gem type (view only — sell at marketplace), sorted.
@@ -1934,18 +2098,18 @@ func _rebuild_gems_list() -> void:
 		func(gt): return int(gem_counts[gt]["count"]))
 	for gem_type in gem_types:
 		var data: Dictionary = gem_counts[gem_type]
-		_add_gem_row(gem_type, int(data["count"]), int(data["value"]), false, gen)
+		_add_gem_row(staging, gem_type, int(data["count"]), int(data["value"]), false, gen)
 
 	## Polished gems section (same row style, sorted the same way).
 	if not polished_counts.is_empty():
 		var sep := HSeparator.new()
-		gems_grid.add_child(sep)
+		staging.add_child(sep)
 		var polished_header := Label.new()
 		polished_header.text = "✨ Polished Gems (10× value)"
 		polished_header.add_theme_font_size_override("font_size", 12)
 		polished_header.add_theme_color_override("font_color", Color(0.8, 0.95, 1.0))
 		polished_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		gems_grid.add_child(polished_header)
+		staging.add_child(polished_header)
 
 		var polished_types: Array = polished_counts.keys()
 		_apply_sort(polished_types, _sort_mode_gems,
@@ -1953,17 +2117,22 @@ func _rebuild_gems_list() -> void:
 			func(gt): return PlayerData.get_polished_gem_value(gt),
 			func(gt): return int(polished_counts[gt]))
 		for gem_type in polished_types:
-			_add_gem_row(gem_type, int(polished_counts[gem_type]),
+			_add_gem_row(staging, gem_type, int(polished_counts[gem_type]),
 				PlayerData.get_polished_gem_value(gem_type), true, gen)
 
+	_swap_grid_children(gems_grid, staging)
+	_fit_labels_to_width(gems_grid)
+	_restore_scroll(scroll_state)
 
-## Builds one view-only gem row (uncut or polished) in the gems grid. `polished`
+
+## Builds one view-only gem row (uncut or polished) in `target_grid`. `polished`
 ## selects the polished sprite + name prefix.
 ## Adds the row synchronously before awaiting the icon texture so section
 ## dividers and sort order stay intact even when icons load asynchronously.
-func _add_gem_row(gem_type: String, count: int, value: int, polished: bool, gen: int) -> void:
+func _add_gem_row(target_grid: Control, gem_type: String, count: int, value: int, polished: bool, gen: int) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Gem icon (polished gems use the "_polished" sprite variant).
 	var icon_btn := Button.new()
@@ -1988,7 +2157,7 @@ func _add_gem_row(gem_type: String, count: int, value: int, polished: bool, gen:
 	info.add_child(detail_lbl)
 	row.add_child(info)
 
-	gems_grid.add_child(row)
+	target_grid.add_child(_wrap_row_card(row))
 
 	var sprite_name := ("%s_polished" % gem_type) if polished else gem_type
 	var tex := await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D

@@ -17,6 +17,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 6.0
+offset_right = -8.0
+offset_bottom = -6.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 8
@@ -51,38 +55,49 @@ theme_override_constants/separation = 4
 
 [node name="TabTilesBtn" type="Button" parent="VBox/TabBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(80, 48)
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "Pho Tiles"
+clip_text = true
 theme_override_font_sizes/font_size = 13
 
 [node name="TabSeedsBtn" type="Button" parent="VBox/TabBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(80, 48)
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "Seeds"
+clip_text = true
 theme_override_font_sizes/font_size = 13
 
 [node name="TabToolsBtn" type="Button" parent="VBox/TabBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(80, 48)
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "Tools"
+clip_text = true
 theme_override_font_sizes/font_size = 13
 
 [node name="TabItemsBtn" type="Button" parent="VBox/TabBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(80, 48)
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "Items"
+clip_text = true
 theme_override_font_sizes/font_size = 13
 
 [node name="TabGemsBtn" type="Button" parent="VBox/TabBar"]
 layout_mode = 2
-custom_minimum_size = Vector2(80, 48)
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "Gems"
+clip_text = true
 theme_override_font_sizes/font_size = 13
 
 [node name="TilesScroll" type="ScrollContainer" parent="VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+scroll_deadzone = 16
 
 [node name="InvGrid" type="GridContainer" parent="VBox/TilesScroll"]
 layout_mode = 2
@@ -94,37 +109,45 @@ visible = false
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+scroll_deadzone = 16
 
 [node name="SeedsGrid" type="VBoxContainer" parent="VBox/SeedsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="ToolsScroll" type="ScrollContainer" parent="VBox"]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+scroll_deadzone = 16
 
 [node name="ToolsGrid" type="VBoxContainer" parent="VBox/ToolsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="ItemsScroll" type="ScrollContainer" parent="VBox"]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+scroll_deadzone = 16
 
 [node name="ItemsGrid" type="VBoxContainer" parent="VBox/ItemsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="GemsScroll" type="ScrollContainer" parent="VBox"]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+scroll_deadzone = 16
 
 [node name="GemsGrid" type="VBoxContainer" parent="VBox/GemsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 6

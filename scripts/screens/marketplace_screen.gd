@@ -70,13 +70,16 @@ var _items_sort_dropdown: OptionButton = null
 var _gems_sort_dropdown: OptionButton = null
 var _current_tab: String = "tiles"
 var _refresh_timer: Timer = null
+var _row_card_style: StyleBoxFlat = null
+var _sort_label: Label = null
 
 
 func enter(params: Dictionary = {}) -> void:
-	## Restore persisted per-tab sort selections (qty dropdowns restore at build).
-	_sort_mode_seeds = PlayerData.get_market_pref("sort_seeds", SortMode.COST)
-	_sort_mode_items = PlayerData.get_market_pref("sort_items", SortMode.COST)
-	_sort_mode_gems = PlayerData.get_market_pref("sort_gems", SortMode.COST)
+	## Restore persisted shared sort selection (qty dropdowns restore at build).
+	var shared_sort: int = PlayerData.get_market_pref("market_sort", SortMode.COST)
+	_sort_mode_seeds = shared_sort
+	_sort_mode_items = SortMode.COST if shared_sort == SortMode.STOCK else shared_sort
+	_sort_mode_gems = SortMode.COST if shared_sort == SortMode.STOCK else shared_sort
 
 	# Refresh shop pools before display
 	PlayerData._check_shop_pool_refresh()
@@ -244,14 +247,17 @@ func _build_ui() -> void:
 	content.add_child(_actions_row)
 	_update_refresh_btn()
 
-	# Transient purchase/sale/error feedback banner (fixed height avoids layout shift)
+	# Transient purchase/sale/error feedback banner overlaid without taking layout space
 	_feedback_label = Label.new()
 	_feedback_label.name = "FeedbackLabel"
-	_feedback_label.custom_minimum_size.y = 18
+	_feedback_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_feedback_label.offset_top = -76
+	_feedback_label.offset_bottom = -56
 	_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_feedback_label.add_theme_font_size_override("font_size", 11)
+	_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feedback_label.modulate.a = 0.0
-	content.add_child(_feedback_label)
+	add_child(_feedback_label)
 
 	# Tab bar — fill the full width and let the 5 tabs share it equally so the
 	# rightmost ("Gems") never clips off-screen on narrow devices.
@@ -321,7 +327,7 @@ func _build_ui() -> void:
 
 	content.add_child(_tab_bar)
 
-	# Qty/Sort row for tiles
+	# Unified Qty/Sort row above Confirm before selling so switching tabs never jumps.
 	var qty_row := HBoxContainer.new()
 	qty_row.name = "QtyRow"
 	qty_row.add_theme_constant_override("separation", 8)
@@ -329,18 +335,9 @@ func _build_ui() -> void:
 	qty_label.text = "   Qty:"
 	qty_label.add_theme_font_size_override("font_size", 12)
 	qty_row.add_child(qty_label)
-	_qty_dropdown = OptionButton.new()
-	_qty_dropdown.add_item("1", 1)
-	_qty_dropdown.add_item("5", 5)
-	_qty_dropdown.add_item("10", 10)
-	_qty_dropdown.add_item("25", 25)
-	_qty_dropdown.add_item("Max", QTY_MAX)  ## sentinel: buy as many as possible
-	_qty_dropdown.add_theme_font_size_override("font_size", 12)
-	## Restore + persist the tiles/tools buy-qty selection.
-	_select_by_id(_qty_dropdown, PlayerData.get_market_pref("qty_tiles", 1))
-	_qty_dropdown.item_selected.connect(func(_i):
-		PlayerData.set_market_pref("qty_tiles", _qty_dropdown.get_selected_id())
-		## Update Buy/Sell button totals in-place when possible.
+
+	_qty_dropdown = _make_qty_dropdown("market_qty", func(_i):
+		_sync_qty_dropdowns(_qty_dropdown.get_selected_id())
 		if _current_tab in ["tiles", "tools"]:
 			if not _refresh_tab_in_place(_current_tab):
 				if _current_tab == "tiles":
@@ -348,21 +345,44 @@ func _build_ui() -> void:
 				else:
 					_rebuild_tool_shop())
 	qty_row.add_child(_qty_dropdown)
-	var sort_label := Label.new()
-	sort_label.text = "  Sort:"
-	sort_label.add_theme_font_size_override("font_size", 12)
-	qty_row.add_child(sort_label)
-	## Shared Qty/Sort row for the tiles and tools tabs (both buy/sell by qty).
-	_sort_dropdown = OptionButton.new()
-	_sort_dropdown.add_item("Name", SortMode.NAME)
-	_sort_dropdown.add_item("Cost", SortMode.COST)
-	_sort_dropdown.add_item("Stock", SortMode.STOCK)
-	_sort_dropdown.add_item("Owned", SortMode.OWNED)
-	_sort_dropdown.add_theme_font_size_override("font_size", 12)
-	## Restore + persist the tiles/tools sort selection.
-	_select_by_id(_sort_dropdown, PlayerData.get_market_pref("sort_tiles", SortMode.COST))
-	_sort_dropdown.item_selected.connect(_on_sort_changed)
+
+	_seed_qty_dropdown = _make_qty_dropdown("market_qty", func(_i):
+		_sync_qty_dropdowns(_seed_qty_dropdown.get_selected_id())
+		if not _refresh_tab_in_place("seeds"):
+			_rebuild_seed_shop())
+	qty_row.add_child(_seed_qty_dropdown)
+
+	_items_qty_dropdown = _make_qty_dropdown("market_qty", func(_i):
+		_sync_qty_dropdowns(_items_qty_dropdown.get_selected_id())
+		if _current_tab == "food":
+			_rebuild_food_tab()
+		else:
+			_rebuild_items_tab())
+	qty_row.add_child(_items_qty_dropdown)
+
+	_gems_qty_dropdown = _make_qty_dropdown("market_qty", func(_i):
+		_sync_qty_dropdowns(_gems_qty_dropdown.get_selected_id())
+		_rebuild_gems_tab())
+	qty_row.add_child(_gems_qty_dropdown)
+
+	_sort_label = Label.new()
+	_sort_label.text = "  Sort:"
+	_sort_label.add_theme_font_size_override("font_size", 12)
+	qty_row.add_child(_sort_label)
+
+	_sort_dropdown = _make_sort_dropdown(true, "Cost",
+		PlayerData.get_market_pref("market_sort", SortMode.COST), _on_sort_changed)
 	qty_row.add_child(_sort_dropdown)
+
+	_seeds_sort_dropdown = _make_sort_dropdown(true, "Cost", _sort_mode_seeds, _on_seeds_sort_changed)
+	qty_row.add_child(_seeds_sort_dropdown)
+
+	_items_sort_dropdown = _make_sort_dropdown(false, "Value", _sort_mode_items, _on_items_sort_changed)
+	qty_row.add_child(_items_sort_dropdown)
+
+	_gems_sort_dropdown = _make_sort_dropdown(false, "Value", _sort_mode_gems, _on_gems_sort_changed)
+	qty_row.add_child(_gems_sort_dropdown)
+
 	content.add_child(qty_row)
 
 	# Confirm-sell toggle (persisted across sessions)
@@ -383,6 +403,7 @@ func _build_ui() -> void:
 	_market_grid = VBoxContainer.new()
 	_market_grid.name = "MarketGrid"
 	_market_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_market_grid.add_theme_constant_override("separation", 6)
 	_tiles_scroll.add_child(_market_grid)
 	content.add_child(_tiles_scroll)
 
@@ -412,35 +433,11 @@ func _build_ui() -> void:
 		_update_seed_storage_btn(seed_storage_btn)
 		_seeds_content.add_child(seed_storage_btn)
 
-	# Seed qty dropdown
-	var seed_qty_row := HBoxContainer.new()
-	seed_qty_row.name = "SeedQtyRow"
-	seed_qty_row.add_theme_constant_override("separation", 8)
-	seed_qty_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var sq_label := Label.new()
-	sq_label.text = "Qty:"
-	sq_label.add_theme_font_size_override("font_size", 12)
-	seed_qty_row.add_child(sq_label)
-	_seed_qty_dropdown = OptionButton.new()
-	_seed_qty_dropdown.add_item("1", 1)
-	_seed_qty_dropdown.add_item("5", 5)
-	_seed_qty_dropdown.add_item("10", 10)
-	_seed_qty_dropdown.add_item("25", 25)
-	_seed_qty_dropdown.add_item("Max", QTY_MAX)  ## sentinel: buy as many as possible
-	_seed_qty_dropdown.add_theme_font_size_override("font_size", 12)
-	## Restore + persist the seed/sapling qty selection.
-	_select_by_id(_seed_qty_dropdown, PlayerData.get_market_pref("qty_seeds", 1))
-	_seed_qty_dropdown.item_selected.connect(func(_i):
-		PlayerData.set_market_pref("qty_seeds", _seed_qty_dropdown.get_selected_id())
-		if not _refresh_tab_in_place("seeds"):
-			_rebuild_seed_shop())
-	seed_qty_row.add_child(_seed_qty_dropdown)
-	_seeds_content.add_child(seed_qty_row)
-
 	var seed_scroll := _make_scroll()
 	var seed_grid := VBoxContainer.new()
 	seed_grid.name = "SeedShopGrid"
 	seed_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_grid.add_theme_constant_override("separation", 6)
 	seed_scroll.add_child(seed_grid)
 	_seeds_content.add_child(seed_scroll)
 	content.add_child(_seeds_content)
@@ -463,6 +460,7 @@ func _build_ui() -> void:
 	var tool_grid := VBoxContainer.new()
 	tool_grid.name = "ToolShopGrid"
 	tool_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tool_grid.add_theme_constant_override("separation", 6)
 	tool_scroll.add_child(tool_grid)
 	_tools_content.add_child(tool_scroll)
 	content.add_child(_tools_content)
@@ -478,6 +476,7 @@ func _build_ui() -> void:
 	var items_grid := VBoxContainer.new()
 	items_grid.name = "ItemsGrid"
 	items_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	items_grid.add_theme_constant_override("separation", 6)
 	items_scroll.add_child(items_grid)
 	_items_content.add_child(items_scroll)
 	content.add_child(_items_content)
@@ -493,6 +492,7 @@ func _build_ui() -> void:
 	var food_grid := VBoxContainer.new()
 	food_grid.name = "FoodGrid"
 	food_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	food_grid.add_theme_constant_override("separation", 6)
 	food_scroll.add_child(food_grid)
 	_food_content.add_child(food_scroll)
 	content.add_child(_food_content)
@@ -508,6 +508,7 @@ func _build_ui() -> void:
 	var gems_grid := VBoxContainer.new()
 	gems_grid.name = "GemsGrid"
 	gems_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gems_grid.add_theme_constant_override("separation", 6)
 	gems_scroll.add_child(gems_grid)
 	_gems_content.add_child(gems_scroll)
 	content.add_child(_gems_content)
@@ -533,18 +534,38 @@ func _show_tab(tab_name: String) -> void:
 	var tab_idx := VALID_TABS.find(tab_name)
 	if tab_idx >= 0:
 		PlayerData.set_market_pref("last_tab", tab_idx)
-	# Toggle visibility
-	var qty_row = _tiles_scroll.get_parent().get_node_or_null("QtyRow")
-	if qty_row:
-		qty_row.visible = (tab_name == "tiles" or tab_name == "tools")
+	# Show the active tab's Qty + Sort dropdowns inside the shared QtyRow
+	var is_tiles_or_tools := (tab_name == "tiles" or tab_name == "tools")
+	var is_items_or_food := (tab_name == "items" or tab_name == "food")
+	if _qty_dropdown:
+		_qty_dropdown.visible = is_tiles_or_tools
+	if _seed_qty_dropdown:
+		_seed_qty_dropdown.visible = (tab_name == "seeds")
+	if _items_qty_dropdown:
+		_items_qty_dropdown.visible = is_items_or_food
+	if _gems_qty_dropdown:
+		_gems_qty_dropdown.visible = (tab_name == "gems")
+	if _sort_label:
+		_sort_label.visible = (tab_name != "food")
+	if _sort_dropdown:
+		_sort_dropdown.visible = is_tiles_or_tools
+	if _seeds_sort_dropdown:
+		_seeds_sort_dropdown.visible = (tab_name == "seeds")
+	if _items_sort_dropdown:
+		_items_sort_dropdown.visible = (tab_name == "items")
+	if _gems_sort_dropdown:
+		_gems_sort_dropdown.visible = (tab_name == "gems")
 	var show_storage := (tab_name == "tiles")
 	var show_refresh := (tab_name != "items" and tab_name != "food")
 	if _storage_btn != null and is_instance_valid(_storage_btn):
 		_storage_btn.visible = show_storage
 	if _refresh_btn != null and is_instance_valid(_refresh_btn):
-		_refresh_btn.visible = show_refresh
+		_refresh_btn.visible = true
+		_refresh_btn.modulate.a = 1.0 if show_refresh else 0.0
+		_refresh_btn.mouse_filter = Control.MOUSE_FILTER_STOP if show_refresh else Control.MOUSE_FILTER_IGNORE
+		_refresh_btn.disabled = (not show_refresh) or (not PlayerData.can_refresh_market())
 	if _actions_row != null and is_instance_valid(_actions_row):
-		_actions_row.visible = show_storage or show_refresh
+		_actions_row.visible = true
 	_tiles_scroll.visible = (tab_name == "tiles")
 	_seeds_content.visible = (tab_name == "seeds")
 	_tools_content.visible = (tab_name == "tools")
@@ -586,6 +607,36 @@ func _make_scroll() -> ScrollContainer:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 16
 	return scroll
+
+
+func _get_row_card_style() -> StyleBoxFlat:
+	if _row_card_style == null:
+		_row_card_style = StyleBoxFlat.new()
+		_row_card_style.bg_color = Color(0.14, 0.14, 0.2, 0.65)
+		_row_card_style.corner_radius_top_left = 4
+		_row_card_style.corner_radius_top_right = 4
+		_row_card_style.corner_radius_bottom_left = 4
+		_row_card_style.corner_radius_bottom_right = 4
+		_row_card_style.border_width_left = 1
+		_row_card_style.border_width_right = 1
+		_row_card_style.border_width_top = 1
+		_row_card_style.border_width_bottom = 1
+		_row_card_style.border_color = Color(0.26, 0.26, 0.36, 0.5)
+		_row_card_style.content_margin_left = 8
+		_row_card_style.content_margin_right = 8
+		_row_card_style.content_margin_top = 6
+		_row_card_style.content_margin_bottom = 6
+	return _row_card_style
+
+
+## Wraps a marketplace list row in a subtle card PanelContainer matching Inventory.
+func _wrap_row_card(row: Control) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _get_row_card_style())
+	card.add_child(row)
+	return card
 
 
 func _show_feedback(msg: String, is_error: bool = false) -> void:
@@ -686,6 +737,19 @@ func _swap_grid_children(grid: Control, staging: Control) -> void:
 		staging.remove_child(child)
 		grid.add_child(child)
 	staging.queue_free()
+	_fit_labels_to_width(grid)
+
+
+## Prevents long one-line labels inside item info columns or section headers from
+## stretching ScrollContainers (which have horizontal scrolling disabled) wider
+## than the screen.
+func _fit_labels_to_width(node: Node) -> void:
+	for child in node.get_children():
+		if child is Label and node is VBoxContainer:
+			var lbl := child as Label
+			if lbl.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fit_labels_to_width(child)
 
 
 func _rebuild_tiles_grid() -> void:
@@ -799,8 +863,8 @@ func _rebuild_tiles_grid() -> void:
 		refresh_row.call()
 		tile_refreshers.append(refresh_row)
 
-		_market_grid.add_child(row)
-		_market_grid.add_child(HSeparator.new())
+		_market_grid.add_child(_wrap_row_card(row))
+	_fit_labels_to_width(_market_grid)
 	_restore_scroll(scroll_state)
 
 
@@ -931,11 +995,6 @@ func _rebuild_seed_shop() -> void:
 	_row_refreshers["seeds"] = []
 	var seed_refreshers: Array = _row_refreshers["seeds"]
 
-	## Sort row (Name / Cost / Stock / Owned), remembered across rebuilds.
-	var seed_sort_parts := _make_sort_row(true, "Cost", _sort_mode_seeds, _on_seeds_sort_changed)
-	_seeds_sort_dropdown = seed_sort_parts[1]
-	staging.add_child(seed_sort_parts[0])
-
 	## Build a sorted list of seed indices per the selected sort mode.
 	## Locked Flower Shop flowers are hidden until the shop reaches their level
 	## (still listed if you already own some of those seeds, so you can sell them).
@@ -1062,7 +1121,7 @@ func _rebuild_seed_shop() -> void:
 		refresh_seed_row.call()
 		seed_refreshers.append(refresh_seed_row)
 
-		staging.add_child(row)
+		staging.add_child(_wrap_row_card(row))
 
 	# Tree Saplings section in Seed Shop
 	if get_node_or_null("/root/Orchard") != null:
@@ -1176,7 +1235,7 @@ func _rebuild_seed_shop() -> void:
 			refresh_sap_row.call()
 			seed_refreshers.append(refresh_sap_row)
 
-			staging.add_child(t_row)
+			staging.add_child(_wrap_row_card(t_row))
 	_swap_grid_children(shop_grid, staging)
 	_restore_scroll(scroll_state)
 
@@ -1494,7 +1553,7 @@ func _rebuild_tool_shop() -> void:
 		refresh_tool_row.call()
 		tool_refreshers.append(refresh_tool_row)
 
-		staging.add_child(row)
+		staging.add_child(_wrap_row_card(row))
 
 	## Bronze / Silver / Gold tools you own (made at the Tool Forge). Sell-only
 	## here; they're made from standard tools at the Miner's Source.
@@ -1557,7 +1616,7 @@ func _add_tiered_tool_rows(tool_grid: Control) -> void:
 			sell_btn.custom_minimum_size = Vector2(60, 48)
 			sell_btn.pressed.connect(_on_sell_tiered_tool.bind(tid, tier))
 			row.add_child(sell_btn)
-			tool_grid.add_child(row)
+			tool_grid.add_child(_wrap_row_card(row))
 
 
 func _on_sell_tiered_tool(tool_id: int, tier: int) -> void:
@@ -1722,7 +1781,7 @@ func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
 	refresh_excavator.call()
 	refreshers.append(refresh_excavator)
 
-	tool_grid.add_child(row)
+	tool_grid.add_child(_wrap_row_card(row))
 
 
 func _on_buy_excavator() -> void:
@@ -1758,23 +1817,6 @@ func _rebuild_items_tab() -> void:
 	var staging := VBoxContainer.new()
 
 	_refresh_coins_label()
-
-	## Shared sell-quantity selector for the whole Items tab (1 / 5 / 10 / 25 /
-	## Max). Rebuilt each time; preserve the prior selection across rebuilds so
-	## selling doesn't reset the chosen amount.
-	var prev_qty_id := PlayerData.get_market_pref("qty_items", 1)
-	var qty_parts := _make_sell_qty_row(prev_qty_id)
-	_items_qty_dropdown = qty_parts[1]
-	_items_qty_dropdown.item_selected.connect(func(_i):
-		PlayerData.set_market_pref("qty_items", _items_qty_dropdown.get_selected_id())
-		## Rebuild so each Sell button's payout reflects the new quantity.
-		_rebuild_items_tab())
-	staging.add_child(qty_parts[0])
-
-	## Sort row (Name / Value / Owned). Applies within each category below.
-	var items_sort_parts := _make_sort_row(false, "Value", _sort_mode_items, _on_items_sort_changed)
-	_items_sort_dropdown = items_sort_parts[1]
-	staging.add_child(items_sort_parts[0])
 
 	## Render categories in a fixed order, each with a header (shown only when the
 	## category has owned items). Sorting applies WITHIN each category.
@@ -1887,7 +1929,7 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 		sell_btn.pressed.connect(_on_sell_jewelry.bind(jid))
 		row.add_child(sell_btn)
 
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -1966,7 +2008,7 @@ func _render_fruit_section(items_grid: Control) -> bool:
 			sell_btn.pressed.connect(_on_sell_fruit.bind(f_id))
 			row.add_child(sell_btn)
 
-			items_grid.add_child(row)
+			items_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -2031,7 +2073,7 @@ func _render_resources_section(items_grid: Control) -> bool:
 		sell_btn.pressed.connect(_on_sell_item.bind(r_id))
 		row.add_child(sell_btn)
 
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 		## Wood also gets its own craft-to-sticks row with a craft qty picker.
 		if r_id == "wood":
 			items_grid.add_child(_make_stick_craft_row())
@@ -2099,7 +2141,7 @@ func _render_crops_section(items_grid: Control) -> bool:
 		sell_btn.pressed.connect(_on_sell_crop.bind(c_id))
 		row.add_child(sell_btn)
 
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -2155,7 +2197,7 @@ func _render_presents_section(items_grid: Control) -> bool:
 		sell_btn.pressed.connect(_on_sell_present.bind(v))
 		row.add_child(sell_btn)
 
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 	return rendered
 
 
@@ -2210,7 +2252,7 @@ func _render_wonder_sell_section(items_grid: Control) -> bool:
 		sell_btn.custom_minimum_size = Vector2(64, 48)
 		sell_btn.pressed.connect(_on_sell_wonderstone)
 		row.add_child(sell_btn)
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 
 	## One row per owned vessel tier.
 	for tier in range(1, PlayerData.WONDERVESSEL_DEFS.size() + 1):
@@ -2243,7 +2285,7 @@ func _render_wonder_sell_section(items_grid: Control) -> bool:
 		sell_btn.custom_minimum_size = Vector2(64, 48)
 		sell_btn.pressed.connect(_on_sell_vessel.bind(tier))
 		row.add_child(sell_btn)
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 
 	return rendered
 
@@ -2284,7 +2326,7 @@ func _render_bouquet_section(items_grid: Control) -> bool:
 		buy_btn.disabled = PlayerData.coins < Bouquets.VASE_PRICES[t]
 		buy_btn.pressed.connect(_on_buy_vase.bind(t))
 		row.add_child(buy_btn)
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 
 	owned_ids.sort_custom(func(a, b): return Bouquets.sell_value(a) > Bouquets.sell_value(b))
 	for id in owned_ids:
@@ -2316,7 +2358,7 @@ func _render_bouquet_section(items_grid: Control) -> bool:
 		sell_btn.custom_minimum_size = Vector2(64, 48)
 		sell_btn.pressed.connect(_on_sell_bouquet.bind(id))
 		row.add_child(sell_btn)
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 	return true
 
 
@@ -2351,7 +2393,7 @@ func _render_fertilizer_section(items_grid: Control) -> bool:
 		sell_btn.custom_minimum_size = Vector2(64, 48)
 		sell_btn.pressed.connect(_on_sell_fertilizer.bind(id))
 		row.add_child(sell_btn)
-		items_grid.add_child(row)
+		items_grid.add_child(_wrap_row_card(row))
 	return true
 
 
@@ -2444,16 +2486,6 @@ func _rebuild_food_tab() -> void:
 
 	_refresh_coins_label()
 
-	## Shared sell-qty selector (reuses the Items-tab preference key so the choice
-	## is consistent across the two sell tabs).
-	var prev_qty_id := PlayerData.get_market_pref("qty_items", 1)
-	var qty_parts := _make_sell_qty_row(prev_qty_id)
-	_items_qty_dropdown = qty_parts[1]
-	_items_qty_dropdown.item_selected.connect(func(_i):
-		PlayerData.set_market_pref("qty_items", _items_qty_dropdown.get_selected_id())
-		_rebuild_food_tab())
-	staging.add_child(qty_parts[0])
-
 	## Active-boosts banner.
 	var active_lines := _active_boost_lines()
 	if not active_lines.is_empty():
@@ -2542,7 +2574,7 @@ func _make_recipe_row(rid: String, count: int) -> Control:
 	sell_btn.pressed.connect(_on_sell_recipe.bind(rid))
 	btns.add_child(sell_btn)
 	row.add_child(btns)
-	return row
+	return _wrap_row_card(row)
 
 
 ## Uses ONE recipe (activates/refreshes its boost), toasts the result, refreshes.
@@ -2638,6 +2670,34 @@ func _select_by_id(dd: OptionButton, id: int) -> void:
 		if dd.get_item_id(i) == id:
 			dd.selected = i
 			return
+
+
+func _make_qty_dropdown(pref_key: String, on_changed: Callable) -> OptionButton:
+	var dd := OptionButton.new()
+	dd.add_item("1", 1)
+	dd.add_item("5", 5)
+	dd.add_item("10", 10)
+	dd.add_item("25", 25)
+	dd.add_item("Max", QTY_MAX)
+	dd.add_theme_font_size_override("font_size", 12)
+	_select_by_id(dd, PlayerData.get_market_pref(pref_key, 1))
+	dd.item_selected.connect(func(idx: int):
+		PlayerData.set_market_pref(pref_key, dd.get_selected_id())
+		on_changed.call(idx))
+	return dd
+
+
+func _make_sort_dropdown(include_stock: bool, cost_label: String, prev_id: int, on_changed: Callable) -> OptionButton:
+	var dd := OptionButton.new()
+	dd.add_item("Name", SortMode.NAME)
+	dd.add_item(cost_label, SortMode.COST)
+	if include_stock:
+		dd.add_item("Stock", SortMode.STOCK)
+	dd.add_item("Owned", SortMode.OWNED)
+	dd.add_theme_font_size_override("font_size", 12)
+	_select_by_id(dd, prev_id)
+	dd.item_selected.connect(on_changed)
+	return dd
 
 
 func _make_sell_qty_row(prev_id: int) -> Array:
@@ -2844,22 +2904,6 @@ func _rebuild_gems_tab() -> void:
 
 	_refresh_coins_label()
 
-	## Shared sell-quantity selector (1 / 5 / 10 / 25 / Max), matching the other
-	## tabs. Preserve the prior selection across rebuilds.
-	var prev_qty_id := PlayerData.get_market_pref("qty_gems", 1)
-	var qty_parts := _make_sell_qty_row(prev_qty_id)
-	_gems_qty_dropdown = qty_parts[1]
-	_gems_qty_dropdown.item_selected.connect(func(_i):
-		PlayerData.set_market_pref("qty_gems", _gems_qty_dropdown.get_selected_id())
-		## Rebuild so each Sell button's payout reflects the new quantity.
-		_rebuild_gems_tab())
-	gems_grid.add_child(qty_parts[0])
-
-	## Sort row (Name / Value / Owned). Applies within each gem section below.
-	var gems_sort_parts := _make_sort_row(false, "Value", _sort_mode_gems, _on_gems_sort_changed)
-	_gems_sort_dropdown = gems_sort_parts[1]
-	gems_grid.add_child(gems_sort_parts[0])
-
 	# Count gemstones by type
 	var gem_counts: Dictionary = {}  # gem_type -> { "count": int, "value": int }
 	for gem_def in PlayerData.PROSPECTOR_GEM_ORDER:
@@ -2917,6 +2961,7 @@ func _rebuild_gems_tab() -> void:
 		for gem_type in polished_types:
 			_add_gem_sell_row(gems_grid, gem_type, polished_counts[gem_type],
 				PlayerData.get_polished_gem_sell_price(gem_type), true, gen)
+	_fit_labels_to_width(gems_grid)
 	_restore_scroll(scroll_state)
 
 
@@ -2970,7 +3015,7 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 		sell_btn.pressed.connect(_on_sell_gem.bind(gem_type))
 	row.add_child(sell_btn)
 
-	gems_grid.add_child(row)
+	gems_grid.add_child(_wrap_row_card(row))
 
 	var sprite_name := "%s_polished" % gem_type if polished else gem_type
 	var tex := await LazyLoader.fetch("res://Assets/GoldPanning/Gemstones/%s.png" % sprite_name) as Texture2D
@@ -3048,7 +3093,7 @@ func _update_refresh_btn() -> void:
 	var limit := PlayerData.get_market_refresh_limit()
 	_refresh_btn.text = "🔄 Restock (%s) %d/%d" % [
 		PlayerData.format_coins(PlayerData.MARKET_REFRESH_COST), remaining, limit]
-	_refresh_btn.disabled = not PlayerData.can_refresh_market()
+	_refresh_btn.disabled = (_current_tab in ["items", "food"]) or (not PlayerData.can_refresh_market())
 
 
 func _update_storage_btn(btn: Button) -> void:
@@ -3206,11 +3251,29 @@ func _on_garden_updated() -> void:
 		_rebuild_seed_shop()
 
 
+func _sync_qty_dropdowns(qty_id: int) -> void:
+	PlayerData.set_market_pref("market_qty", qty_id)
+	for dd in [_qty_dropdown, _seed_qty_dropdown, _items_qty_dropdown, _gems_qty_dropdown]:
+		_select_by_id(dd, qty_id)
+
+
+func _sync_sort_dropdowns(sort_id: int) -> void:
+	PlayerData.set_market_pref("market_sort", sort_id)
+	_sort_mode_seeds = sort_id
+	var sell_sort := SortMode.COST if sort_id == SortMode.STOCK else sort_id
+	_sort_mode_items = sell_sort
+	_sort_mode_gems = sell_sort
+	_select_by_id(_sort_dropdown, sort_id)
+	_select_by_id(_seeds_sort_dropdown, sort_id)
+	_select_by_id(_items_sort_dropdown, sell_sort)
+	_select_by_id(_gems_sort_dropdown, sell_sort)
+
+
 func _on_sort_changed(_index: int) -> void:
 	## The shared Qty/Sort row is used by both the tiles and tools tabs; rebuild
 	## whichever is active so the new sort applies.
 	if _sort_dropdown != null and is_instance_valid(_sort_dropdown):
-		PlayerData.set_market_pref("sort_tiles", _sort_dropdown.get_selected_id())
+		_sync_sort_dropdowns(_sort_dropdown.get_selected_id())
 	if _current_tab == "tools":
 		_rebuild_tool_shop()
 	else:
@@ -3221,22 +3284,19 @@ func _on_sort_changed(_index: int) -> void:
 ## (item_selected passes an index, but get_selected_id returns our stored id).
 func _on_seeds_sort_changed(_index: int) -> void:
 	if _seeds_sort_dropdown != null and is_instance_valid(_seeds_sort_dropdown):
-		_sort_mode_seeds = _seeds_sort_dropdown.get_selected_id()
-		PlayerData.set_market_pref("sort_seeds", _sort_mode_seeds)
+		_sync_sort_dropdowns(_seeds_sort_dropdown.get_selected_id())
 	_rebuild_seed_shop()
 
 
 func _on_items_sort_changed(_index: int) -> void:
 	if _items_sort_dropdown != null and is_instance_valid(_items_sort_dropdown):
-		_sort_mode_items = _items_sort_dropdown.get_selected_id()
-		PlayerData.set_market_pref("sort_items", _sort_mode_items)
+		_sync_sort_dropdowns(_items_sort_dropdown.get_selected_id())
 	_rebuild_items_tab()
 
 
 func _on_gems_sort_changed(_index: int) -> void:
 	if _gems_sort_dropdown != null and is_instance_valid(_gems_sort_dropdown):
-		_sort_mode_gems = _gems_sort_dropdown.get_selected_id()
-		PlayerData.set_market_pref("sort_gems", _sort_mode_gems)
+		_sync_sort_dropdowns(_gems_sort_dropdown.get_selected_id())
 	_rebuild_gems_tab()
 
 
