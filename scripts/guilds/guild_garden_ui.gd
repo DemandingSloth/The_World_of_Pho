@@ -568,11 +568,15 @@ func _on_cell_pressed(row: int, col: int) -> void:
 	if cell.is_empty():
 		## Plant
 		if _selected_seed < 0:
-			_set_status("Select a seed first.", Color(0.9, 0.5, 0.3))
+			var msg := "Select a seed first."
+			_set_status(msg, Color(0.9, 0.5, 0.3))
+			_record_warn("garden_plant", msg, {"row": row, "col": col})
 			return
 		if Garden.get_seed_count(_selected_seed) <= 0:
-			_set_status("You have no more %s seeds." \
-				% GardenData.PLANT_DEFS[_selected_seed].get("name", ""), Color(0.9, 0.4, 0.3))
+			var msg := "You have no more %s seeds." \
+				% GardenData.PLANT_DEFS[_selected_seed].get("name", "")
+			_set_status(msg, Color(0.9, 0.4, 0.3))
+			_record_warn("garden_plant", msg, {"row": row, "col": col, "plant_type": _selected_seed})
 			return
 
 		var plant_type := _selected_seed
@@ -672,6 +676,11 @@ func _set_status(text: String, color: Color = Color.WHITE) -> void:
 		_status_lbl.add_theme_color_override("font_color", color)
 
 
+func _record_warn(op: String, msg: String, data: Dictionary = {}) -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, msg, data, "warn")
+
+
 ## ── Autoplant + Tractor ──────────────────────────────────────────
 
 ## Show/hide and label the autoplant + tractor buttons based on what the
@@ -728,7 +737,9 @@ func _on_autoplant_pressed() -> void:
 	if ap_rows <= 0:
 		return
 	if Garden.get_seed_count(_selected_seed) <= 0:
-		_set_status("You have no more %s seeds." % GardenData.PLANT_DEFS[_selected_seed].get("name", ""), Color(0.9, 0.4, 0.3))
+		var msg := "You have no more %s seeds." % GardenData.PLANT_DEFS[_selected_seed].get("name", "")
+		_set_status(msg, Color(0.9, 0.4, 0.3))
+		_record_warn("garden_autoplant", msg, {"plant_type": _selected_seed})
 		return
 
 	_is_autoplanting = true
@@ -786,7 +797,9 @@ func _on_autoplant_pressed() -> void:
 	if planted_total > 0:
 		_set_status("Auto-planting %d %s…" % [planted_total, def.get("name", "")], Color(0.5, 1.0, 0.5))
 	else:
-		_set_status("Nothing to plant — grid may be full or out of seeds.", Color(0.9, 0.5, 0.3))
+		var msg := "Nothing to plant — grid may be full or out of seeds."
+		_set_status(msg, Color(0.9, 0.5, 0.3))
+		_record_warn("garden_autoplant", msg, {"plant_type": _selected_seed})
 
 	_is_autoplanting = false
 	_refresh_tool_buttons()
@@ -812,7 +825,9 @@ func _tractor_harvest_row(row: int) -> void:
 		if GuildGarden.is_harvestable(row, c) and not GuildGarden.is_cell_pending(row, c):
 			harvestable.append(pos)
 	if harvestable.is_empty():
-		_set_status("No harvestable crops in that row.", Color(0.8, 0.8, 0.8))
+		var msg := "No harvestable crops in that row."
+		_set_status(msg, Color(0.8, 0.8, 0.8))
+		_record_warn("garden_tractor_harvest", msg, {"row": row})
 		return
 	_set_status("🚜 Harvesting row %d… (%d crops)" % [row + 1, harvestable.size()], Color(1.0, 0.85, 0.3))
 	for pos in harvestable:

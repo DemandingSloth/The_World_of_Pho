@@ -113,6 +113,30 @@ func request_json(method: String, path: String, body: Variant = null, extra_head
 	return entry["result"]
 
 
+## Performs a Supabase RPC POST call (`/rest/v1/rpc/<fn>`), checks
+## `is_configured()` and `data.has("error")`, and logs unconfigured states and
+## RPC-level errors to DebugRecorder (HTTP/transport failures are already logged
+## by `request_json` via `_finish_active`).
+## Returns:
+##   { ok: true, data: Variant }
+##   { ok: false, error: String, ... }
+func call_rpc(subsystem: String, fn: String, body: Variant = null) -> Dictionary:
+	if not is_configured():
+		if has_node("/root/DebugRecorder"):
+			DebugRecorder.record_subsystem_error(subsystem, fn, "SupabaseClient not configured.", {}, "warn")
+		return {"ok": false, "error": "offline"}
+	var res := await request_json("POST", "/rest/v1/rpc/%s" % fn, body)
+	if not res.get("ok", false):
+		return res
+	var data = res.get("data", null)
+	if data is Dictionary and data.has("error"):
+		var err_code := str(data["error"])
+		if has_node("/root/DebugRecorder"):
+			DebugRecorder.record_subsystem_error(subsystem, fn, err_code, {"code": err_code}, "error")
+		return {"ok": false, "error": err_code, "data": data}
+	return {"ok": true, "data": data}
+
+
 ## ── Internal request pump ───────────────────────────────────────
 
 var _active: Dictionary = {}

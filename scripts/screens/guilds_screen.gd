@@ -171,7 +171,9 @@ func _refresh_sale_panel() -> void:
 
 func _on_reclaim_pressed(fee: int, btn: Button) -> void:
 	if get_node_or_null("/root/MarketplaceAccount") != null and MarketplaceAccount.token_balance < fee:
-		_show_status("You need %s tokens to reclaim your guild." % PlayerData.format_number(fee), false)
+		var msg := "You need %s tokens to reclaim your guild." % PlayerData.format_number(fee)
+		_show_status(msg, false)
+		_record_warn("reclaim_guild", msg, {"tokens": MarketplaceAccount.token_balance, "fee": fee})
 		return
 	btn.disabled = true
 	var res := await GuildManager.reclaim_guild()
@@ -195,6 +197,11 @@ func _show_status(msg: String, ok: bool = true) -> void:
 	_status_label.text = msg
 	_status_label.add_theme_color_override("font_color",
 		Color(0.3, 1.0, 0.3) if ok else Color(1.0, 0.35, 0.35))
+
+
+func _record_warn(op: String, msg: String, data: Dictionary = {}) -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, msg, data, "warn")
 
 
 # ── Handlers ────────────────────────────────────────────────────
@@ -401,6 +408,7 @@ func _on_create_pressed() -> void:
 	# create flow if membership state says we're already in one.
 	if GuildManager.is_in_guild():
 		_show_status("You're already in a guild.", false)
+		_record_warn("create_guild", "You're already in a guild.")
 		_refresh_ui()
 		return
 	_show_create_popup()

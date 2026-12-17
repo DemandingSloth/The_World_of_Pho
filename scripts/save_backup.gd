@@ -64,6 +64,12 @@ const SAVE_FILES := {
 const DELETE_EXEMPT_KEYS := ["marketplace_account", "horse_bets"]
 
 
+static func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	var ml := Engine.get_main_loop() as SceneTree
+	if ml and ml.root.has_node("DebugRecorder"):
+		ml.root.get_node("DebugRecorder").record_subsystem_error("SaveBackup", op, err, data, severity)
+
+
 ## Produces a Base64 backup code capturing all existing save files.
 ## Returns "" if nothing could be read.
 static func export_code() -> String:
@@ -74,11 +80,13 @@ static func export_code() -> String:
 			continue
 		var f := FileAccess.open(path, FileAccess.READ)
 		if f == null:
+			_record_error("export_code", "Could not read save file: %s" % path, {"key": key, "path": path, "err": FileAccess.get_open_error()}, "warn")
 			continue
 		files[key] = f.get_as_text()
 		f.close()
 
 	if files.is_empty():
+		_record_error("export_code", "No save files found to export.", {}, "warn")
 		return ""
 
 	var payload := {
@@ -143,26 +151,32 @@ static func import_code(code: String) -> String:
 
 	var json_text := _decode_to_json(trimmed)
 	if json_text == "":
+		_record_error("import_code", "Invalid backup code (could not decode).", {}, "warn")
 		return "Invalid backup code (could not decode). Make sure the whole code was pasted."
 
 	var parsed = JSON.parse_string(json_text)
 	if not (parsed is Dictionary):
+		_record_error("import_code", "Invalid backup code (bad format).", {}, "warn")
 		return "Invalid backup code (bad format)."
 
 	var payload: Dictionary = parsed
 	var version := int(payload.get("version", 0))
 	if version <= 0 or version > BACKUP_VERSION:
+		_record_error("import_code", "Unsupported backup version (%d)." % version, {"version": version}, "warn")
 		return "Unsupported backup version (%d)." % version
 
 	var files = payload.get("files", null)
 	if not (files is Dictionary) or (files as Dictionary).is_empty():
+		_record_error("import_code", "Backup contains no save data.", {}, "warn")
 		return "Backup contains no save data."
 
 	## Verify integrity: the embedded checksum must match the files payload.
 	var expected := str(payload.get("checksum", ""))
 	if expected == "":
+		_record_error("import_code", "Backup code is missing its integrity checksum.", {}, "warn")
 		return "Backup code is missing its integrity checksum."
 	if _checksum(files) != expected:
+		_record_error("import_code", "Backup code is corrupted (checksum mismatch).", {}, "warn")
 		return "Backup code is corrupted (checksum mismatch)."
 
 	## Only accept known keys; ignore anything unexpected.
@@ -172,16 +186,19 @@ static func import_code(code: String) -> String:
 			to_write[key] = files[key]
 
 	if to_write.is_empty():
+		_record_error("import_code", "Backup contains no recognizable save data.", {}, "warn")
 		return "Backup contains no recognizable save data."
 
 	## Write each recognized file. Player save is required to be present.
 	if not to_write.has("player"):
+		_record_error("import_code", "Backup is missing the main player save.", {}, "warn")
 		return "Backup is missing the main player save."
 
 	for key in to_write:
 		var path: String = SAVE_FILES[key]
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		if f == null:
+			_record_error("import_code", "Could not write save file: %s" % path, {"key": key, "path": path, "err": FileAccess.get_open_error()}, "error")
 			return "Could not write save file: %s" % path
 		f.store_string(to_write[key])
 		f.close()
@@ -212,12 +229,16 @@ static func delete_all_progress() -> void:
 			continue
 		var path: String = SAVE_FILES[key]
 		var blank := ConfigFile.new()
-		blank.save(path)
+		var err := blank.save(path)
+		if err != OK:
+			_record_error("delete_all_progress", "Failed to clear save file: %s" % path, {"key": key, "path": path, "err": err}, "error")
 	## Clear the transient Android quick-resume state so a stale session can't
 	## repopulate anything on the next launch.
 	var quick := "user://quick_save.cfg"
 	var blank_quick := ConfigFile.new()
-	blank_quick.save(quick)
+	var quick_err := blank_quick.save(quick)
+	if quick_err != OK:
+		_record_error("delete_all_progress", "Failed to clear quick_save.cfg", {"path": quick, "err": quick_err}, "error")
 	## Reload local autoloads from the blanked saves. The marketplace account is
 	## intentionally left alone (its file was not touched, and we don't reload it)
 	## so the player's online identity/tokens/listings remain intact.
@@ -276,6 +297,7 @@ static func is_short_cloud_code(code: String) -> bool:
 ## {"ok": true, "code": "PHO-XXXX-XXXX"} or {"ok": false, "error": "..."}.
 static func upload_cloud_backup() -> Dictionary:
 	if not is_cloud_available():
+		_record_error("upload_save_backup", "Cloud backup is unavailable (offline).", {}, "warn")
 		return {"ok": false, "error": "Cloud backup is unavailable (offline)."}
 	var payload := export_code()
 	if payload == "":
@@ -289,10 +311,12 @@ static func upload_cloud_backup() -> Dictionary:
 	var res: Dictionary = await SupabaseClient.request_json(
 		"POST", "/rest/v1/rpc/upload_save_backup", body)
 	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
 		return {"ok": false, "error": str(res.get("error", "Cloud upload failed."))}
 	var data = res.get("data", {})
 	if not (data is Dictionary) or not data.get("ok", false):
 		var err := str(data.get("error", "Cloud upload failed.")) if data is Dictionary else "Cloud upload failed."
+		_record_error("upload_save_backup", err, {"unexpected_type": not (data is Dictionary)}, "error")
 		return {"ok": false, "error": err}
 	return {"ok": true, "code": str(data.get("code", ""))}
 
@@ -302,14 +326,17 @@ static func upload_cloud_backup() -> Dictionary:
 ## Caller must call reload_all_autoloads() on success.
 static func download_cloud_backup(code: String) -> Dictionary:
 	if not is_cloud_available():
+		_record_error("download_save_backup", "Cloud restore is unavailable (offline).", {}, "warn")
 		return {"ok": false, "error": "Cloud restore is unavailable (offline)."}
 	var res: Dictionary = await SupabaseClient.request_json(
 		"POST", "/rest/v1/rpc/download_save_backup", {"p_code": code.strip_edges()})
 	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
 		return {"ok": false, "error": str(res.get("error", "Cloud restore failed."))}
 	var data = res.get("data", {})
 	if not (data is Dictionary) or not data.get("ok", false):
 		var err := str(data.get("error", "Backup code not found.")) if data is Dictionary else "Backup code not found."
+		_record_error("download_save_backup", err, {"unexpected_type": not (data is Dictionary)}, "error")
 		return {"ok": false, "error": err}
 	var payload := str(data.get("payload", ""))
 	var import_err := import_code(payload)

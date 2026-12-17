@@ -265,17 +265,12 @@ func _set_token_balance(b: int) -> void:
 
 
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null:
 		return {"ok": false, "error": "offline"}
-	var res := await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
-	if not res.get("ok", false):
-		return res
-	var data = res.get("data", null)
-	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"])}
-	if not (data is Dictionary):
-		data = {}
-	return {"ok": true, "data": data}
+	var res := await SupabaseClient.call_rpc("Bank", fn, body)
+	if res.get("ok", false) and not (res.get("data") is Dictionary):
+		res["data"] = {}
+	return res
 
 
 func _device_hash() -> String:

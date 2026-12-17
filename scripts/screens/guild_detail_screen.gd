@@ -1118,9 +1118,11 @@ func _on_deposit_mining_pressed(
 	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
+		_record_warn("deposit_mining_mission", "Enter a quantity greater than zero.", {"mission_key": mission_key})
 		return
 	if item_id == "":
 		GameNotification.show_message("Deposit Failed", "Pick an item to deposit.")
+		_record_warn("deposit_mining_mission", "Pick an item to deposit.", {"mission_key": mission_key})
 		return
 
 	var item_name := _mining_item_name(item_id)
@@ -1131,7 +1133,10 @@ func _on_deposit_mining_pressed(
 		## DIAGNOSTIC (temporary): capture the mismatch when a player can't
 		## deposit an item they believe they own.
 		_log_mining_deposit_diag(mission_key, kind, [item_id])
-		GameNotification.show_message("Deposit Failed", "You only have %s %s." % [PlayerData.format_number(owned), item_name])
+		var msg := "You only have %s %s." % [PlayerData.format_number(owned), item_name]
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_mining_mission", msg,
+			{"mission_key": mission_key, "item_id": item_id, "qty": qty, "owned": owned})
 		return
 
 	deposit_btn.disabled = true
@@ -1169,6 +1174,7 @@ func _on_deposit_crops_pressed(
 	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
+		_record_warn("deposit_crops_mission", "Enter a quantity greater than zero.", {"mission_key": mission_key})
 		return
 
 	var crop_id   := mission_key.trim_prefix("deposit_")
@@ -1176,8 +1182,10 @@ func _on_deposit_crops_pressed(
 	var crop_name := str(crop_def.get("name", crop_id.capitalize())) if not crop_def.is_empty() else crop_id.capitalize()
 	var owned: int = PlayerData.get_crop_or_fruit_count(crop_id)
 	if qty > owned:
-		GameNotification.show_message("Deposit Failed",
-			"You only have %s %s." % [PlayerData.format_number(owned), crop_name])
+		var msg := "You only have %s %s." % [PlayerData.format_number(owned), crop_name]
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_crops_mission", msg,
+			{"mission_key": mission_key, "crop_id": crop_id, "qty": qty, "owned": owned})
 		return
 
 	deposit_btn.disabled = true
@@ -1215,18 +1223,23 @@ func _on_deposit_fruit_pressed(
 	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
+		_record_warn("deposit_fruit_mission", "Enter a quantity greater than zero.", {"mission_key": mission_key})
 		return
 
 	if not PlayerData.is_orchard_fruit(fruit_id):
-		GameNotification.show_message("Deposit Failed", "Presents cannot be deposited. Please select a valid fruit.")
+		var msg := "Presents cannot be deposited. Please select a valid fruit."
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_fruit_mission", msg, {"mission_key": mission_key, "fruit_id": fruit_id})
 		return
 
 	var fdef := PlayerData.get_fruit_def(fruit_id)
 	var fname := str(fdef.get("name", fruit_id.capitalize())) if not fdef.is_empty() else fruit_id.capitalize()
 	var owned: int = PlayerData.get_fruit_count(fruit_id)
 	if qty > owned:
-		GameNotification.show_message("Deposit Failed",
-			"You only have %s %s." % [PlayerData.format_number(owned), fname])
+		var msg := "You only have %s %s." % [PlayerData.format_number(owned), fname]
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_fruit_mission", msg,
+			{"mission_key": mission_key, "fruit_id": fruit_id, "qty": qty, "owned": owned})
 		return
 
 	deposit_btn.disabled = true
@@ -1263,18 +1276,23 @@ func _on_deposit_produce_pressed(
 	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
+		_record_warn("deposit_produce_mission", "Enter a quantity greater than zero.", {"mission_key": mission_key})
 		return
 
 	if not PlayerData.is_produce(item_id):
-		GameNotification.show_message("Deposit Failed", "Presents cannot be deposited. Please select a valid crop or fruit.")
+		var msg := "Presents cannot be deposited. Please select a valid crop or fruit."
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_produce_mission", msg, {"mission_key": mission_key, "item_id": item_id})
 		return
 
 	var pdef := PlayerData.get_crop_or_fruit_def(item_id)
 	var pname := str(pdef.get("name", item_id.capitalize())) if not pdef.is_empty() else item_id.capitalize()
 	var owned: int = PlayerData.get_crop_or_fruit_count(item_id)
 	if qty > owned:
-		GameNotification.show_message("Deposit Failed",
-			"You only have %s %s." % [PlayerData.format_number(owned), pname])
+		var msg := "You only have %s %s." % [PlayerData.format_number(owned), pname]
+		GameNotification.show_message("Deposit Failed", msg)
+		_record_warn("deposit_produce_mission", msg,
+			{"mission_key": mission_key, "item_id": item_id, "qty": qty, "owned": owned})
 		return
 
 	deposit_btn.disabled = true
@@ -2203,8 +2221,9 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 		var price: int = NumberShorthand.parse(price_edit.text, 0)
 		if price < floor_price:
 			price_edit.text = str(floor_price)
-			GameNotification.show_message("Sell Guild",
-				"The minimum price is %s tokens." % PlayerData.format_number(floor_price))
+			var msg := "The minimum price is %s tokens." % PlayerData.format_number(floor_price)
+			GameNotification.show_message("Sell Guild", msg)
+			_record_warn("list_guild_for_sale", msg, {"price": price, "floor": floor_price})
 			return
 		list_btn.disabled = true
 		var res := await GuildManager.list_guild_for_sale(price)
@@ -2273,6 +2292,7 @@ func _on_transfer_leadership_pressed() -> void:
 			members.append(m)
 	if members.is_empty():
 		GameNotification.show_message("Transfer Leadership", "No other members to transfer to.")
+		_record_warn("transfer_leadership", "No other members to transfer to.")
 		return
 	## Warning 1 — hand-built modal so it stays on-screen on mobile.
 	_show_transfer_warning(members)
@@ -2746,13 +2766,17 @@ func _build_stockpile_deposit_row(vb: VBoxContainer) -> void:
 func _on_stockpile_deposit_pressed(item_key: String, qty_edit: LineEdit, btn: Button) -> void:
 	if item_key == "":
 		GameNotification.show_message("Deposit Failed", "Pick an item to deposit.")
+		_record_warn("stockpile_deposit", "Pick an item to deposit.")
 		return
 	var qty: int = NumberShorthand.parse(qty_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("Deposit Failed", "Enter a quantity greater than zero.")
+		_record_warn("stockpile_deposit", "Enter a quantity greater than zero.", {"item_key": item_key})
 		return
 	if PlayerData.market_count_owned(item_key) < qty:
 		GameNotification.show_message("Deposit Failed", "You don't have that many.")
+		_record_warn("stockpile_deposit", "You don't have that many.",
+			{"item_key": item_key, "qty": qty, "owned": PlayerData.market_count_owned(item_key)})
 		return
 
 	btn.disabled = true
@@ -2774,6 +2798,7 @@ func _on_stockpile_reserve_pressed(item_key: String, edit: LineEdit, btn: Button
 	var amount: int = NumberShorthand.parse(edit.text, -1)
 	if amount < 0:
 		GameNotification.show_message("Reserve Failed", "Enter a valid amount.")
+		_record_warn("stockpile_reserve", "Enter a valid amount.", {"item_key": item_key})
 		return
 	btn.disabled = true
 	var res := await GuildStockpile.reserve(GuildManager.guild_id(), item_key, amount)
@@ -3186,8 +3211,9 @@ func _on_rush_pressed(queue_id: String, finish_at: float, btn: Button) -> void:
 		await MoneyGun.refresh()
 	var have := int(MoneyGun.balance) if get_node_or_null("/root/MoneyGun") != null else 0
 	if have < 1:
-		GameNotification.show_message("No Benjamins",
-			"Print Benjamins with the Money Gun (Town → Money Gun) to rush crafts.")
+		var msg := "Print Benjamins with the Money Gun (Town → Money Gun) to rush crafts."
+		GameNotification.show_message("No Benjamins", msg)
+		_record_warn("production_rush", msg, {"queue_id": queue_id, "have": have})
 		_apply_rush_button(btn, finish_at)
 		return
 
@@ -3615,12 +3641,14 @@ func _on_store_list_pressed() -> void:
 	var price: int = NumberShorthand.parse(_store_price_edit.text, 0)
 	if qty <= 0:
 		GameNotification.show_message("List Failed", "Enter a valid quantity.")
+		_record_warn("store_list", "Enter a valid quantity.", {"item_key": item_key})
 		return
 	## Enforce the 50% sale floor client-side before hitting the server.
 	var floor_price := _store_min_price(item_key)
 	if price < floor_price:
-		GameNotification.show_message("Price Too Low",
-			"Lowest allowed is %s (50%% of recommended)." % PlayerData.format_number(floor_price))
+		var msg := "Lowest allowed is %s (50%% of recommended)." % PlayerData.format_number(floor_price)
+		GameNotification.show_message("Price Too Low", msg)
+		_record_warn("store_list", msg, {"item_key": item_key, "price": price, "floor": floor_price})
 		_store_price_edit.text = str(floor_price)
 		return
 
@@ -3711,3 +3739,8 @@ func _style_refresh_button(btn: Button) -> void:
 	btn.add_theme_color_override("font_pressed_color", UIColors.TEXT_DARK)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn.custom_minimum_size = Vector2(140, 34)
+
+
+func _record_warn(op: String, msg: String, data: Dictionary = {}) -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, msg, data, "warn")

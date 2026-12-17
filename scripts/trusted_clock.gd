@@ -105,18 +105,30 @@ func sync_now() -> void:
 	if _syncing:
 		return
 	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+		_record_error("sync_now", "SupabaseClient not configured; using fallback clock.", {}, "warn")
 		_use_fallback()
 		return
 	_syncing = true
 	var timeout := get_tree().create_timer(SYNC_TIMEOUT_SECS)
 	timeout.timeout.connect(func():
 		if _syncing:
+			_record_error("sync_now", "Server time sync timed out; using fallback clock.", {"timeout_secs": SYNC_TIMEOUT_SECS}, "warn")
 			_use_fallback())
 	var sent_ticks := Time.get_ticks_msec()
 	var res: Dictionary = await SupabaseClient.request_json("POST", "/rest/v1/rpc/get_server_time", {})
 	_syncing = false
+	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
+		_use_fallback()
+		return
 	var data = res.get("data", null)
-	if not res.get("ok", false) or not (data is Dictionary) or not data.has("now"):
+	if data is Dictionary and data.has("error"):
+		var err_code := str(data["error"])
+		_record_error("get_server_time", err_code, {"code": err_code}, "error")
+		_use_fallback()
+		return
+	if not (data is Dictionary) or not data.has("now"):
+		_record_error("get_server_time", "Unexpected server response (missing 'now').", {"data_type": typeof(data)}, "error")
 		_use_fallback()
 		return
 	## Compensate for half the round trip.
@@ -186,14 +198,25 @@ func _mark_ready() -> void:
 		clock_ready.emit()
 
 
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("TrustedClock", op, err, data, severity)
+
+
 func _persist() -> void:
 	_high_water = maxf(_high_water, now()) if not _synced else now()
 	var cfg := ConfigFile.new()
 	cfg.set_value("clock", "high_water", _high_water)
-	cfg.save(SAVE_PATH)
+	var err := cfg.save(SAVE_PATH)
+	if err != OK:
+		_record_error("persist", "Failed to save trusted clock.", {"err": err, "path": SAVE_PATH}, "warn")
 
 
 func _load() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		_high_water = float(cfg.get_value("clock", "high_water", 0.0))
+	if FileAccess.file_exists(SAVE_PATH):
+		var err := cfg.load(SAVE_PATH)
+		if err == OK:
+			_high_water = float(cfg.get_value("clock", "high_water", 0.0))
+		else:
+			_record_error("load", "Failed to load trusted clock.", {"err": err, "path": SAVE_PATH}, "warn")

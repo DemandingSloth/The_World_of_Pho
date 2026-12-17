@@ -68,29 +68,40 @@ static func build_registry(pd) -> Dictionary:
 	return reg
 
 
+static func _log_debug(pd, message: String, data: Dictionary = {}, severity: String = "info") -> void:
+	if pd != null and pd.has_node("/root/DebugRecorder"):
+		pd.get_node("/root/DebugRecorder").record_event("action", message, data, severity)
+
+
 ## Attempts synchronous redemption against the local QA/debug registry.
 ## Returns "" on success, or an error message string on failure.
 static func redeem(pd, raw_code: String) -> String:
 	var key := raw_code.strip_edges().to_lower()
 	if key.is_empty():
+		_log_debug(pd, "Cheat code rejected: empty input", {}, "warn")
 		return "Invalid code."
 	var reg := build_registry(pd)
 	if not reg.has(key):
+		_log_debug(pd, "Cheat code rejected: '%s' (not found)" % raw_code.strip_edges(), {"code": raw_code.strip_edges()}, "warn")
 		return "Invalid code."
 	var entry: Dictionary = reg[key]
 	if not bool(entry.get("enabled", true)):
+		_log_debug(pd, "Cheat code rejected: '%s' (disabled)" % raw_code.strip_edges(), {"code": raw_code.strip_edges()}, "warn")
 		return "Code is currently disabled."
 	var canonical_code: String = entry["code"]
 	if bool(entry.get("repeatable", false)):
 		var repeat_fn: Callable = entry["action"]
 		repeat_fn.call()
+		_log_debug(pd, "Cheat code redeemed: '%s'" % canonical_code, {"code": canonical_code})
 		return ""
 	if canonical_code in pd.redeemed_codes:
+		_log_debug(pd, "Cheat code rejected: '%s' (already redeemed)" % canonical_code, {"code": canonical_code}, "warn")
 		return "Code already redeemed."
 	var reward_fn: Callable = entry["action"]
 	reward_fn.call()
 	pd.redeemed_codes.append(canonical_code)
 	pd.save_data()
+	_log_debug(pd, "Cheat code redeemed: '%s'" % canonical_code, {"code": canonical_code})
 	return ""
 
 
@@ -116,30 +127,36 @@ static func redeem_async(pd, raw_code: String) -> Dictionary:
 
 	var supa: Node = pd.get_node_or_null("/root/SupabaseClient")
 	if supa == null or not supa.is_configured():
+		_log_debug(pd, "Promo/cheat code rejected: '%s' (not found)" % trimmed, {"code": trimmed}, "warn")
 		return {"ok": false, "message": "Invalid code."}
 
 	if not supa.is_online():
 		_enqueue_pending(pd, trimmed)
+		_log_debug(pd, "Promo code queued offline: '%s'" % trimmed, {"code": trimmed})
 		return {"ok": true, "queued": true, "message": "⏳ Offline — code queued and will redeem automatically when online."}
 
 	var res: Dictionary = await _call_redeem_rpc(pd, supa, trimmed)
 	if not res.get("ok", false):
 		_enqueue_pending(pd, trimmed)
+		_log_debug(pd, "Promo code queued (RPC unreachable): '%s'" % trimmed, {"code": trimmed}, "warn")
 		return {"ok": true, "queued": true, "message": "⏳ Offline — code queued and will redeem automatically when online."}
 
 	var data = res.get("data", {})
 	if not (data is Dictionary) or not bool(data.get("ok", false)):
 		var err_msg := str(data.get("error", "Invalid code.")) if data is Dictionary else "Invalid code."
+		_log_debug(pd, "Promo/cheat code rejected: '%s' (%s)" % [trimmed, err_msg], {"code": trimmed, "error": err_msg}, "warn")
 		return {"ok": false, "message": err_msg}
 
 	var reward_type := str(data.get("reward_type", ""))
 	var raw_payload = data.get("reward_payload", {})
 	var payload: Dictionary = raw_payload if raw_payload is Dictionary else {}
 	if not _apply_promo_reward(pd, reward_type, payload):
+		_log_debug(pd, "Promo code reward unsupported: '%s' (%s)" % [trimmed, reward_type], {"code": trimmed, "reward_type": reward_type}, "error")
 		return {"ok": false, "message": "Reward type '%s' requires a newer game version." % reward_type}
 
 	var label := str(data.get("label", "")).strip_edges()
 	var msg := "✅ %s" % label if label != "" else "✅ Code redeemed!"
+	_log_debug(pd, "Promo code redeemed: '%s'" % trimmed, {"code": trimmed, "reward_type": reward_type})
 	return {"ok": true, "message": msg}
 
 

@@ -471,11 +471,15 @@ func _on_cell_pressed(row: int, col: int) -> void:
 
 	## Guard: fully dug and nothing to collect.
 	if not picking_up and GuildMine.get_depth(row, col) >= GuildMine.max_layers:
-		_set_status("That tile is fully dug.", Color(0.8, 0.8, 0.8))
+		var msg := "That tile is fully dug."
+		_set_status(msg, Color(0.8, 0.8, 0.8))
+		_record_warn("mine_dig", msg, {"row": row, "col": col})
 		return
 	## Guard: no shovel for a fresh dig.
 	if not picking_up and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
-		_set_status("No shovels! Buy some at the Marketplace.", Color(0.9, 0.5, 0.3))
+		var msg := "No shovels! Buy some at the Marketplace."
+		_set_status(msg, Color(0.9, 0.5, 0.3))
+		_record_warn("mine_dig", msg, {"row": row, "col": col})
 		return
 
 	_dig_task(row, col)
@@ -576,3 +580,8 @@ func _set_status(text: String, color: Color = Color.WHITE) -> void:
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = text
 		_status_lbl.add_theme_color_override("font_color", color)
+
+
+func _record_warn(op: String, msg: String, data: Dictionary = {}) -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, msg, data, "warn")

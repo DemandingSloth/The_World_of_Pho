@@ -68,7 +68,14 @@ var level: int = DEFAULT_LEVEL
 ## spent on prestige — only rises when `level` sets a new record. Shown on the
 ## home screen as "current/peak".
 var peak_level: int = DEFAULT_LEVEL
-var coins: int = DEFAULT_COINS
+var _pending_coin_reason: String = ""
+var coins: int = DEFAULT_COINS:
+	set(value):
+		var old_val := coins
+		coins = value
+		if is_inside_tree() and has_node("/root/DebugRecorder"):
+			DebugRecorder.record_coin_change(old_val, coins, _pending_coin_reason)
+		_pending_coin_reason = ""
 var has_set_name: bool = false  ## True after player sets name on first launch
 ## True once the online-market Sell tab has shown the new suggested token prices
 ## once. The FIRST time it's shown, the suggested price overrides any existing
@@ -4109,7 +4116,13 @@ func load_data() -> void:
 	## Data is valid — apply it
 	player_name = config.get_value("player", "name", DEFAULT_NAME)
 	level       = loaded_level
+	_pending_coin_reason = "load_data"
 	coins       = loaded_coins
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_event("save", "Loaded save (coins=%d, level=%d)" % [loaded_coins, loaded_level], {
+			"coins": loaded_coins,
+			"level": loaded_level,
+		})
 	xp          = loaded_xp
 	lifetime_xp = loaded_lifetime_xp
 	## Guard: xp and lifetime_xp should never be negative
@@ -4554,10 +4567,14 @@ func _try_restore_from_backup() -> bool:
 
 ## Handles corrupted save data: resets to defaults and signals corruption. (Req 7.5)
 func _handle_corrupted_save() -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_event("save", "Corrupted save detected; attempting backup restore", {}, "error")
 	## Before wiping to defaults, try to recover from the last good backup that
 	## the atomic save keeps. This is what saves a player from a truncated /
 	## corrupt primary save (e.g. app killed mid-write).
 	if _try_restore_from_backup():
+		if has_node("/root/DebugRecorder"):
+			DebugRecorder.record_event("save", "Restored save from backup", {}, "warn")
 		return
 
 	corruption_detected = true
@@ -4565,6 +4582,7 @@ func _handle_corrupted_save() -> void:
 	player_name = DEFAULT_NAME
 	level = DEFAULT_LEVEL
 	peak_level = DEFAULT_LEVEL
+	_pending_coin_reason = "corrupt_save_reset"
 	coins = DEFAULT_COINS
 	xp = 0
 	storage_upgrades = 0

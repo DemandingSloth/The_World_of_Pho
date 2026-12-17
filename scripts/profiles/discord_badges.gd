@@ -92,6 +92,11 @@ func egg_tag_neighbor_radius() -> int:
 
 ## ── Server ───────────────────────────────────────────────────────
 
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Badges", op, err, data, severity)
+
+
 ## Fetches this player's badges. Keeps the cached list if offline / no account.
 func refresh() -> void:
 	if _refreshing:
@@ -99,15 +104,22 @@ func refresh() -> void:
 	if get_node_or_null("/root/MarketplaceAccount") == null or not MarketplaceAccount.has_account():
 		return
 	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+		_record_error("get_my_badges", "SupabaseClient not configured.", {}, "warn")
 		return
 	_refreshing = true
 	var res: Dictionary = await SupabaseClient.request_json("POST", "/rest/v1/rpc/get_my_badges",
 		{"p_device_hash": MarketplaceAccount._device_hash()})
 	_refreshing = false
 	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
 		return
 	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error") or not (data.get("badges", null) is Array):
+	if data is Dictionary and data.has("error"):
+		var err_code := str(data["error"])
+		_record_error("get_my_badges", err_code, {"code": err_code}, "error")
+		return
+	if not (data is Dictionary) or not (data.get("badges", null) is Array):
+		_record_error("get_my_badges", "Unexpected server response (missing badges).", {"data_type": typeof(data)}, "error")
 		return
 	var fresh: Array[String] = []
 	for b in data["badges"]:
@@ -125,12 +137,18 @@ func refresh() -> void:
 func save_data() -> void:
 	var c := ConfigFile.new()
 	c.set_value("badges", "owned", owned)
-	c.save(SAVE_PATH)
+	var err := c.save(SAVE_PATH)
+	if err != OK:
+		_record_error("save_data", "Failed to save Discord badges cache.", {"err": err, "path": SAVE_PATH}, "warn")
 
 func load_data() -> void:
 	owned = []
 	var c := ConfigFile.new()
-	if c.load(SAVE_PATH) != OK:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var err := c.load(SAVE_PATH)
+	if err != OK:
+		_record_error("load_data", "Failed to load Discord badges cache.", {"err": err, "path": SAVE_PATH}, "warn")
 		return
 	var v = c.get_value("badges", "owned", [])
 	if v is Array:
