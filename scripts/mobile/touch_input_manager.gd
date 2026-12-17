@@ -35,7 +35,7 @@ func _ready() -> void:
 	add_child(_long_press_timer)
 
 	# Add touch-to-game integration
-	var integration_script := load("res://scripts/mobile/touch_game_integration.gd")
+	var integration_script := load("uid://daofita684rv8")
 	if integration_script:
 		var integration := Node.new()
 		integration.name = "TouchGameIntegration"

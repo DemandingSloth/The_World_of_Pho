@@ -6,6 +6,8 @@ extends BaseScreen
 ## Requirements: 1.2, 1.3, 1.5, 1.6, 8.1, 9.1, 9.3
 
 
+@export var multiplayer_menu_scene: PackedScene
+
 @onready var vbox: VBoxContainer = $CenterWrapper/VBox
 @onready var player_info_label: Label = $CenterWrapper/VBox/PlayerInfoLabel
 @onready var coin_label: Label = $CenterWrapper/VBox/CoinLabel
@@ -654,7 +656,10 @@ func _on_play_game_pressed() -> void:
 
 
 func _on_online_battle_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/multiplayer/multiplayer_menu.tscn")
+	if multiplayer_menu_scene:
+		get_tree().change_scene_to_packed(multiplayer_menu_scene)
+	else:
+		push_warning("HomeScreen: multiplayer_menu_scene is not assigned")
 
 
 ## ── Name prompt (first launch) ───────────────────────────────────

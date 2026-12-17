@@ -3,8 +3,8 @@ extends RefCounted
 ## Relocated settings popup: name change, account restore, hotbar customization,
 ## notification preferences, cheat codes, save backup/restore, and progress wipe.
 
-const _PromoAdminModal := preload("res://scripts/ui/promo_admin_modal.gd")
-const _DebugOverlay := preload("res://scripts/debug/debug_overlay.gd")
+const _PromoAdminModal := preload("uid://dkgbruccuy1nd")
+const _DebugOverlay := preload("uid://bruqrgkjte7k1")
 
 
 static func show_popup(host: Node) -> void:

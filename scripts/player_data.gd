@@ -2883,7 +2883,7 @@ const CASH_STASH_LIFETIME_CAP: int = 25_000_000
 var cash_stash_lifetime_granted: int = 0
 
 
-const _CheatCodes := preload("res://scripts/cheat_codes.gd")
+const _CheatCodes := preload("uid://crvbuqtex5oag")
 
 ## Attempts to redeem a cheat code. Returns "" on success, or an error string.
 func redeem_code(code: String) -> String:
