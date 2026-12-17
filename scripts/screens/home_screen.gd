@@ -770,9 +770,9 @@ func _show_name_prompt(reason: String = "") -> void:
 
 ## ── Restore account (recovery code) ──────────────────────────────
 
-## Popup where a player enters their recovery code to move their online
-## account (tokens, listings, guild, name) onto this device. `on_restored(name)`
-## runs after a successful restore.
+## Popup where a player enters a save backup code (PHO-XXXX-XXXX or offline
+## PHO3:...) or a legacy account recovery code to restore their progress and
+## online account onto this device. `on_restored(name)` runs after success.
 static func show_restore_account_popup(host: Node, on_restored: Callable = Callable()) -> void:
 	if host.get_node_or_null("RestorePopup") != null:
 		return
@@ -792,15 +792,15 @@ static func show_restore_account_popup(host: Node, on_restored: Callable = Calla
 	panel.add_child(box)
 
 	var info := Label.new()
-	info.text = "Enter the recovery code you saved when your account was created.\nThis moves your online account (name, tokens, listings, guild) to this device."
+	info.text = "Enter your backup code (PHO-XXXX-XXXX) or account recovery code.\nThis restores your saved progress and online account onto this device."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 11)
 	box.add_child(info)
 
 	var code_input := LineEdit.new()
-	code_input.placeholder_text = "Recovery code"
-	code_input.max_length = 32
+	code_input.placeholder_text = "PHO-XXXX-XXXX or recovery code"
+	code_input.max_length = 0
 	code_input.add_theme_font_size_override("font_size", 14)
 	code_input.custom_minimum_size.y = 40
 	box.add_child(code_input)
@@ -828,13 +828,56 @@ static func show_restore_account_popup(host: Node, on_restored: Callable = Calla
 	row.add_child(go_btn)
 
 	go_btn.pressed.connect(func():
+		var raw_code := code_input.text.strip_edges()
+		if raw_code.is_empty():
+			status.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+			status.text = "Enter your backup or recovery code."
+			return
+
+		var is_cloud_backup := SaveBackup.is_short_cloud_code(raw_code)
+		var is_offline_backup := raw_code.to_upper().begins_with(SaveBackup.COMPRESSED_PREFIX)
+
+		if is_cloud_backup or is_offline_backup:
+			go_btn.disabled = true
+			status.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
+			status.text = "Downloading cloud backup…" if is_cloud_backup else "Restoring backup…"
+			var err := ""
+			if is_cloud_backup:
+				var cloud_res: Dictionary = await SaveBackup.download_cloud_backup(raw_code)
+				if not is_instance_valid(popup):
+					return
+				if not cloud_res.get("ok", false):
+					err = str(cloud_res.get("error", "Cloud restore failed."))
+			else:
+				err = SaveBackup.import_code(raw_code)
+			go_btn.disabled = false
+			if err != "":
+				status.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+				status.text = err
+				return
+			SaveBackup.reload_all_autoloads()
+			PlayerData.data_changed.emit()
+			if host.get_node_or_null("/root/GuildManager") != null and GuildManager.has_method("refresh_all"):
+				GuildManager.refresh_all()
+			var restored_name := PlayerData.player_name
+			if restored_name == "" and host.get_node_or_null("/root/MarketplaceAccount") != null:
+				restored_name = MarketplaceAccount.username
+			popup.queue_free()
+			if host.get_node_or_null("/root/GameNotification") != null:
+				var body := "Welcome back, %s!" % restored_name if restored_name != "" else "Your saved progress has been restored."
+				GameNotification.show_message("Progress restored ✅", body)
+			if on_restored.is_valid():
+				on_restored.call(restored_name)
+			return
+
 		if host.get_node_or_null("/root/MarketplaceAccount") == null:
+			status.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 			status.text = "Online accounts are unavailable."
 			return
 		go_btn.disabled = true
 		status.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 		status.text = "Restoring…"
-		var res: Dictionary = await MarketplaceAccount.restore_from_code(code_input.text)
+		var res: Dictionary = await MarketplaceAccount.restore_from_code(raw_code)
 		if not is_instance_valid(popup):
 			return
 		go_btn.disabled = false
