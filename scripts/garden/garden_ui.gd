@@ -38,6 +38,8 @@ var _status_label: Label = null
 var _expand_row_btn: Button = null
 var _expand_col_btn: Button = null
 var _refresh_timer: Timer = null
+var _fert_save_timer: Timer = null
+var _fert_save_pending: bool = false
 var _long_press_timer: Timer = null
 var _long_press_cell: Array = [-1, -1]
 var _timer_popup: PanelContainer = null
@@ -59,7 +61,26 @@ func _ready() -> void:
 	_refresh_timer.autostart = true
 	_refresh_timer.timeout.connect(_refresh_grid_visuals)
 	add_child(_refresh_timer)
+
+	_fert_save_timer = Timer.new()
+	_fert_save_timer.one_shot = true
+	_fert_save_timer.wait_time = 0.4
+	_fert_save_timer.timeout.connect(_flush_fert_save)
+	add_child(_fert_save_timer)
+
 	Garden.garden_updated.connect(_on_garden_data_updated)
+
+
+func _exit_tree() -> void:
+	_flush_fert_save()
+
+
+func _flush_fert_save() -> void:
+	if not _fert_save_pending:
+		return
+	_fert_save_pending = false
+	PlayerData.save_data()
+	Garden.save_data()
 
 
 func _on_garden_data_updated() -> void:
@@ -82,16 +103,18 @@ func _load_plant_sheets() -> void:
 
 
 func _build_ui() -> void:
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 6)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	## Status label
+	## Status label with stable height to prevent layout shifts
 	_status_label = Label.new()
+	_status_label.custom_minimum_size = Vector2(0, 24)
 	_status_label.add_theme_font_size_override("font_size", 11)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_label.text = "Select a seed, then click a  tile to plant."
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.text = "Select a seed, then click a tile to plant."
 	add_child(_status_label)
 
 	## Garden switcher: single toggle button (Garden 1 / Garden 2) once owned,
@@ -139,6 +162,15 @@ func _build_ui() -> void:
 	seed_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_section.add_child(seed_title)
 
+	## Fixed-height box for seeds so adding/removing seed types or switching
+	## to the Orchard never shifts the toolbar and buttons below.
+	var seed_scroll := ScrollContainer.new()
+	seed_scroll.custom_minimum_size = Vector2(0, 114)
+	seed_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	seed_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	seed_section.add_child(seed_scroll)
+
 	## Wraps onto extra rows: with the Flower Shop flowers there can be 15 seed
 	## types, and a single row pushed the whole garden off the right edge.
 	_seed_bar = HFlowContainer.new()
@@ -146,7 +178,7 @@ func _build_ui() -> void:
 	_seed_bar.add_theme_constant_override("v_separation", 4)
 	_seed_bar.alignment = FlowContainer.ALIGNMENT_CENTER
 	_seed_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_section.add_child(_seed_bar)
+	seed_scroll.add_child(_seed_bar)
 
 	_auto_next_seed_enabled = Garden.auto_select_next_seed
 	_auto_next_seed_cb = CheckBox.new()
@@ -226,23 +258,27 @@ func _build_ui() -> void:
 	_shovel_btn.add_theme_font_size_override("font_size", 11)
 	tool_bar.add_child(_shovel_btn)
 
-	_orchard_btn = Button.new()
-	_orchard_btn.custom_minimum_size = Vector2(90, 40)
-	_orchard_btn.text = "🌳 Orchard"
-	_orchard_btn.add_theme_font_size_override("font_size", 11)
-	_orchard_btn.tooltip_text = "Visit your tree Orchard"
-	_orchard_btn.pressed.connect(_on_orchard_pressed)
 	tool_bar.add_child(switch_row)
-	tool_bar.add_child(_orchard_btn)
 
 	add_child(tool_bar)
 
-	## Tool status label
+	## Centered Orchard / Garden switch button right underneath the tool bar
+	_orchard_btn = Button.new()
+	_orchard_btn.custom_minimum_size = Vector2(110, 38)
+	_orchard_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_orchard_btn.text = "🌳 Orchard"
+	_orchard_btn.add_theme_font_size_override("font_size", 12)
+	_orchard_btn.tooltip_text = "Visit your tree Orchard"
+	_orchard_btn.pressed.connect(_on_orchard_pressed)
+	add_child(_orchard_btn)
+
+	## Tool status label (hidden when empty so there's no blank gap)
 	_tool_status_label = Label.new()
 	_tool_status_label.add_theme_font_size_override("font_size", 10)
 	_tool_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tool_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tool_status_label.modulate = Color(0.9, 0.9, 0.5)
+	_tool_status_label.visible = false
 	add_child(_tool_status_label)
 
 	## Fertilizer row: pick a bag, then tap any tile to treat that whole row.
@@ -253,15 +289,21 @@ func _build_ui() -> void:
 	add_child(_fert_row)
 	var fert_lbl := Label.new()
 	fert_lbl.text = "🧪 Fertilizer:"
+	fert_lbl.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	fert_lbl.add_theme_color_override("font_outline_color", Color(0.95, 0.97, 0.92, 0.8))
+	fert_lbl.add_theme_constant_override("outline_size", 2)
 	fert_lbl.add_theme_font_size_override("font_size", 12)
 	_fert_row.add_child(fert_lbl)
 	_fert_dd = OptionButton.new()
 	_fert_dd.add_theme_font_size_override("font_size", 11)
-	_fert_dd.custom_minimum_size = Vector2(180, 40)
+	_fert_dd.custom_minimum_size = Vector2(230, 40)
+	_fert_dd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_fert_dd.fit_to_longest_item = false
+	_fert_dd.expand_icon = true
 	_fert_dd.clip_text = true
 	_fert_dd.item_selected.connect(_on_fert_selected)
 	_fert_row.add_child(_fert_dd)
+	_fert_selected = PlayerData.selected_fertilizer
 	_rebuild_fert_dd()
 
 	## Auto-Plant row: [rows picker] [Auto-Plant button]. Visible only when the
@@ -274,6 +316,9 @@ func _build_ui() -> void:
 
 	var rows_lbl := Label.new()
 	rows_lbl.text = "Rows:"
+	rows_lbl.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	rows_lbl.add_theme_color_override("font_outline_color", Color(0.95, 0.97, 0.92, 0.8))
+	rows_lbl.add_theme_constant_override("outline_size", 2)
 	rows_lbl.add_theme_font_size_override("font_size", 12)
 	_auto_plant_row.add_child(rows_lbl)
 
@@ -289,10 +334,14 @@ func _build_ui() -> void:
 	_auto_plant_btn = Button.new()
 	_auto_plant_btn.name = "AutoPlantBtn"
 	_auto_plant_btn.add_theme_font_size_override("font_size", 12)
-	_auto_plant_btn.custom_minimum_size = Vector2(180, 40)
+	_auto_plant_btn.custom_minimum_size = Vector2(240, 40)
 	_auto_plant_btn.clip_text = true
 	_auto_plant_btn.pressed.connect(_on_auto_plant_pressed)
 	_auto_plant_row.add_child(_auto_plant_btn)
+	_selected_seed = PlayerData.garden_selected_seed
+	if _selected_seed >= 0 and Garden.get_seed_count(_selected_seed) <= 0:
+		_selected_seed = -1
+		PlayerData.garden_selected_seed = -1
 	_refresh_auto_plant_btn()
 
 	## Only the plot (and expand buttons) scroll — HUD stays on the viewport
@@ -359,6 +408,7 @@ func _rebuild_fert_dd() -> void:
 	var owned := PlayerData.owned_fertilizer_ids()
 	if _fert_selected != "" and not owned.has(_fert_selected):
 		_fert_selected = ""
+		PlayerData.selected_fertilizer = ""
 	_fert_dd.clear()
 	_fert_dd.add_item("Off (plant / harvest normally)")
 	_fert_dd.set_item_metadata(0, "")
@@ -377,6 +427,8 @@ func _rebuild_fert_dd() -> void:
 
 func _on_fert_selected(idx: int) -> void:
 	_fert_selected = str(_fert_dd.get_item_metadata(idx))
+	PlayerData.selected_fertilizer = _fert_selected
+	PlayerData.save_data()
 	if _fert_selected != "":
 		var p := FertilizerData.parse_id(_fert_selected)
 		_status_label.text = "🧪 Tap any tile to fertilize its whole row (%s)." % FertilizerData.effect_text(int(p[0]), int(p[1]))
@@ -471,6 +523,7 @@ func _update_tool_status() -> void:
 	if _shovel_mode:
 		parts.append("Shovel ON (click to remove)")
 	_tool_status_label.text = "  ".join(parts)
+	_tool_status_label.visible = not _tool_status_label.text.is_empty()
 
 
 ## Scythe and Tractor can be on together (3-row harvest). The Shovel removes
@@ -825,7 +878,7 @@ func _refresh_auto_plant_btn() -> void:
 	_rebuild_rows_dropdown(max_rows)
 	var rows: int = _chosen_auto_plant_rows()
 	if _selected_seed < 0:
-		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — select a seed first" % rows
+		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — pick a seed" % rows
 		_auto_plant_btn.disabled = true
 	else:
 		var def := Garden.get_plant_def(_selected_seed)
@@ -981,6 +1034,7 @@ func _advance_to_next_seed_if_needed() -> void:
 	else:
 		_selected_seed = -1
 
+	PlayerData.garden_selected_seed = _selected_seed
 	_rebuild_seed_bar()
 	_refresh_auto_plant_btn()
 
@@ -990,6 +1044,8 @@ func _on_seed_selected(plant_type: int) -> void:
 		_selected_seed = -1  ## Deselect
 	else:
 		_selected_seed = plant_type
+	PlayerData.garden_selected_seed = _selected_seed
+	PlayerData.save_data()
 	var def := Garden.get_plant_def(plant_type)
 	if _selected_seed >= 0:
 		_status_label.text = "%s selected. Click a tile to plant." % def.get("name", "")
@@ -1018,14 +1074,18 @@ func _update_seed_bar_highlight() -> void:
 func _on_grid_cell_pressed(row: int, col: int) -> void:
 	## ── Fertilizer mode: one bag treats the tapped tile's whole row ──
 	if _fert_selected != "":
-		var res: Dictionary = Garden.apply_fertilizer_row(row, _fert_selected)
+		var res: Dictionary = Garden.apply_fertilizer_row(row, _fert_selected, true)
 		if res.get("ok", false):
 			_status_label.text = "🧪 Row %d fertilized with %s — each tile boosts its next %d crops." % [
 				row + 1, FertilizerData.display_name_for_id(_fert_selected), FertilizerData.GARDEN_USES_PER_TILE]
 			if PlayerData.get_fertilizer_count(_fert_selected) <= 0:
 				_fert_selected = ""
+				PlayerData.selected_fertilizer = ""
 			_rebuild_fert_dd()
-			_refresh_grid_visuals()
+			_refresh_row_visuals(row)
+			_fert_save_pending = true
+			if _fert_save_timer != null:
+				_fert_save_timer.start()
 		else:
 			_status_label.text = str(res.get("message", "Couldn't fertilize."))
 		return

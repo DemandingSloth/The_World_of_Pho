@@ -3766,6 +3766,11 @@ var garden_auto_plant_rows: int = 0
 ## Same for the orchard and the guild garden (each remembered separately).
 var orchard_auto_plant_rows: int = 0
 var guild_garden_auto_plant_rows: int = 0
+## Selected fertilizer bag id shared across Garden and Orchard ("" = off; persisted).
+var selected_fertilizer: String = ""
+## Selected seed / sapling index in Garden and Orchard (-1 = none; persisted).
+var garden_selected_seed: int = -1
+var orchard_selected_sapling: int = -1
 
 ## Clamps a saved rows pick to 1..unlocked; 0 or above-unlocked means all.
 func resolve_auto_plant_rows(pick: int) -> int:
@@ -3938,6 +3943,9 @@ func save_data() -> void:
 	config.set_value("prestige", "garden_auto_plant_rows", garden_auto_plant_rows)
 	config.set_value("prestige", "orchard_auto_plant_rows", orchard_auto_plant_rows)
 	config.set_value("prestige", "guild_garden_auto_plant_rows", guild_garden_auto_plant_rows)
+	config.set_value("player", "selected_fertilizer", selected_fertilizer)
+	config.set_value("player", "garden_selected_seed", garden_selected_seed)
+	config.set_value("player", "orchard_selected_sapling", orchard_selected_sapling)
 	config.set_value("prestige", "reprice_migrated", prestige_reprice_migrated)
 	config.set_value("prestige", "reprice_100b_migrated", prestige_100b_migrated)
 	config.set_value("prestige", "reprice_100b_v2_migrated", prestige_100b_v2_migrated)
@@ -4152,6 +4160,9 @@ func load_data() -> void:
 	garden_auto_plant_rows = int(config.get_value("prestige", "garden_auto_plant_rows", 0))
 	orchard_auto_plant_rows = int(config.get_value("prestige", "orchard_auto_plant_rows", 0))
 	guild_garden_auto_plant_rows = int(config.get_value("prestige", "guild_garden_auto_plant_rows", 0))
+	selected_fertilizer = str(config.get_value("player", "selected_fertilizer", ""))
+	garden_selected_seed = int(config.get_value("player", "garden_selected_seed", -1))
+	orchard_selected_sapling = int(config.get_value("player", "orchard_selected_sapling", -1))
 
 	## One-time repricing migration: reconcile levels bought at old prices with
 	## the retuned (pricier) curves, refunding any excess to spendable xp.
