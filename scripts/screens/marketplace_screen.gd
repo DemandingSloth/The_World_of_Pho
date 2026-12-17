@@ -11,11 +11,17 @@ signal purchase_completed
 ## treats a negative id as "unset" and auto-assigns one instead — which broke the
 ## Max option. This value is far above any real quantity so checks stay unambiguous.
 const QTY_MAX := 1_000_000
+const VALID_TABS := ["tiles", "seeds", "tools", "items", "food", "gems"]
 
 
 ## ── Dynamic UI references (built in enter()) ─────────────────────
 var _coins_label: Label = null
 var _tokens_label: Label = null  ## Online marketplace token balance (server-authoritative)
+var _feedback_label: Label = null
+var _feedback_tween: Tween = null
+var _actions_row: HBoxContainer = null
+var _storage_btn: Button = null
+var _refresh_btn: Button = null
 var _market_grid: VBoxContainer = null
 var _tab_bar: HBoxContainer = null
 var _seeds_content: VBoxContainer = null
@@ -37,6 +43,9 @@ var _tiles_scroll: ScrollContainer = null
 ## async rebuilds restore the user's scroll position instead of jumping to 0.
 var _pending_scroll: Dictionary = {}  ## ScrollContainer -> int
 var _scroll_tokens: Dictionary = {}   ## ScrollContainer -> int
+## Per-tab row-update callbacks so buy/sell/qty changes update rows in-place.
+var _row_refreshers: Dictionary = {}  ## String (tab_name) -> Array[Callable]
+var _suppress_signal_refresh: bool = false
 var _qty_dropdown: OptionButton = null
 var _sort_dropdown: OptionButton = null
 var _seed_qty_dropdown: OptionButton = null
@@ -89,7 +98,9 @@ func enter(params: Dictionary = {}) -> void:
 
 	# Build the full marketplace UI
 	_build_ui()
-	_show_tab("tiles")
+	var tab_idx: int = PlayerData.get_market_pref("last_tab", 0)
+	var initial_tab: String = VALID_TABS[tab_idx] if (tab_idx >= 0 and tab_idx < VALID_TABS.size()) else "tiles"
+	_show_tab(initial_tab)
 
 	# Tick once per second so the top-right restock countdown updates live.
 	_refresh_timer = Timer.new()
@@ -206,25 +217,41 @@ func _build_ui() -> void:
 	online_btn.pressed.connect(_on_open_online_market)
 	content.add_child(online_btn)
 
-	# Storage upgrade button
-	var storage_btn := Button.new()
-	storage_btn.name = "StorageBtn"
-	storage_btn.add_theme_font_size_override("font_size", 11)
-	storage_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	storage_btn.custom_minimum_size.y = 48
-	storage_btn.pressed.connect(_on_buy_storage)
-	_update_storage_btn(storage_btn)
-	content.add_child(storage_btn)
+	# Storage upgrade + Refresh stock on one compact row
+	_actions_row = HBoxContainer.new()
+	_actions_row.name = "ActionsRow"
+	_actions_row.add_theme_constant_override("separation", 6)
+	_actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	# Refresh shop button (pay 500 coins for immediate restock)
-	var refresh_btn := Button.new()
-	refresh_btn.name = "RefreshBtn"
-	refresh_btn.add_theme_font_size_override("font_size", 11)
-	refresh_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	refresh_btn.custom_minimum_size.y = 36
-	refresh_btn.pressed.connect(_on_buy_refresh)
-	content.add_child(refresh_btn)
+	_storage_btn = Button.new()
+	_storage_btn.name = "StorageBtn"
+	_storage_btn.add_theme_font_size_override("font_size", 11)
+	_storage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_storage_btn.clip_text = true
+	_storage_btn.custom_minimum_size.y = 40
+	_storage_btn.pressed.connect(_on_buy_storage)
+	_update_storage_btn(_storage_btn)
+	_actions_row.add_child(_storage_btn)
+
+	_refresh_btn = Button.new()
+	_refresh_btn.name = "RefreshBtn"
+	_refresh_btn.add_theme_font_size_override("font_size", 11)
+	_refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refresh_btn.clip_text = true
+	_refresh_btn.custom_minimum_size.y = 40
+	_refresh_btn.pressed.connect(_on_buy_refresh)
+	_actions_row.add_child(_refresh_btn)
+	content.add_child(_actions_row)
 	_update_refresh_btn()
+
+	# Transient purchase/sale/error feedback banner (fixed height avoids layout shift)
+	_feedback_label = Label.new()
+	_feedback_label.name = "FeedbackLabel"
+	_feedback_label.custom_minimum_size.y = 18
+	_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_feedback_label.add_theme_font_size_override("font_size", 11)
+	_feedback_label.modulate.a = 0.0
+	content.add_child(_feedback_label)
 
 	# Tab bar — fill the full width and let the 5 tabs share it equally so the
 	# rightmost ("Gems") never clips off-screen on narrow devices.
@@ -313,12 +340,13 @@ func _build_ui() -> void:
 	_select_by_id(_qty_dropdown, PlayerData.get_market_pref("qty_tiles", 1))
 	_qty_dropdown.item_selected.connect(func(_i):
 		PlayerData.set_market_pref("qty_tiles", _qty_dropdown.get_selected_id())
-		## Rebuild the active tab so each Sell button's payout reflects the new
-		## quantity (tiles and tools share this Qty dropdown).
-		if _current_tab == "tiles":
-			_rebuild_tiles_grid()
-		elif _current_tab == "tools":
-			_rebuild_tool_shop())
+		## Update Buy/Sell button totals in-place when possible.
+		if _current_tab in ["tiles", "tools"]:
+			if not _refresh_tab_in_place(_current_tab):
+				if _current_tab == "tiles":
+					_rebuild_tiles_grid()
+				else:
+					_rebuild_tool_shop())
 	qty_row.add_child(_qty_dropdown)
 	var sort_label := Label.new()
 	sort_label.text = "  Sort:"
@@ -351,9 +379,7 @@ func _build_ui() -> void:
 	content.add_child(confirm_row)
 
 	# Tiles scroll + grid
-	_tiles_scroll = ScrollContainer.new()
-	_tiles_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tiles_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tiles_scroll = _make_scroll()
 	_market_grid = VBoxContainer.new()
 	_market_grid.name = "MarketGrid"
 	_market_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -406,14 +432,12 @@ func _build_ui() -> void:
 	_select_by_id(_seed_qty_dropdown, PlayerData.get_market_pref("qty_seeds", 1))
 	_seed_qty_dropdown.item_selected.connect(func(_i):
 		PlayerData.set_market_pref("qty_seeds", _seed_qty_dropdown.get_selected_id())
-		## Rebuild so each Sell button's payout reflects the new quantity.
-		_rebuild_seed_shop())
+		if not _refresh_tab_in_place("seeds"):
+			_rebuild_seed_shop())
 	seed_qty_row.add_child(_seed_qty_dropdown)
 	_seeds_content.add_child(seed_qty_row)
 
-	var seed_scroll := ScrollContainer.new()
-	seed_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	seed_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var seed_scroll := _make_scroll()
 	var seed_grid := VBoxContainer.new()
 	seed_grid.name = "SeedShopGrid"
 	seed_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -435,9 +459,7 @@ func _build_ui() -> void:
 	tool_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tools_content.add_child(tool_info)
 
-	var tool_scroll := ScrollContainer.new()
-	tool_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var tool_scroll := _make_scroll()
 	var tool_grid := VBoxContainer.new()
 	tool_grid.name = "ToolShopGrid"
 	tool_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -452,9 +474,7 @@ func _build_ui() -> void:
 	_items_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_items_content.add_theme_constant_override("separation", 6)
 
-	var items_scroll := ScrollContainer.new()
-	items_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	items_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var items_scroll := _make_scroll()
 	var items_grid := VBoxContainer.new()
 	items_grid.name = "ItemsGrid"
 	items_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -469,9 +489,7 @@ func _build_ui() -> void:
 	_food_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_food_content.add_theme_constant_override("separation", 6)
 
-	var food_scroll := ScrollContainer.new()
-	food_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	food_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var food_scroll := _make_scroll()
 	var food_grid := VBoxContainer.new()
 	food_grid.name = "FoodGrid"
 	food_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -486,9 +504,7 @@ func _build_ui() -> void:
 	_gems_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_gems_content.add_theme_constant_override("separation", 6)
 
-	var gems_scroll := ScrollContainer.new()
-	gems_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gems_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var gems_scroll := _make_scroll()
 	var gems_grid := VBoxContainer.new()
 	gems_grid.name = "GemsGrid"
 	gems_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -514,16 +530,21 @@ func _on_tab(tab_name: String) -> void:
 
 func _show_tab(tab_name: String) -> void:
 	_current_tab = tab_name
+	var tab_idx := VALID_TABS.find(tab_name)
+	if tab_idx >= 0:
+		PlayerData.set_market_pref("last_tab", tab_idx)
 	# Toggle visibility
 	var qty_row = _tiles_scroll.get_parent().get_node_or_null("QtyRow")
 	if qty_row:
 		qty_row.visible = (tab_name == "tiles" or tab_name == "tools")
-	var storage_btn = _tiles_scroll.get_parent().get_node_or_null("StorageBtn")
-	if storage_btn:
-		storage_btn.visible = (tab_name == "tiles")
-	var refresh_btn = _tiles_scroll.get_parent().get_node_or_null("RefreshBtn")
-	if refresh_btn:
-		refresh_btn.visible = (tab_name != "items" and tab_name != "food")
+	var show_storage := (tab_name == "tiles")
+	var show_refresh := (tab_name != "items" and tab_name != "food")
+	if _storage_btn != null and is_instance_valid(_storage_btn):
+		_storage_btn.visible = show_storage
+	if _refresh_btn != null and is_instance_valid(_refresh_btn):
+		_refresh_btn.visible = show_refresh
+	if _actions_row != null and is_instance_valid(_actions_row):
+		_actions_row.visible = show_storage or show_refresh
 	_tiles_scroll.visible = (tab_name == "tiles")
 	_seeds_content.visible = (tab_name == "seeds")
 	_tools_content.visible = (tab_name == "tools")
@@ -557,6 +578,68 @@ func _show_tab(tab_name: String) -> void:
 
 
 ## ── Private: Tiles Grid ──────────────────────────────────────────
+
+
+func _make_scroll() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 16
+	return scroll
+
+
+func _show_feedback(msg: String, is_error: bool = false) -> void:
+	if _feedback_label == null or not is_instance_valid(_feedback_label):
+		return
+	_feedback_label.text = msg
+	_feedback_label.modulate = Color(1.0, 0.45, 0.4, 1.0) if is_error else Color(0.45, 1.0, 0.55, 1.0)
+	if _feedback_tween != null and _feedback_tween.is_valid():
+		_feedback_tween.kill()
+	if not is_inside_tree():
+		return
+	_feedback_tween = create_tween()
+	_feedback_tween.tween_interval(1.4)
+	_feedback_tween.tween_property(_feedback_label, "modulate:a", 0.0, 0.4)
+
+
+func _buy_btn_text(qty: int, total_cost: int) -> String:
+	if total_cost <= 0:
+		return "Buy\nFREE" if qty <= 1 else "Buy ×%d\nFREE" % qty
+	if qty <= 1:
+		return "Buy\n%s" % PlayerData.format_number(total_cost)
+	return "Buy ×%d\n%s" % [qty, PlayerData.format_number(total_cost)]
+
+
+func _style_buy_row(icon_ctrl: Control, info_ctrl: Control, buy_btn: Button, can_buy: bool, out_of_stock: bool = false) -> void:
+	var dim := Color.WHITE if can_buy else Color(0.6, 0.6, 0.65, 0.85)
+	if icon_ctrl != null and is_instance_valid(icon_ctrl):
+		icon_ctrl.modulate = dim
+	if info_ctrl != null and is_instance_valid(info_ctrl):
+		info_ctrl.modulate = dim
+	if buy_btn != null and is_instance_valid(buy_btn):
+		if out_of_stock:
+			buy_btn.text = "Out of\nStock"
+			buy_btn.modulate = Color(0.95, 0.6, 0.6, 0.9)
+		else:
+			buy_btn.modulate = Color.WHITE if can_buy else Color(0.65, 0.65, 0.7)
+
+
+func _refresh_tab_in_place(tab_name: String) -> bool:
+	var refreshers: Array = _row_refreshers.get(tab_name, [])
+	if refreshers.is_empty():
+		return false
+	_refresh_coins_label()
+	if _storage_btn != null and is_instance_valid(_storage_btn):
+		_update_storage_btn(_storage_btn)
+	_update_refresh_btn()
+	if tab_name == "seeds":
+		_refresh_seed_info_label()
+	elif tab_name == "tools":
+		_refresh_tool_info_label()
+	for fn in refreshers:
+		if fn is Callable and fn.is_valid():
+			fn.call()
+	return true
 
 
 func _capture_scroll(grid: Control) -> Array:
@@ -631,13 +714,14 @@ func _rebuild_tiles_grid() -> void:
 		func(d): return PlayerData.get_shop_stock(d.piece_type),
 		func(d): return PlayerData.count_in_inventory(d.piece_type))
 
-	for def in defs:
-		var price := PlayerData.get_piece_price(def.piece_type)
-		var owned := PlayerData.count_in_inventory(def.piece_type)
-		var stock: int = PlayerData.get_shop_stock(def.piece_type) if def.piece_type != Piece.Type.PAWN else 99
+	_row_refreshers["tiles"] = []
+	var tile_refreshers: Array = _row_refreshers["tiles"]
 
+	for def in defs:
+		var pt: Piece.Type = def.piece_type
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		# Icon
 		var icon_btn := Button.new()
@@ -664,32 +748,56 @@ func _rebuild_tiles_grid() -> void:
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 		info.add_child(name_lbl)
-		var price_text := "FREE" if price == 0 else "%s coins" % PlayerData.format_number(price)
 		var price_lbl := Label.new()
-		price_lbl.text = "Buy: %s : Sell: %s\nIn Stock: %d : In Inventory: %d" % [
-			price_text, PlayerData.format_number(price / 2), stock, owned]
 		price_lbl.add_theme_font_size_override("font_size", 11)
 		price_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.8))
 		info.add_child(price_lbl)
 		row.add_child(info)
 
-		# Buy button
+		# Buy button (stays clickable so blocked taps can show a clear message)
 		var buy_btn := Button.new()
-		buy_btn.text = "Buy"
-		buy_btn.add_theme_font_size_override("font_size", 12)
-		buy_btn.custom_minimum_size = Vector2(44, 48)
-		buy_btn.disabled = (stock <= 0 and def.piece_type != Piece.Type.PAWN)
-		buy_btn.pressed.connect(_on_buy_piece.bind(def.piece_type))
+		buy_btn.add_theme_font_size_override("font_size", 11)
+		buy_btn.custom_minimum_size = Vector2(64, 48)
+		buy_btn.pressed.connect(_on_buy_piece.bind(pt))
 		row.add_child(buy_btn)
 
 		# Sell button — shows the coin payout for the current quantity selection.
 		var sell_btn := Button.new()
-		sell_btn.text = _sell_btn_text(_resolve_sell_qty(_qty_dropdown, owned), price / 2)
-		sell_btn.add_theme_font_size_override("font_size", 12)
-		sell_btn.custom_minimum_size = Vector2(56, 48)
-		sell_btn.disabled = (owned <= 0)
-		sell_btn.pressed.connect(_on_sell_piece.bind(def.piece_type))
+		sell_btn.add_theme_font_size_override("font_size", 11)
+		sell_btn.custom_minimum_size = Vector2(60, 48)
+		sell_btn.pressed.connect(_on_sell_piece.bind(pt))
 		row.add_child(sell_btn)
+
+		var refresh_row := func() -> void:
+			if not is_instance_valid(row):
+				return
+			var price := PlayerData.get_piece_price(pt)
+			var owned := PlayerData.count_in_inventory(pt)
+			var stock: int = PlayerData.get_shop_stock(pt) if pt != Piece.Type.PAWN else 99
+			var price_text := "FREE" if price == 0 else "%s coins" % PlayerData.format_number(price)
+			price_lbl.text = "Buy: %s : Sell: %s\nIn Stock: %d : In Inventory: %d" % [
+				price_text, PlayerData.format_number(price / 2), stock, owned]
+
+			var sel_qty := _get_qty()
+			var space: int = maxi(PlayerData.MAX_INVENTORY - PlayerData.get_inventory_size(), 0)
+			var display_qty := sel_qty
+			if sel_qty == QTY_MAX:
+				var unit_p: int = maxi(price, 1)
+				var max_q := mini(int(PlayerData.coins / unit_p), space)
+				if pt != Piece.Type.PAWN:
+					max_q = mini(max_q, stock)
+				display_qty = maxi(max_q, 1)
+			var total_cost := price * display_qty
+			buy_btn.text = _buy_btn_text(display_qty, total_cost)
+			var out_of_stock := (stock <= 0 and pt != Piece.Type.PAWN)
+			var can_buy := (not out_of_stock) and space > 0 and PlayerData.coins >= price
+			_style_buy_row(icon_btn, info, buy_btn, can_buy, out_of_stock)
+
+			sell_btn.text = _sell_btn_text(_resolve_sell_qty(_qty_dropdown, owned), price / 2)
+			sell_btn.disabled = (owned <= 0)
+
+		refresh_row.call()
+		tile_refreshers.append(refresh_row)
 
 		_market_grid.add_child(row)
 		_market_grid.add_child(HSeparator.new())
@@ -700,45 +808,67 @@ func _rebuild_tiles_grid() -> void:
 
 
 func _on_buy_piece(piece_type: Piece.Type) -> void:
-	var qty := _get_qty()
-	if PlayerData.get_inventory_size() >= PlayerData.MAX_INVENTORY:
-		_coins_label.text = "Inventory FULL (%d / %d)" % [
-			PlayerData.get_inventory_size(), PlayerData.MAX_INVENTORY]
+	var piece_def := PieceRegistry.get_def(piece_type)
+	var piece_name: String = piece_def.display_name if piece_def != null else "Tile"
+	var price := PlayerData.get_piece_price(piece_type)
+	if piece_type != Piece.Type.PAWN and PlayerData.get_shop_stock(piece_type) <= 0:
+		_show_feedback("%s is out of stock!" % piece_name, true)
 		return
+	if PlayerData.get_inventory_size() >= PlayerData.MAX_INVENTORY:
+		var msg := "Inventory full (%d/%d)!" % [
+			PlayerData.get_inventory_size(), PlayerData.MAX_INVENTORY]
+		if PlayerData.can_buy_storage():
+			msg += " Upgrade storage above."
+			_pulse_storage_btn()
+		_show_feedback(msg, true)
+		return
+	var qty := _get_qty()
 	## "Max" — buy as many as coins, stock, and inventory space allow.
 	if qty == QTY_MAX:
-		var price: int = maxi(PlayerData.get_piece_price(piece_type), 1)
-		var affordable: int = int(PlayerData.coins / price)
+		var unit_p: int = maxi(price, 1)
+		var affordable: int = int(PlayerData.coins / unit_p)
 		var space: int = PlayerData.MAX_INVENTORY - PlayerData.get_inventory_size()
 		qty = mini(affordable, space)
 		if piece_type != Piece.Type.PAWN:
 			qty = mini(qty, PlayerData.get_shop_stock(piece_type))
 		if qty <= 0:
-			_coins_label.text = "Can't buy any (coins/stock/space)."
+			_show_feedback("Not enough coins! Need %s" % PlayerData.format_coins(price), true)
 			return
 		## purchase_tiles clamps each call to MAX_PURCHASE_QTY, so buy in batches
 		## until the whole "Max" amount is purchased.
 		var bought := 0
+		_suppress_signal_refresh = true
 		while bought < qty and PlayerData.purchase_tiles(piece_type, qty - bought):
 			var step: int = mini(qty - bought, PlayerData.MAX_PURCHASE_QTY)
 			bought += step
+		_suppress_signal_refresh = false
 		if bought > 0:
-			_rebuild_tiles_grid()
+			_refresh_tab_in_place("tiles")
+			_show_feedback("Bought %d× %s (-%s)" % [bought, piece_name, PlayerData.format_coins(price * bought)])
 			purchase_completed.emit()
+		else:
+			_show_feedback("Can't buy %s right now." % piece_name, true)
 		return
+	if PlayerData.coins < price * qty:
+		var need := price * qty - PlayerData.coins
+		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(need), true)
+		return
+	_suppress_signal_refresh = true
 	var success := PlayerData.purchase_tiles(piece_type, qty)
+	_suppress_signal_refresh = false
 	if success:
-		_rebuild_tiles_grid()
+		_refresh_tab_in_place("tiles")
+		_show_feedback("Bought %d× %s (-%s)" % [qty, piece_name, PlayerData.format_coins(price * qty)])
 		purchase_completed.emit()
 	else:
-		_coins_label.text = "Not enough coins! (%s)" % PlayerData.format_number(PlayerData.coins)
+		_show_feedback("Not enough stock or space for %s!" % piece_name, true)
 
 
 func _on_sell_piece(piece_type: Piece.Type) -> void:
 	var qty := _get_qty()
 	var owned := PlayerData.count_in_inventory(piece_type)
 	if owned <= 0:
-		_coins_label.text = "None to sell!"
+		_show_feedback("None to sell!", true)
 		return
 	## "Max" sells everything owned of this piece. sell_tiles already handles the
 	## full quantity in ONE pass (single inventory scan + single save), so call
@@ -748,8 +878,14 @@ func _on_sell_piece(piece_type: Piece.Type) -> void:
 	if to_sell > 0:
 		if not await _confirm_sale(ItemKeyRegistry.tile_key(piece_type), to_sell):
 			return
+		var piece_def := PieceRegistry.get_def(piece_type)
+		var piece_name: String = piece_def.display_name if piece_def != null else "Tile"
+		var payout := (PlayerData.get_piece_price(piece_type) / 2) * to_sell
+		_suppress_signal_refresh = true
 		PlayerData.sell_tiles(piece_type, to_sell)
-	_rebuild_tiles_grid()
+		_suppress_signal_refresh = false
+		_refresh_tab_in_place("tiles")
+		_show_feedback("Sold %d× %s (+%s)" % [to_sell, piece_name, PlayerData.format_coins(payout)])
 
 
 ## Asks "Sell N × Item for X coins?" before any sale back to the game.
@@ -792,6 +928,8 @@ func _rebuild_seed_shop() -> void:
 	## rows (and height) during async icon/frame awaits instead of collapsing
 	## and jumping the ScrollContainer to 0 mid-rebuild.
 	var staging := VBoxContainer.new()
+	_row_refreshers["seeds"] = []
+	var seed_refreshers: Array = _row_refreshers["seeds"]
 
 	## Sort row (Name / Cost / Stock / Owned), remembered across rebuilds.
 	var seed_sort_parts := _make_sort_row(true, "Cost", _sort_mode_seeds, _on_seeds_sort_changed)
@@ -824,6 +962,7 @@ func _rebuild_seed_shop() -> void:
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		# Seed icon (first frame of spritesheet)
 		var icon_btn := Button.new()
@@ -872,39 +1011,56 @@ func _rebuild_seed_shop() -> void:
 		var crop_id: String = PlayerData.get_crop_id_for_plant_type(i)
 		var sell_value: int = PlayerData.get_crop_sell_price(crop_id) if crop_id != "" \
 				else int(def["reward"] * PlayerData.get_garden_profit_multiplier())
-		## "Crop:" = what one harvested crop sells for (prestige-scaled).
-		## "Sellback:" = what this seed sells back for (half its buy price).
-		detail_lbl.text = "%s | Crop:%s | Sellback:%s | Stk:%d | Own:%d" % [
-			time_text, PlayerData.format_coins(sell_value),
-			PlayerData.format_coins(PlayerData.get_seed_sell_value(i)),
-			stock, Garden.get_seed_count(i)]
 		detail_lbl.add_theme_font_size_override("font_size", 9)
 		detail_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		info.add_child(detail_lbl)
 		row.add_child(info)
 
-		# Buy button
+		# Buy button (stays clickable so blocked taps can show a clear message)
 		var buy_btn := Button.new()
-		buy_btn.text = "Buy"
 		buy_btn.add_theme_font_size_override("font_size", 11)
-		buy_btn.custom_minimum_size = Vector2(44, 48)
-		var can_afford: bool = PlayerData.coins >= int(def["seed_cost"])
-		var has_space: bool = Garden.get_total_seeds_and_saplings() < Garden.MAX_SEED_STORAGE
-		buy_btn.disabled = (stock <= 0) or (not can_afford) or (not has_space)
+		buy_btn.custom_minimum_size = Vector2(62, 48)
 		buy_btn.pressed.connect(_on_buy_seed.bind(i))
 		row.add_child(buy_btn)
 
 		# Sell button — sells owned seeds at half their buy price (uses the seed
 		# qty dropdown). Disabled when none are owned.
-		var seed_owned := Garden.get_seed_count(i)
 		var sell_btn := Button.new()
-		sell_btn.text = _sell_btn_text(_seed_sell_qty(seed_owned), PlayerData.get_seed_sell_value(i))
 		sell_btn.add_theme_font_size_override("font_size", 11)
 		sell_btn.custom_minimum_size = Vector2(56, 48)
-		sell_btn.disabled = seed_owned <= 0
 		sell_btn.pressed.connect(_on_sell_seed.bind(i))
 		row.add_child(sell_btn)
+
+		var plant_idx: int = i
+		var seed_cost: int = int(def["seed_cost"])
+		var refresh_seed_row := func() -> void:
+			if not is_instance_valid(row):
+				return
+			var cur_stock: int = Garden.get_seed_shop_stock(plant_idx)
+			var cur_owned: int = Garden.get_seed_count(plant_idx)
+			detail_lbl.text = "%s | Crop:%s | Sellback:%s | Stk:%d | Own:%d" % [
+				time_text, PlayerData.format_coins(sell_value),
+				PlayerData.format_coins(PlayerData.get_seed_sell_value(plant_idx)),
+				cur_stock, cur_owned]
+
+			var sel_qty := _get_seed_qty()
+			var space: int = maxi(Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings(), 0)
+			var display_qty := sel_qty
+			if sel_qty == QTY_MAX:
+				var max_q := mini(int(PlayerData.coins / maxi(seed_cost, 1)), mini(cur_stock, space))
+				display_qty = maxi(max_q, 1)
+			var total_cost := seed_cost * display_qty
+			buy_btn.text = _buy_btn_text(display_qty, total_cost)
+			var out_of_stock: bool = cur_stock <= 0
+			var can_buy: bool = (not out_of_stock) and PlayerData.coins >= seed_cost and space > 0
+			_style_buy_row(icon_btn, info, buy_btn, can_buy, out_of_stock)
+
+			sell_btn.text = _sell_btn_text(_seed_sell_qty(cur_owned), PlayerData.get_seed_sell_value(plant_idx))
+			sell_btn.disabled = cur_owned <= 0
+
+		refresh_seed_row.call()
+		seed_refreshers.append(refresh_seed_row)
 
 		staging.add_child(row)
 
@@ -935,6 +1091,7 @@ func _rebuild_seed_shop() -> void:
 			var stock: int = Orchard.get_sapling_shop_stock(t)
 			var t_row := HBoxContainer.new()
 			t_row.add_theme_constant_override("separation", 8)
+			t_row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 			var t_icon := Button.new()
 			t_icon.custom_minimum_size = Vector2(42, 42)
@@ -968,39 +1125,56 @@ func _rebuild_seed_shop() -> void:
 			t_info.add_child(t_name)
 
 			var t_detail := Label.new()
-			## Show the sapling's sellback value (half its buy price) so the Sell
-			## button's payout is clear, plus the fruit's daily sell price.
-			t_detail.text = "Stk:%d | Own:%d | Sellback:%s | %s fruit:%s" % [
-				stock, Orchard.get_sapling_count(t),
-				PlayerData.format_coins(Orchard.get_sapling_sell_value(t)),
-				t_def["fruit_name"], PlayerData.format_coins(t_def["fruit_sell_price"])]
 			t_detail.add_theme_font_size_override("font_size", 9)
 			t_detail.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 			t_info.add_child(t_detail)
 			t_row.add_child(t_info)
 
 			var t_buy_btn := Button.new()
-			t_buy_btn.text = "Buy"
 			t_buy_btn.add_theme_font_size_override("font_size", 11)
-			t_buy_btn.custom_minimum_size = Vector2(44, 48)
-			var cost: int = int(t_def["sapling_cost"])
-			var can_afford: bool = PlayerData.coins >= cost
-			## Saplings share the seed storage pool.
-			var has_space: bool = Garden.get_total_seeds_and_saplings() < Garden.MAX_SEED_STORAGE
-			t_buy_btn.disabled = (stock <= 0) or (not can_afford) or (not has_space)
+			t_buy_btn.custom_minimum_size = Vector2(62, 48)
 			t_buy_btn.pressed.connect(_on_buy_sapling.bind(t))
 			t_row.add_child(t_buy_btn)
 
 			# Sell button — sells owned saplings at half buy price (seed qty
 			# dropdown). Disabled when none are owned.
-			var sap_owned := Orchard.get_sapling_count(t)
 			var t_sell_btn := Button.new()
-			t_sell_btn.text = _sell_btn_text(_seed_sell_qty(sap_owned), Orchard.get_sapling_sell_value(t))
 			t_sell_btn.add_theme_font_size_override("font_size", 11)
 			t_sell_btn.custom_minimum_size = Vector2(56, 48)
-			t_sell_btn.disabled = sap_owned <= 0
 			t_sell_btn.pressed.connect(_on_sell_sapling.bind(t))
 			t_row.add_child(t_sell_btn)
+
+			var tree_idx: int = t
+			var sap_cost: int = int(t_def["sapling_cost"])
+			var fruit_name: String = str(t_def["fruit_name"])
+			var fruit_price: int = int(t_def["fruit_sell_price"])
+			var refresh_sap_row := func() -> void:
+				if not is_instance_valid(t_row):
+					return
+				var cur_stock: int = Orchard.get_sapling_shop_stock(tree_idx)
+				var cur_owned: int = Orchard.get_sapling_count(tree_idx)
+				t_detail.text = "Stk:%d | Own:%d | Sellback:%s | %s fruit:%s" % [
+					cur_stock, cur_owned,
+					PlayerData.format_coins(Orchard.get_sapling_sell_value(tree_idx)),
+					fruit_name, PlayerData.format_coins(fruit_price)]
+
+				var sel_qty := _get_seed_qty()
+				var space: int = maxi(Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings(), 0)
+				var display_qty := sel_qty
+				if sel_qty == QTY_MAX:
+					var max_q := mini(int(PlayerData.coins / maxi(sap_cost, 1)), mini(cur_stock, space))
+					display_qty = maxi(max_q, 1)
+				var total_cost := sap_cost * display_qty
+				t_buy_btn.text = _buy_btn_text(display_qty, total_cost)
+				var out_of_stock: bool = cur_stock <= 0
+				var can_buy: bool = (not out_of_stock) and PlayerData.coins >= sap_cost and space > 0
+				_style_buy_row(t_icon, t_info, t_buy_btn, can_buy, out_of_stock)
+
+				t_sell_btn.text = _sell_btn_text(_seed_sell_qty(cur_owned), Orchard.get_sapling_sell_value(tree_idx))
+				t_sell_btn.disabled = cur_owned <= 0
+
+			refresh_sap_row.call()
+			seed_refreshers.append(refresh_sap_row)
 
 			staging.add_child(t_row)
 	_swap_grid_children(shop_grid, staging)
@@ -1038,72 +1212,101 @@ func _crop_atlas_to_used(tex: Texture2D, min_box: int = 24) -> Texture2D:
 	return cropped
 
 
+func _get_seed_qty() -> int:
+	if _seed_qty_dropdown != null and is_instance_valid(_seed_qty_dropdown):
+		return _seed_qty_dropdown.get_item_id(_seed_qty_dropdown.selected)
+	return 1
+
+
 func _on_buy_seed(plant_type: int) -> void:
 	var def: Dictionary = GardenData.PLANT_DEFS[plant_type]
+	var seed_name: String = str(def["name"])
 	var cost: int = int(def["seed_cost"])
-	var qty: int = 1
-	if _seed_qty_dropdown != null and is_instance_valid(_seed_qty_dropdown):
-		qty = _seed_qty_dropdown.get_item_id(_seed_qty_dropdown.selected)
-	# Clamp by affordability, stock, and storage space
-	var affordable_qty := int(PlayerData.coins / maxi(cost, 1))
 	var stock := Garden.get_seed_shop_stock(plant_type)
+	if stock <= 0:
+		_show_feedback("%s is out of stock!" % seed_name, true)
+		return
 	var space := Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings()
+	if space <= 0:
+		_show_feedback("Seed/Sapling storage full!", true)
+		return
+	var qty: int = _get_seed_qty()
+	var affordable_qty := int(PlayerData.coins / maxi(cost, 1))
+	if qty != QTY_MAX and PlayerData.coins < cost * qty:
+		var need := cost * qty - PlayerData.coins
+		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(need), true)
+		return
 	## "Max" — the affordability/stock/space clamps below determine the amount.
 	if qty == QTY_MAX:
 		qty = maxi(affordable_qty, maxi(stock, space))
 	qty = mini(qty, mini(affordable_qty, mini(stock, space)))
 	if qty <= 0:
+		_show_feedback("Not enough coins! Need %s" % PlayerData.format_coins(cost), true)
 		return
+	_suppress_signal_refresh = true
 	if not Garden.consume_seed_shop_stock(plant_type, qty):
+		_suppress_signal_refresh = false
+		_show_feedback("%s is out of stock!" % seed_name, true)
 		return
 	PlayerData.coins -= cost * qty
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
 	Garden.add_seeds(plant_type, qty)
-	_rebuild_seed_shop()
+	_suppress_signal_refresh = false
+	if not _refresh_tab_in_place("seeds"):
+		_rebuild_seed_shop()
+	_show_feedback("Bought %d× %s (-%s)" % [qty, seed_name, PlayerData.format_coins(cost * qty)])
 
 
 func _on_buy_sapling(tree_type: int) -> void:
 	if get_node_or_null("/root/Orchard") == null:
 		return
 	var def: Dictionary = Orchard.get_tree_def(tree_type)
+	var sap_name: String = "%s Sapling" % str(def.get("fruit_name", "Tree"))
 	var cost: int = int(def.get("sapling_cost", 0))
 	var stock: int = Orchard.get_sapling_shop_stock(tree_type)
-	if stock <= 0 or PlayerData.coins < cost:
+	if stock <= 0:
+		_show_feedback("%s is out of stock!" % sap_name, true)
+		return
+	var space: int = Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings()
+	if space <= 0:
+		_show_feedback("Seed/Sapling storage full!", true)
 		return
 
 	## Honor the seed-tab quantity selector (saplings live in the seeds tab).
-	var qty: int = 1
-	if _seed_qty_dropdown != null and is_instance_valid(_seed_qty_dropdown):
-		qty = _seed_qty_dropdown.get_item_id(_seed_qty_dropdown.selected)
+	var qty: int = _get_seed_qty()
 	var affordable: int = int(PlayerData.coins / maxi(cost, 1))
-	## Saplings share the seed storage pool.
-	var space: int = Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings()
+	if qty != QTY_MAX and PlayerData.coins < cost * qty:
+		var need := cost * qty - PlayerData.coins
+		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(need), true)
+		return
 	if qty == QTY_MAX:
 		qty = maxi(affordable, maxi(stock, space))
 	## Clamp by affordability, shop stock, and shared seed/sapling storage space.
 	qty = mini(qty, mini(affordable, mini(stock, space)))
 	if qty <= 0:
-		if space <= 0:
-			_coins_label.text = "Seed/Sapling storage full!"
+		_show_feedback("Not enough coins! Need %s" % PlayerData.format_coins(cost), true)
 		return
 
+	_suppress_signal_refresh = true
 	if not Orchard.consume_sapling_shop_stock(tree_type, qty):
+		_suppress_signal_refresh = false
+		_show_feedback("%s is out of stock!" % sap_name, true)
 		return
 	PlayerData.coins -= cost * qty
 	Orchard.add_saplings(tree_type, qty)
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
-	_rebuild_seed_shop()
-	_refresh_coins_label()
+	_suppress_signal_refresh = false
+	if not _refresh_tab_in_place("seeds"):
+		_rebuild_seed_shop()
+	_show_feedback("Bought %d× %s (-%s)" % [qty, sap_name, PlayerData.format_coins(cost * qty)])
 
 
 ## Returns the seed-tab quantity selection (from _seed_qty_dropdown), resolving
 ## "Max"/QTY_MAX to `owned` and clamping to it. Defaults to 1 if unavailable.
 func _seed_sell_qty(owned: int) -> int:
-	var sel := 1
-	if _seed_qty_dropdown != null and is_instance_valid(_seed_qty_dropdown):
-		sel = _seed_qty_dropdown.get_item_id(_seed_qty_dropdown.selected)
+	var sel := _get_seed_qty()
 	if sel == QTY_MAX:
 		return owned
 	return mini(sel, owned)
@@ -1113,9 +1316,14 @@ func _on_sell_seed(plant_type: int) -> void:
 	var qty := _seed_sell_qty(Garden.get_seed_count(plant_type))
 	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.seed_key(plant_type), qty):
 		return
-	if PlayerData.sell_seed(plant_type, qty) > 0:
-		_rebuild_seed_shop()
-		_refresh_coins_label()
+	_suppress_signal_refresh = true
+	var gained := PlayerData.sell_seed(plant_type, qty)
+	_suppress_signal_refresh = false
+	if gained > 0:
+		if not _refresh_tab_in_place("seeds"):
+			_rebuild_seed_shop()
+		var seed_name := str(GardenData.PLANT_DEFS[plant_type].get("name", "Seed"))
+		_show_feedback("Sold %d× %s (+%s)" % [qty, seed_name, PlayerData.format_coins(gained)])
 
 
 func _on_sell_sapling(tree_type: int) -> void:
@@ -1125,9 +1333,14 @@ func _on_sell_sapling(tree_type: int) -> void:
 	var skey := ItemKeyRegistry.sapling_key(str(Orchard.get_tree_def(tree_type).get("id", "")))
 	if qty <= 0 or not await _confirm_sale(skey, qty):
 		return
-	if Orchard.sell_sapling(tree_type, qty) > 0:
-		_rebuild_seed_shop()
-		_refresh_coins_label()
+	_suppress_signal_refresh = true
+	var gained := Orchard.sell_sapling(tree_type, qty)
+	_suppress_signal_refresh = false
+	if gained > 0:
+		if not _refresh_tab_in_place("seeds"):
+			_rebuild_seed_shop()
+		var sap_name := "%s Sapling" % str(Orchard.get_tree_def(tree_type).get("fruit_name", "Tree"))
+		_show_feedback("Sold %d× %s (+%s)" % [qty, sap_name, PlayerData.format_coins(gained)])
 
 
 ## ── Private: Tool Shop ───────────────────────────────────────────
@@ -1148,10 +1361,12 @@ func _rebuild_tool_shop() -> void:
 	_refresh_tool_info_label()
 
 	var staging := VBoxContainer.new()
+	_row_refreshers["tools"] = []
+	var tool_refreshers: Array = _row_refreshers["tools"]
 
 	## Deep Mine Excavator — one-time 5,000,000c unlock (shown once Deep Mine is
 	## unlocked). Always pinned at the top, above the sorted tool rows.
-	_add_excavator_row(staging)
+	_add_excavator_row(staging, tool_refreshers)
 
 	## Sort the tool list by the shared Qty/Sort dropdown (same as the tiles tab).
 	var tool_defs: Array = PlayerData.TOOL_DEFS.duplicate()
@@ -1180,6 +1395,7 @@ func _rebuild_tool_shop() -> void:
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		# Tool icon
 		var icon_btn := Button.new()
@@ -1207,54 +1423,76 @@ func _rebuild_tool_shop() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name_lbl := Label.new()
-		if is_permanent and owned > 0:
-			name_lbl.text = "%s — ✓ Owned" % def["name"]
-			name_lbl.modulate = Color(0.4, 1.0, 0.4)
-		else:
-			name_lbl.text = "%s — %s" % [def["name"], PlayerData.format_number(price)]
 		name_lbl.add_theme_font_size_override("font_size", 12)
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 		info.add_child(name_lbl)
 		var desc_lbl := Label.new()
-		if is_permanent:
-			desc_lbl.text = "%s" % def["description"]
-		else:
-			desc_lbl.text = "%s  |  Stock: %s  |  Owned: %s" % [
-				def["description"], PlayerData.format_number(stock), PlayerData.format_number(owned)]
 		desc_lbl.add_theme_font_size_override("font_size", 9)
 		desc_lbl.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 		info.add_child(desc_lbl)
 		row.add_child(info)
 
-		# Buy button
+		# Buy button (stays clickable when unowned so blocked taps show feedback)
 		var buy_btn := Button.new()
 		buy_btn.add_theme_font_size_override("font_size", 11)
-		buy_btn.custom_minimum_size = Vector2(60, 48)
-		if is_permanent and owned > 0:
-			buy_btn.text = "Owned"
-			buy_btn.disabled = true
-		elif is_permanent and owned <= 0:
-			# Permanent tools are always available to buy (not stock-limited)
-			buy_btn.text = "Buy"
-			buy_btn.disabled = (PlayerData.coins < price)
-			buy_btn.pressed.connect(_on_buy_tool.bind(tid))
-		else:
-			buy_btn.text = "Buy"
-			buy_btn.disabled = (stock <= 0) or (PlayerData.coins < price)
-			buy_btn.pressed.connect(_on_buy_tool.bind(tid))
+		buy_btn.custom_minimum_size = Vector2(64, 48)
+		buy_btn.pressed.connect(_on_buy_tool.bind(tid))
 		row.add_child(buy_btn)
 
 		# Sell button — non-permanent tools only (Tractor is permanent and never
 		# sellable). Sells at half buy price using the top Qty dropdown.
+		var sell_btn: Button = null
 		if not is_permanent:
-			var sell_btn := Button.new()
-			sell_btn.text = _sell_btn_text(_resolve_sell_qty(_qty_dropdown, owned), price / 2)
+			sell_btn = Button.new()
 			sell_btn.add_theme_font_size_override("font_size", 11)
 			sell_btn.custom_minimum_size = Vector2(60, 48)
-			sell_btn.disabled = owned <= 0
 			sell_btn.pressed.connect(_on_sell_tool.bind(tid))
 			row.add_child(sell_btn)
+
+		var tool_name: String = str(def["name"])
+		var tool_desc: String = str(def["description"])
+		var refresh_tool_row := func() -> void:
+			if not is_instance_valid(row):
+				return
+			var cur_stock: int = PlayerData.get_tool_shop_stock(tid)
+			var cur_owned: int = PlayerData.get_tool_count(tid)
+			var cur_price: int = PlayerData.get_tool_buy_price(tid)
+			if is_permanent and cur_owned > 0:
+				name_lbl.text = "%s — ✓ Owned" % tool_name
+				name_lbl.modulate = Color(0.4, 1.0, 0.4)
+				desc_lbl.text = tool_desc
+				buy_btn.text = "Owned"
+				buy_btn.disabled = true
+				_style_buy_row(icon_btn, info, buy_btn, true, false)
+			else:
+				name_lbl.text = "%s — %s" % [tool_name, PlayerData.format_number(cur_price)]
+				name_lbl.modulate = Color.WHITE
+				if is_permanent:
+					desc_lbl.text = tool_desc
+					buy_btn.text = _buy_btn_text(1, cur_price)
+					var can_buy := PlayerData.coins >= cur_price
+					buy_btn.disabled = false
+					_style_buy_row(icon_btn, info, buy_btn, can_buy, false)
+				else:
+					desc_lbl.text = "%s  |  Stock: %s  |  Owned: %s" % [
+						tool_desc, PlayerData.format_number(cur_stock), PlayerData.format_number(cur_owned)]
+					var sel_qty := _get_qty()
+					var display_qty := sel_qty
+					if sel_qty == QTY_MAX:
+						var max_q := mini(int(PlayerData.coins / maxi(cur_price, 1)), cur_stock)
+						display_qty = maxi(max_q, 1)
+					buy_btn.text = _buy_btn_text(display_qty, cur_price * display_qty)
+					var out_of_stock := cur_stock <= 0
+					var can_buy := (not out_of_stock) and PlayerData.coins >= cur_price
+					buy_btn.disabled = false
+					_style_buy_row(icon_btn, info, buy_btn, can_buy, out_of_stock)
+			if sell_btn != null:
+				sell_btn.text = _sell_btn_text(_resolve_sell_qty(_qty_dropdown, cur_owned), cur_price / 2)
+				sell_btn.disabled = cur_owned <= 0
+
+		refresh_tool_row.call()
+		tool_refreshers.append(refresh_tool_row)
 
 		staging.add_child(row)
 
@@ -1334,40 +1572,57 @@ func _on_sell_tiered_tool(tool_id: int, tier: int) -> void:
 
 func _on_buy_tool(tool_id: int) -> void:
 	var def: Dictionary = PlayerData.TOOL_DEFS[tool_id]
+	var tool_name: String = str(def.get("name", "Tool"))
 	var price: int = PlayerData.get_tool_buy_price(tool_id)
-	if PlayerData.coins < price:
-		return
 	var is_permanent: bool = bool(def.get("permanent", false))
 
 	if is_permanent:
+		if PlayerData.get_tool_count(tool_id) > 0:
+			return
+		if PlayerData.coins < price:
+			_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(price - PlayerData.coins), true)
+			return
 		# Permanent tools: buy once, no stock check needed
+		_suppress_signal_refresh = true
 		PlayerData.coins -= price
 		PlayerData.add_tool(tool_id, 1)
 		PlayerData.save_data()
 		PlayerData.data_changed.emit()
-		_rebuild_tool_shop()
+		_suppress_signal_refresh = false
+		if not _refresh_tab_in_place("tools"):
+			_rebuild_tool_shop()
+		_show_feedback("Bought %s (-%s)" % [tool_name, PlayerData.format_coins(price)])
 		return
 
-	## Determine quantity: for non-permanent tools, allow buying multiple
-	var qty: int = 1
-	if _qty_dropdown != null and is_instance_valid(_qty_dropdown):
-		qty = _qty_dropdown.get_selected_id()
-	## Clamp by affordability and stock
-	var affordable: int = int(PlayerData.coins / maxi(price, 1))
 	var stock: int = PlayerData.get_tool_shop_stock(tool_id)
+	if stock <= 0:
+		_show_feedback("%s is out of stock!" % tool_name, true)
+		return
+	var qty: int = _get_qty()
+	var affordable: int = int(PlayerData.coins / maxi(price, 1))
+	if qty != QTY_MAX and PlayerData.coins < price * qty:
+		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(price * qty - PlayerData.coins), true)
+		return
 	## "Max" — buy as many as coins and stock allow.
 	if qty == QTY_MAX:
 		qty = maxi(affordable, stock)
 	qty = mini(qty, mini(affordable, stock))
 	if qty <= 0:
+		_show_feedback("Not enough coins! Need %s" % PlayerData.format_coins(price), true)
 		return
+	_suppress_signal_refresh = true
 	if not PlayerData.consume_tool_shop_stock(tool_id, qty):
+		_suppress_signal_refresh = false
+		_show_feedback("%s is out of stock!" % tool_name, true)
 		return
 	PlayerData.coins -= price * qty
 	PlayerData.add_tool(tool_id, qty)
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
-	_rebuild_tool_shop()
+	_suppress_signal_refresh = false
+	if not _refresh_tab_in_place("tools"):
+		_rebuild_tool_shop()
+	_show_feedback("Bought %d× %s (-%s)" % [qty, tool_name, PlayerData.format_coins(price * qty)])
 
 
 ## Sells a non-permanent tool at half its buy price, honoring the top Qty
@@ -1377,32 +1632,35 @@ func _on_sell_tool(tool_id: int) -> void:
 	var owned := PlayerData.get_tool_count(tool_id)
 	if owned <= 0:
 		return
-	var qty: int = 1
-	if _qty_dropdown != null and is_instance_valid(_qty_dropdown):
-		qty = _qty_dropdown.get_selected_id()
+	var qty: int = _get_qty()
 	if qty == QTY_MAX:
 		qty = owned
 	qty = mini(qty, owned)
 	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.tool_key(tool_id), qty):
 		return
-	if PlayerData.sell_tool(tool_id, qty) > 0:
-		_rebuild_tool_shop()
-		_refresh_coins_label()
+	_suppress_signal_refresh = true
+	var gained := PlayerData.sell_tool(tool_id, qty)
+	_suppress_signal_refresh = false
+	if gained > 0:
+		if not _refresh_tab_in_place("tools"):
+			_rebuild_tool_shop()
+		var tool_name := str(PlayerData.TOOL_DEFS[tool_id].get("name", "Tool"))
+		_show_feedback("Sold %d× %s (+%s)" % [qty, tool_name, PlayerData.format_coins(gained)])
 
 
 ## Adds the one-time Deep Mine Excavator purchase row (5,000,000c). Only appears
 ## once the Deep Mine is unlocked; shows "Owned" state after purchase.
-func _add_excavator_row(tool_grid: Control) -> void:
+func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
 	if get_node_or_null("/root/DeepMine") == null:
 		return
 	if not DeepMine.is_unlocked():
 		return
 
-	var owned := DeepMine.has_excavator()
 	var price := DeepMineData.EXCAVATOR_COST
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Icon
 	var icon_btn := Button.new()
@@ -1425,11 +1683,6 @@ func _add_excavator_row(tool_grid: Control) -> void:
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_lbl := Label.new()
-	if owned:
-		name_lbl.text = "Excavator — ✓ Owned"
-		name_lbl.modulate = Color(0.4, 1.0, 0.4)
-	else:
-		name_lbl.text = "Excavator — %s" % PlayerData.format_number(price)
 	name_lbl.add_theme_font_size_override("font_size", 12)
 	name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 	info.add_child(name_lbl)
@@ -1444,24 +1697,50 @@ func _add_excavator_row(tool_grid: Control) -> void:
 	# Buy button
 	var buy_btn := Button.new()
 	buy_btn.add_theme_font_size_override("font_size", 11)
-	buy_btn.custom_minimum_size = Vector2(60, 48)
-	if owned:
-		buy_btn.text = "Owned"
-		buy_btn.disabled = true
-	else:
-		buy_btn.text = "Buy"
-		buy_btn.disabled = (PlayerData.coins < price)
-		buy_btn.pressed.connect(_on_buy_excavator)
+	buy_btn.custom_minimum_size = Vector2(64, 48)
+	buy_btn.pressed.connect(_on_buy_excavator)
 	row.add_child(buy_btn)
+
+	var refresh_excavator := func() -> void:
+		if not is_instance_valid(row):
+			return
+		var is_owned := DeepMine.has_excavator()
+		if is_owned:
+			name_lbl.text = "Excavator — ✓ Owned"
+			name_lbl.modulate = Color(0.4, 1.0, 0.4)
+			buy_btn.text = "Owned"
+			buy_btn.disabled = true
+			_style_buy_row(icon_btn, info, buy_btn, true, false)
+		else:
+			name_lbl.text = "Excavator — %s" % PlayerData.format_number(price)
+			name_lbl.modulate = Color.WHITE
+			buy_btn.text = _buy_btn_text(1, price)
+			var can_buy := PlayerData.coins >= price
+			buy_btn.disabled = false
+			_style_buy_row(icon_btn, info, buy_btn, can_buy, false)
+
+	refresh_excavator.call()
+	refreshers.append(refresh_excavator)
 
 	tool_grid.add_child(row)
 
 
 func _on_buy_excavator() -> void:
-	if DeepMine.buy_excavator():
-		_rebuild_tool_shop()
+	if DeepMine.has_excavator():
+		return
+	var price := DeepMineData.EXCAVATOR_COST
+	if PlayerData.coins < price:
+		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(price - PlayerData.coins), true)
+		return
+	_suppress_signal_refresh = true
+	var ok := DeepMine.buy_excavator()
+	_suppress_signal_refresh = false
+	if ok:
+		if not _refresh_tab_in_place("tools"):
+			_rebuild_tool_shop()
+		_show_feedback("Bought Excavator (-%s)" % PlayerData.format_coins(price))
 	else:
-		_coins_label.text = "Can't buy Excavator — not enough coins."
+		_show_feedback("Can't buy Excavator right now.", true)
 
 
 ## ── Private: Items Tab ───────────────────────────────────────────
@@ -1576,6 +1855,7 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -1714,6 +1994,7 @@ func _render_resources_section(items_grid: Control) -> bool:
 		var value: int = PlayerData.get_resource_sell_price(r_id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -1781,6 +2062,7 @@ func _render_crops_section(items_grid: Control) -> bool:
 		var value: int = PlayerData.get_crop_sell_price(c_id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 		var icon_btn := Button.new()
 		icon_btn.custom_minimum_size = Vector2(48, 48)
@@ -2726,22 +3008,23 @@ func _on_buy_storage() -> void:
 	var success := PlayerData.buy_storage_upgrade()
 	if success:
 		_show_tab(_current_tab)
+		_show_feedback("Upgraded storage (+10 slots)!")
 	else:
-		_coins_label.text = "Can't buy storage — not enough coins or maxed out!"
+		_show_feedback("Can't buy storage — not enough coins or maxed out!", true)
 
 
 func _on_buy_refresh() -> void:
 	if PlayerData.coins < PlayerData.MARKET_REFRESH_COST:
-		_coins_label.text = "Not enough coins! Need %s to refresh." % PlayerData.format_coins(PlayerData.MARKET_REFRESH_COST)
+		_show_feedback("Not enough coins! Need %s to refresh." % PlayerData.format_coins(PlayerData.MARKET_REFRESH_COST), true)
 		return
 	if PlayerData.get_market_refreshes_remaining() <= 0:
-		_coins_label.text = "Out of refreshes today (%d/%d used). Come back tomorrow." % [
-			PlayerData.get_market_refresh_limit(), PlayerData.get_market_refresh_limit()]
+		_show_feedback("Out of refreshes today (%d/%d used)." % [
+			PlayerData.get_market_refresh_limit(), PlayerData.get_market_refresh_limit()], true)
 		_update_refresh_btn()
 		return
 	## Consume a daily refresh allowance, then charge coins.
 	if not PlayerData.use_market_refresh():
-		_coins_label.text = "Out of refreshes today. Come back tomorrow."
+		_show_feedback("Out of refreshes today. Come back tomorrow.", true)
 		_update_refresh_btn()
 		return
 	PlayerData.coins -= PlayerData.MARKET_REFRESH_COST
@@ -2754,30 +3037,49 @@ func _on_buy_refresh() -> void:
 	PlayerData.data_changed.emit()
 	_show_tab(_current_tab)
 	_update_refresh_btn()
+	_show_feedback("Restocked all shops!")
 
 
 ## Updates the refresh button's label (with remaining count) and disabled state.
 func _update_refresh_btn() -> void:
-	var refresh_btn = get_node_or_null("BgPanel/Content/RefreshBtn") as Button
-	if refresh_btn == null:
+	if _refresh_btn == null or not is_instance_valid(_refresh_btn):
 		return
 	var remaining := PlayerData.get_market_refreshes_remaining()
 	var limit := PlayerData.get_market_refresh_limit()
-	refresh_btn.text = "🔄 Refresh Stock (%s) — %d/%d left" % [
+	_refresh_btn.text = "🔄 Restock (%s) %d/%d" % [
 		PlayerData.format_coins(PlayerData.MARKET_REFRESH_COST), remaining, limit]
-	refresh_btn.disabled = not PlayerData.can_refresh_market()
+	_refresh_btn.disabled = not PlayerData.can_refresh_market()
 
 
 func _update_storage_btn(btn: Button) -> void:
 	btn.disabled = not PlayerData.can_buy_storage()
+	var inv_full := PlayerData.get_inventory_size() >= PlayerData.MAX_INVENTORY
 	if PlayerData.storage_upgrades >= PlayerData.MAX_STORAGE_UPGRADES:
 		btn.text = "Storage Maxed (%d/%d)" % [
 			PlayerData.MAX_INVENTORY, PlayerData.MAX_INVENTORY]
+		btn.remove_theme_color_override("font_color")
+		btn.modulate = Color.WHITE
 	else:
 		var cost := PlayerData.get_storage_upgrade_cost()
-		btn.text = "+10 Storage (%s) — %d/%d slots" % [
-			PlayerData.format_number(cost), PlayerData.MAX_INVENTORY,
+		var prefix := "⚠ " if inv_full else ""
+		btn.text = "%s+10 Storage (%s) — %d/%d slots" % [
+			prefix, PlayerData.format_number(cost), PlayerData.MAX_INVENTORY,
 			PlayerData.BASE_INVENTORY + PlayerData.MAX_STORAGE_UPGRADES * PlayerData.STORAGE_UPGRADE_SLOTS]
+		if inv_full:
+			btn.add_theme_color_override("font_color", Color(0.85, 0.1, 0.1))
+			btn.modulate = Color(1.0, 0.72, 0.72)
+		else:
+			btn.remove_theme_color_override("font_color")
+			btn.modulate = Color.WHITE
+
+
+func _pulse_storage_btn() -> void:
+	if _storage_btn == null or not is_instance_valid(_storage_btn) or not is_inside_tree():
+		return
+	_storage_btn.pivot_offset = _storage_btn.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(_storage_btn, "scale", Vector2(1.06, 1.06), 0.12)
+	tw.tween_property(_storage_btn, "scale", Vector2.ONE, 0.16)
 
 
 func _on_buy_seed_storage() -> void:
@@ -2789,7 +3091,7 @@ func _on_buy_seed_storage() -> void:
 		if btn:
 			_update_seed_storage_btn(btn)
 	else:
-		_coins_label.text = "Can't buy seeds/saplings storage — not enough coins or maxed out!"
+		_show_feedback("Can't buy seeds/saplings storage — not enough coins or maxed out!", true)
 
 
 func _update_seed_storage_btn(btn: Button) -> void:
@@ -2875,11 +3177,12 @@ func _refresh_coins_label() -> void:
 func _on_data_changed() -> void:
 	_refresh_coins_label()
 	# Update storage button state
-	var storage_btn = get_node_or_null("BgPanel/Content/StorageBtn")
-	if storage_btn:
-		_update_storage_btn(storage_btn)
+	if _storage_btn != null and is_instance_valid(_storage_btn):
+		_update_storage_btn(_storage_btn)
 	# Keep the refresh button's remaining-count and enabled state in sync
 	_update_refresh_btn()
+	if _suppress_signal_refresh:
+		return
 	# Rebuild the active tab so shop-pool restocks (tile/tool, possibly triggered
 	# by the Workshop hourglass) show fresh stock without leaving the screen.
 	match _current_tab:
@@ -2897,6 +3200,8 @@ func _on_data_changed() -> void:
 ## restock from the Workshop hourglass. Rebuild the seeds tab live if it's the
 ## one currently shown so the new stock appears immediately.
 func _on_garden_updated() -> void:
+	if _suppress_signal_refresh:
+		return
 	if _current_tab == "seeds":
 		_rebuild_seed_shop()
 
