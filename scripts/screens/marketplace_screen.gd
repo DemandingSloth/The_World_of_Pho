@@ -25,11 +25,18 @@ var _seeds_content: VBoxContainer = null
 ## rebuild's sapling section — duplicated seeds under Saplings).
 var _seed_shop_gen: int = 0
 var _tools_content: VBoxContainer = null
+var _tool_shop_gen: int = 0
 var _items_content: VBoxContainer = null
+var _items_tab_gen: int = 0
 var _food_content: VBoxContainer = null
+var _food_tab_gen: int = 0
 var _gems_content: VBoxContainer = null
 var _gems_tab_gen: int = 0
 var _tiles_scroll: ScrollContainer = null
+## Tracks pre-rebuild scroll offsets per ScrollContainer so back-to-back or
+## async rebuilds restore the user's scroll position instead of jumping to 0.
+var _pending_scroll: Dictionary = {}  ## ScrollContainer -> int
+var _scroll_tokens: Dictionary = {}   ## ScrollContainer -> int
 var _qty_dropdown: OptionButton = null
 var _sort_dropdown: OptionButton = null
 var _seed_qty_dropdown: OptionButton = null
@@ -552,7 +559,54 @@ func _show_tab(tab_name: String) -> void:
 ## ── Private: Tiles Grid ──────────────────────────────────────────
 
 
+func _capture_scroll(grid: Control) -> Array:
+	if grid == null or not is_instance_valid(grid):
+		return [null, 0]
+	var scroll := grid.get_parent() as ScrollContainer
+	if scroll == null:
+		return [null, 0]
+	if not _pending_scroll.has(scroll):
+		_pending_scroll[scroll] = scroll.scroll_vertical
+	var token: int = int(_scroll_tokens.get(scroll, 0)) + 1
+	_scroll_tokens[scroll] = token
+	return [scroll, token]
+
+
+func _restore_scroll(scroll_state: Array) -> void:
+	var scroll := scroll_state[0] as ScrollContainer
+	var token: int = int(scroll_state[1])
+	if scroll == null or not is_instance_valid(scroll):
+		return
+	if int(_scroll_tokens.get(scroll, 0)) != token:
+		return
+	if not _pending_scroll.has(scroll):
+		return
+	var target: int = int(_pending_scroll[scroll])
+	if target <= 0 or not is_inside_tree():
+		_pending_scroll.erase(scroll)
+		return
+	## Wait one frame so queue_free() on old rows finishes and ScrollContainer
+	## recalculates its content height before we apply scroll_vertical.
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not is_inside_tree():
+		return
+	if int(_scroll_tokens.get(scroll, 0)) != token:
+		return  ## a newer rebuild started; let it restore _pending_scroll[scroll]
+	_pending_scroll.erase(scroll)
+	scroll.scroll_vertical = target
+
+
+func _swap_grid_children(grid: Control, staging: Control) -> void:
+	for child in grid.get_children():
+		child.queue_free()
+	for child in staging.get_children():
+		staging.remove_child(child)
+		grid.add_child(child)
+	staging.queue_free()
+
+
 func _rebuild_tiles_grid() -> void:
+	var scroll_state := _capture_scroll(_market_grid)
 	for child in _market_grid.get_children():
 		child.queue_free()
 
@@ -639,6 +693,7 @@ func _rebuild_tiles_grid() -> void:
 
 		_market_grid.add_child(row)
 		_market_grid.add_child(HSeparator.new())
+	_restore_scroll(scroll_state)
 
 
 ## ── Private: Buy/Sell tiles (Req 9.4 — immediate write) ──────────
@@ -728,16 +783,20 @@ func _rebuild_seed_shop() -> void:
 	if shop_grid == null:
 		return
 
+	var scroll_state := _capture_scroll(shop_grid)
+
 	# Update info label
 	_refresh_seed_info_label()
 
-	for child in shop_grid.get_children():
-		child.queue_free()
+	## Build into an off-tree staging container so shop_grid keeps its existing
+	## rows (and height) during async icon/frame awaits instead of collapsing
+	## and jumping the ScrollContainer to 0 mid-rebuild.
+	var staging := VBoxContainer.new()
 
 	## Sort row (Name / Cost / Stock / Owned), remembered across rebuilds.
 	var seed_sort_parts := _make_sort_row(true, "Cost", _sort_mode_seeds, _on_seeds_sort_changed)
 	_seeds_sort_dropdown = seed_sort_parts[1]
-	shop_grid.add_child(seed_sort_parts[0])
+	staging.add_child(seed_sort_parts[0])
 
 	## Build a sorted list of seed indices per the selected sort mode.
 	## Locked Flower Shop flowers are hidden until the shop reaches their level
@@ -758,6 +817,7 @@ func _rebuild_seed_shop() -> void:
 		if _seed_batch % 10 == 0:
 			await get_tree().process_frame
 			if gen != _seed_shop_gen or not is_instance_valid(shop_grid):
+				staging.queue_free()
 				return  ## a newer rebuild took over
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
 		var stock: int = Garden.get_seed_shop_stock(i)
@@ -776,6 +836,7 @@ func _rebuild_seed_shop() -> void:
 		if gen != _seed_shop_gen or not is_instance_valid(shop_grid):
 			row.queue_free()
 			icon_btn.queue_free()
+			staging.queue_free()
 			return  ## a newer rebuild took over
 		if tex:
 			var frame_w: float = tex.get_width() / 4.0
@@ -845,19 +906,19 @@ func _rebuild_seed_shop() -> void:
 		sell_btn.pressed.connect(_on_sell_seed.bind(i))
 		row.add_child(sell_btn)
 
-		shop_grid.add_child(row)
+		staging.add_child(row)
 
 	# Tree Saplings section in Seed Shop
 	if get_node_or_null("/root/Orchard") != null:
 		var sep := HSeparator.new()
-		shop_grid.add_child(sep)
+		staging.add_child(sep)
 
 		var sapling_header := Label.new()
 		sapling_header.text = "── Tree Saplings ──"
 		sapling_header.add_theme_font_size_override("font_size", 13)
 		sapling_header.add_theme_color_override("font_color", Color(0.5, 0.9, 0.5))
 		sapling_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shop_grid.add_child(sapling_header)
+		staging.add_child(sapling_header)
 
 		## Sort saplings by the same mode as seeds (within their own section).
 		var sapling_indices: Array = []
@@ -941,7 +1002,9 @@ func _rebuild_seed_shop() -> void:
 			t_sell_btn.pressed.connect(_on_sell_sapling.bind(t))
 			t_row.add_child(t_sell_btn)
 
-			shop_grid.add_child(t_row)
+			staging.add_child(t_row)
+	_swap_grid_children(shop_grid, staging)
+	_restore_scroll(scroll_state)
 
 
 ## Crops an AtlasTexture's region to its non-transparent pixels (padded to at
@@ -1071,21 +1134,24 @@ func _on_sell_sapling(tree_type: int) -> void:
 
 
 func _rebuild_tool_shop() -> void:
+	_tool_shop_gen += 1
+	var gen := _tool_shop_gen
 	PlayerData._check_tool_shop_refresh()
 
 	var tool_grid = _tools_content.find_child("ToolShopGrid", true, false)
 	if tool_grid == null:
 		return
 
+	var scroll_state := _capture_scroll(tool_grid)
+
 	# Update info label
 	_refresh_tool_info_label()
 
-	for child in tool_grid.get_children():
-		child.queue_free()
+	var staging := VBoxContainer.new()
 
 	## Deep Mine Excavator — one-time 5,000,000c unlock (shown once Deep Mine is
 	## unlocked). Always pinned at the top, above the sorted tool rows.
-	_add_excavator_row(tool_grid)
+	_add_excavator_row(staging)
 
 	## Sort the tool list by the shared Qty/Sort dropdown (same as the tiles tab).
 	var tool_defs: Array = PlayerData.TOOL_DEFS.duplicate()
@@ -1103,6 +1169,9 @@ func _rebuild_tool_shop() -> void:
 		_tool_batch += 1
 		if _tool_batch % 10 == 0:
 			await get_tree().process_frame
+			if gen != _tool_shop_gen or not is_instance_valid(tool_grid):
+				staging.queue_free()
+				return
 		var tid: int = int(def["id"])
 		var stock: int = PlayerData.get_tool_shop_stock(tid)
 		var owned: int = PlayerData.get_tool_count(tid)
@@ -1118,6 +1187,11 @@ func _rebuild_tool_shop() -> void:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tool_tex: Texture2D = await LazyLoader.fetch(def.get("sprite", "")) as Texture2D
+		if gen != _tool_shop_gen or not is_instance_valid(tool_grid):
+			row.queue_free()
+			icon_btn.queue_free()
+			staging.queue_free()
+			return
 		if tool_tex:
 			var sprite := TextureRect.new()
 			sprite.texture = tool_tex
@@ -1182,11 +1256,13 @@ func _rebuild_tool_shop() -> void:
 			sell_btn.pressed.connect(_on_sell_tool.bind(tid))
 			row.add_child(sell_btn)
 
-		tool_grid.add_child(row)
+		staging.add_child(row)
 
 	## Bronze / Silver / Gold tools you own (made at the Tool Forge). Sell-only
 	## here; they're made from standard tools at the Miner's Source.
-	_add_tiered_tool_rows(tool_grid)
+	_add_tiered_tool_rows(staging)
+	_swap_grid_children(tool_grid, staging)
+	_restore_scroll(scroll_state)
 
 
 ## Sell rows for owned tiered tools (uses the top Qty dropdown, like tools).
@@ -1392,12 +1468,15 @@ func _on_buy_excavator() -> void:
 
 
 func _rebuild_items_tab() -> void:
+	_items_tab_gen += 1
+	var gen := _items_tab_gen
 	var items_grid = _items_content.find_child("ItemsGrid", true, false)
 	if items_grid == null:
 		return
 
-	for child in items_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(items_grid)
+
+	var staging := VBoxContainer.new()
 
 	_refresh_coins_label()
 
@@ -1411,31 +1490,43 @@ func _rebuild_items_tab() -> void:
 		PlayerData.set_market_pref("qty_items", _items_qty_dropdown.get_selected_id())
 		## Rebuild so each Sell button's payout reflects the new quantity.
 		_rebuild_items_tab())
-	items_grid.add_child(qty_parts[0])
+	staging.add_child(qty_parts[0])
 
 	## Sort row (Name / Value / Owned). Applies within each category below.
 	var items_sort_parts := _make_sort_row(false, "Value", _sort_mode_items, _on_items_sort_changed)
 	_items_sort_dropdown = items_sort_parts[1]
-	items_grid.add_child(items_sort_parts[0])
+	staging.add_child(items_sort_parts[0])
 
 	## Render categories in a fixed order, each with a header (shown only when the
 	## category has owned items). Sorting applies WITHIN each category.
 	var has_any := false
-	if await _render_crops_section(items_grid):
+	if await _render_crops_section(staging):
 		has_any = true
-	if await _render_fruit_section(items_grid):
+	if gen != _items_tab_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
+		return
+	if await _render_fruit_section(staging):
 		has_any = true
-	if await _render_resources_section(items_grid):
+	if gen != _items_tab_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
+		return
+	if await _render_resources_section(staging):
 		has_any = true
-	if _render_presents_section(items_grid):
+	if gen != _items_tab_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
+		return
+	if _render_presents_section(staging):
 		has_any = true
-	if await _render_jewelry_section(items_grid):
+	if await _render_jewelry_section(staging):
 		has_any = true
-	if _render_wonder_sell_section(items_grid):
+	if gen != _items_tab_gen or not is_instance_valid(items_grid):
+		staging.queue_free()
+		return
+	if _render_wonder_sell_section(staging):
 		has_any = true
-	if _render_bouquet_section(items_grid):
+	if _render_bouquet_section(staging):
 		has_any = true
-	if _render_fertilizer_section(items_grid):
+	if _render_fertilizer_section(staging):
 		has_any = true
 
 	if not has_any:
@@ -1446,7 +1537,9 @@ func _rebuild_items_tab() -> void:
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		items_grid.add_child(empty_label)
+		staging.add_child(empty_label)
+	_swap_grid_children(items_grid, staging)
+	_restore_scroll(scroll_state)
 
 
 ## ── Items tab: category renderers ───────────────────────────────
@@ -2059,11 +2152,13 @@ func _on_sell_vessel(tier: int) -> void:
 ## the boost (via PlayerData.use_recipe), and a Sell button. A banner at the top
 ## lists any boosts currently active with their remaining time / uses.
 func _rebuild_food_tab() -> void:
+	_food_tab_gen += 1
+	var gen := _food_tab_gen
 	var food_grid = _food_content.find_child("FoodGrid", true, false)
 	if food_grid == null:
 		return
-	for child in food_grid.get_children():
-		child.queue_free()
+	var scroll_state := _capture_scroll(food_grid)
+	var staging := VBoxContainer.new()
 
 	_refresh_coins_label()
 
@@ -2075,7 +2170,7 @@ func _rebuild_food_tab() -> void:
 	_items_qty_dropdown.item_selected.connect(func(_i):
 		PlayerData.set_market_pref("qty_items", _items_qty_dropdown.get_selected_id())
 		_rebuild_food_tab())
-	food_grid.add_child(qty_parts[0])
+	staging.add_child(qty_parts[0])
 
 	## Active-boosts banner.
 	var active_lines := _active_boost_lines()
@@ -2085,7 +2180,7 @@ func _rebuild_food_tab() -> void:
 		banner.add_theme_font_size_override("font_size", 11)
 		banner.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
 		banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		food_grid.add_child(banner)
+		staging.add_child(banner)
 
 	var has_any := false
 	for rid in PlayerData.owned_recipe_ids():
@@ -2093,7 +2188,12 @@ func _rebuild_food_tab() -> void:
 		if count <= 0:
 			continue
 		has_any = true
-		food_grid.add_child(await _make_recipe_row(rid, count))
+		var recipe_row := await _make_recipe_row(rid, count)
+		if gen != _food_tab_gen or not is_instance_valid(food_grid):
+			recipe_row.queue_free()
+			staging.queue_free()
+			return
+		staging.add_child(recipe_row)
 
 	if not has_any:
 		var empty := Label.new()
@@ -2103,7 +2203,9 @@ func _rebuild_food_tab() -> void:
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		food_grid.add_child(empty)
+		staging.add_child(empty)
+	_swap_grid_children(food_grid, staging)
+	_restore_scroll(scroll_state)
 
 
 ## Builds one recipe row (icon, name/desc, owned+value, Use + Sell buttons).
@@ -2450,6 +2552,8 @@ func _rebuild_gems_tab() -> void:
 	if gems_grid == null:
 		return
 
+	var scroll_state := _capture_scroll(gems_grid)
+
 	for child in gems_grid.get_children():
 		child.queue_free()
 
@@ -2498,6 +2602,7 @@ func _rebuild_gems_tab() -> void:
 		empty_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.65))
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		gems_grid.add_child(empty_lbl)
+		_restore_scroll(scroll_state)
 		return
 
 	## Uncut gems, sorted by the selected mode.
@@ -2530,6 +2635,7 @@ func _rebuild_gems_tab() -> void:
 		for gem_type in polished_types:
 			_add_gem_sell_row(gems_grid, gem_type, polished_counts[gem_type],
 				PlayerData.get_polished_gem_sell_price(gem_type), true, gen)
+	_restore_scroll(scroll_state)
 
 
 ## Adds a centered category header label (e.g. "── Crops ──") to a grid.
