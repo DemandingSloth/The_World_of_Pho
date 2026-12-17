@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.scroll_deadzone = 16
+	scroll.drag_deadzone = 16
 	panel.add_child(scroll)
 
 	_vbox = VBoxContainer.new()
@@ -365,6 +365,7 @@ func _rebuild() -> void:
 
 func _make_horse_row(h: Dictionary) -> Control:
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.13, 0.18, 0.9)
 	style.set_corner_radius_all(6)
@@ -408,6 +409,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	rename_btn.tooltip_text = "Rename"
 	rename_btn.add_theme_font_size_override("font_size", 11)
 	rename_btn.custom_minimum_size = Vector2(30, 26)
+	rename_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	rename_btn.pressed.connect(_on_rename_pressed.bind(
 		str(h.get("id", "")), str(h.get("name", ""))))
 	name_row.add_child(rename_btn)
@@ -460,6 +462,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	train_btn.disabled = not any_trainable
 	train_btn.add_theme_font_size_override("font_size", 10)
 	train_btn.custom_minimum_size = Vector2(0, 30)
+	train_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	train_btn.pressed.connect(_on_train_pressed.bind(horse_id, horse_name))
 	actions.add_child(train_btn)
 
@@ -478,6 +481,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	feed_btn.disabled = is_full or not has_feed
 	feed_btn.add_theme_font_size_override("font_size", 10)
 	feed_btn.custom_minimum_size = Vector2(0, 30)
+	feed_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	feed_btn.pressed.connect(_on_feed_pressed.bind(horse_id, horse_name))
 	actions.add_child(feed_btn)
 
@@ -490,6 +494,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 		shoe_btn.text = "%s On" % str(HorseRacing.horseshoe_def(shoe).get("icon", "👟"))
 	shoe_btn.add_theme_font_size_override("font_size", 10)
 	shoe_btn.custom_minimum_size = Vector2(0, 30)
+	shoe_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	shoe_btn.pressed.connect(_on_horseshoe_pressed.bind(horse_id, horse_name))
 	actions.add_child(shoe_btn)
 
@@ -499,6 +504,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	mkt_btn.tooltip_text = "List this horse on the player market for tokens"
 	mkt_btn.add_theme_font_size_override("font_size", 10)
 	mkt_btn.custom_minimum_size = Vector2(0, 28)
+	mkt_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	mkt_btn.pressed.connect(_on_list_market_pressed.bind(horse_id, horse_name, h))
 	actions.add_child(mkt_btn)
 
@@ -509,6 +515,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	sell_btn.text = "🪙 Sell %s" % PlayerData.format_number(sell_price)
 	sell_btn.add_theme_font_size_override("font_size", 9)
 	sell_btn.custom_minimum_size = Vector2(0, 28)
+	sell_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	sell_btn.pressed.connect(_on_sell_pressed.bind(horse_id, horse_name, sell_btn))
 	actions.add_child(sell_btn)
 
