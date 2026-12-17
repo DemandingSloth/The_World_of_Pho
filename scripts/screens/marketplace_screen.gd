@@ -782,7 +782,7 @@ func _rebuild_seed_shop() -> void:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = tex
 			atlas.region = Rect2(0, 0, frame_w, tex.get_height())
-			icon_btn.icon = atlas
+			icon_btn.icon = _crop_atlas_to_used(atlas, 24)
 			icon_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			icon_btn.expand_icon = true
 		var icon_style := StyleBoxFlat.new()
@@ -1489,15 +1489,7 @@ func _render_jewelry_section(items_grid: Control) -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex: Texture2D = await LazyLoader.fetch(str(def.get("sprite", ""))) as Texture2D
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(36, 36)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -1571,15 +1563,7 @@ func _render_fruit_section(items_grid: Control) -> bool:
 			var fruit_idx: int = f_def.get("fruit_index", 0)
 			if get_node_or_null("/root/Orchard") != null:
 				var atlas = get_node("/root/Orchard").get_fruit_texture(fruit_idx)
-				if atlas:
-					var sprite := TextureRect.new()
-					sprite.texture = atlas
-					sprite.custom_minimum_size = Vector2(36, 36)
-					sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-					sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-					sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-					icon_btn.add_child(sprite)
+				_add_icon_sprite(icon_btn, _crop_atlas_to_used(atlas, 16))
 			var icon_style := StyleBoxFlat.new()
 			icon_style.bg_color = Color(0.18, 0.25, 0.18)
 			icon_style.border_width_left = 1; icon_style.border_width_right = 1
@@ -1643,15 +1627,7 @@ func _render_resources_section(items_grid: Control) -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ore_tex := OreSprites.get_item_texture(str(r_def.get("ore_sprite", r_id)))
-		if ore_tex:
-			var sprite := TextureRect.new()
-			sprite.texture = ore_tex
-			sprite.custom_minimum_size = Vector2(36, 36)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, ore_tex)
 		var icon_style := StyleBoxFlat.new()
 		icon_style.bg_color = Color(0.22, 0.20, 0.16)
 		icon_style.border_width_left = 1; icon_style.border_width_right = 1
@@ -1718,15 +1694,7 @@ func _render_crops_section(items_grid: Control) -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var crop_tex: Texture2D = await LazyLoader.fetch(c_def["sprite"]) as Texture2D
-		if crop_tex:
-			var sprite := TextureRect.new()
-			sprite.texture = crop_tex
-			sprite.custom_minimum_size = Vector2(36, 36)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, crop_tex)
 		var icon_style := StyleBoxFlat.new()
 		icon_style.bg_color = Color(0.18, 0.25, 0.18)
 		icon_style.border_width_left = 1; icon_style.border_width_right = 1
@@ -1788,15 +1756,7 @@ func _render_presents_section(items_grid: Control) -> bool:
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tex := PlayerData.get_present_texture(v)
-		if tex:
-			var sprite := TextureRect.new()
-			sprite.texture = tex
-			sprite.custom_minimum_size = Vector2(40, 40)
-			sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_btn.add_child(sprite)
+		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
 		var info := VBoxContainer.new()
@@ -2045,6 +2005,24 @@ func _on_sell_bouquet(id: String) -> void:
 		_refresh_coins_label()
 
 
+## Attaches a crisp, inset TextureRect icon inside a shop icon button.
+func _add_icon_sprite(parent: Control, tex: Texture2D, inset: int = 5) -> void:
+	if tex == null:
+		return
+	var sprite := TextureRect.new()
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sprite.offset_left = inset
+	sprite.offset_top = inset
+	sprite.offset_right = -inset
+	sprite.offset_bottom = -inset
+	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(sprite)
+
+
 ## Builds a 48×48 icon button holding `tex` (centered, non-interactive). Shared
 ## helper for the wonder rows.
 func _make_icon_btn(tex: Texture2D) -> Button:
@@ -2052,15 +2030,7 @@ func _make_icon_btn(tex: Texture2D) -> Button:
 	icon_btn.custom_minimum_size = Vector2(48, 48)
 	icon_btn.focus_mode = Control.FOCUS_NONE
 	icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if tex:
-		var sprite := TextureRect.new()
-		sprite.texture = tex
-		sprite.custom_minimum_size = Vector2(40, 40)
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sprite.set_anchors_preset(Control.PRESET_FULL_RECT)
-		sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		icon_btn.add_child(sprite)
+	_add_icon_sprite(icon_btn, tex)
 	return icon_btn
 
 
@@ -2582,6 +2552,7 @@ func _add_gem_sell_row(gems_grid: Control, gem_type: String, count: int, value: 
 
 	var icon_rect := TextureRect.new()
 	icon_rect.custom_minimum_size = Vector2(48, 48)
+	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(icon_rect)
