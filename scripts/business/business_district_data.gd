@@ -75,11 +75,38 @@ const SHOPS: Array[Dictionary] = [
 	  "accepted_keys": ["resource:gold_ingot"] },
 ]
 
+## Points each item is worth toward a shop's level. Scale: the cheapest item a
+## shop accepts = 1 point, others = value / cheapest, rounded up. Items not
+## listed count 1. Seed Shop points come from SEED_POINTS (by plant name).
+const SHOP_POINTS := {
+	"flower": { "crop:sunflower": 1, "crop:lavender": 2, "crop:purple_lotus": 2, "crop:pink_clover": 2,
+		"crop:cactus_flower": 3, "crop:violink": 3, "crop:zappodills": 3 },
+	"farmer": { "crop:beans": 1, "crop:cucumbers": 3, "crop:peppers": 4, "crop:squash": 7, "crop:cauliflower": 15 },
+	"smoothie": { "crop:grapes": 1, "crop:pineapple": 2, "crop:watermelon": 2, "fruit:plum": 4,
+		"fruit:apple": 10, "fruit:banana": 14, "fruit:coconut": 17 },
+	"miners": { "tool:shovel": 1, "tool:magnifying_glass": 15, "tool:scythe": 50 },
+	"jewelers": { "polished:blue_stone": 1, "polished:violet_stone": 2, "polished:ruby": 4, "polished:diamond": 7 },
+	"carpenter": { "resource:stick": 1, "resource:wood": 2, "resource:timber": 10 },
+	"carl": { "resource:timber": 1, "resource:iron_bar": 3, "resource:copper_ingot": 4 },
+}
+## Seed Shop points: the seed's buy price (GardenData seed_cost), by the seed
+## key's plant name (the part after "seed:").
+const SEED_POINTS := {
+	"beans": 1, "cucumbers": 3, "peppers": 5, "squash": 7, "grapes": 9, "sunflower": 12,
+	"cauliflower": 15, "lavender": 15, "pineapple": 18, "purple_lotus": 18, "watermelon": 20,
+	"pink_clover": 21, "cactus_flower": 24, "violink": 27, "zappodills": 30,
+}
+## Points per item BEFORE the points system (timber counted 5 at the Carpenter's
+## Shop, everything else 1). Only used to migrate old saves.
+const _LEGACY_TIMBER_UNITS := 5
+
 signal business_updated
 
 ## ── State (LOCAL, saved to SAVE_PATH) ───────────────────────────
-## shop_id -> total deposit count (int). Level is derived, not stored.
+## shop_id -> total deposit POINTS (int). Level is derived, not stored.
 var deposits: Dictionary = {}
+## shop_id -> number of items deposited (not points). Drives achievements.
+var deposit_items: Dictionary = {}
 ## shop_id -> { item_key -> count } for the management panel's per-item list.
 var deposits_by_item: Dictionary = {}
 ## Which shop occupies each of the 6 slots ("" = empty).
@@ -126,9 +153,20 @@ func accepted_keys_for(shop_id: String) -> Array:
 
 ## ── Level math ──────────────────────────────────────────────────
 
-## Total deposits made into a shop.
+## Total deposit POINTS in a shop (this is what level math uses).
 func get_deposit_count(shop_id: String) -> int:
 	return int(deposits.get(shop_id, 0))
+
+## Number of items deposited into a shop (not points).
+func get_item_count(shop_id: String) -> int:
+	return int(deposit_items.get(shop_id, 0))
+
+## Points one `item_key` is worth at `shop_id` (minimum 1).
+func points_for(shop_id: String, item_key: String) -> int:
+	if shop_id == "seed":
+		return int(SEED_POINTS.get(item_key.trim_prefix("seed:"), 1))
+	var table: Dictionary = SHOP_POINTS.get(shop_id, {})
+	return maxi(1, int(table.get(item_key, 1)))
 
 ## Current level 0..15 for a deposit count.
 func level_for(count: int) -> int:
@@ -281,8 +319,9 @@ func deposit(shop_id: String, item_key: String, qty: int) -> Dictionary:
 	if not PlayerData.market_remove_owned(item_key, amount):
 		return { "ok": false, "error": "none_on_hand" }
 
-	## Items count 1:1 toward the shop's level unless listed in DEPOSIT_UNIT_VALUE.
-	deposits[shop_id] = get_deposit_count(shop_id) + amount * int(DEPOSIT_UNIT_VALUE.get(item_key, 1))
+	## Each item adds its points to the shop's level total.
+	deposits[shop_id] = get_deposit_count(shop_id) + amount * points_for(shop_id, item_key)
+	deposit_items[shop_id] = get_item_count(shop_id) + amount
 	## Track the per-item breakdown for the management panel's list.
 	var by_item: Dictionary = deposits_by_item.get(shop_id, {})
 	by_item[item_key] = int(by_item.get(item_key, 0)) + amount
@@ -313,6 +352,8 @@ func save_data() -> void:
 	var config := ConfigFile.new()
 	config.set_value("business", "deposits", deposits)
 	config.set_value("business", "deposits_by_item", deposits_by_item)
+	config.set_value("business", "deposit_items", deposit_items)
+	config.set_value("business", "points_version", 1)
 	config.set_value("business", "slots", slots)
 	config.set_value("business", "slot_changed_at", slot_changed_at)
 	config.set_value("business", "lucky_features", lucky_features)
@@ -325,6 +366,7 @@ func save_data() -> void:
 
 func load_data() -> void:
 	deposits = {}
+	deposit_items = {}
 	deposits_by_item = {}
 	slots = ["", "", "", "", "", ""]
 	slot_changed_at = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -354,6 +396,15 @@ func load_data() -> void:
 					m[str(ik)] = int(inner[ik])
 				deposits_by_item[str(sid)] = m
 
+	var dit = config.get_value("business", "deposit_items", {})
+	if dit is Dictionary:
+		for k in dit:
+			deposit_items[str(k)] = int(dit[k])
+
+	## Older saves counted every item 1:1 (timber 5 at the Carpenter's Shop).
+	## Re-score them with the points system. Nobody loses progress.
+	var needs_points_migration := int(config.get_value("business", "points_version", 0)) < 1
+
 	var s = config.get_value("business", "slots", [])
 	if s is Array:
 		for i in range(mini(s.size(), SLOT_COUNT)):
@@ -381,6 +432,36 @@ func load_data() -> void:
 			var fs := str(f)
 			if LUCKY_FEATURES.has(fs) and not lucky_features.has(fs):
 				lucky_features.append(fs)
+
+	## Last, so save_data() inside the migration writes the fully loaded state.
+	if needs_points_migration:
+		_migrate_to_points()
+
+
+## One-time conversion of pre-points saves. For each shop: points = the tracked
+## items re-scored + any "untracked" remainder from before per-item tracking
+## existed, and never lower than the old total. The item count becomes the old
+## total's item equivalent (tracked items + untracked remainder).
+func _migrate_to_points() -> void:
+	for s in SHOPS:
+		var sid: String = s["id"]
+		var old_total := get_deposit_count(sid)
+		var by_item: Dictionary = deposits_by_item.get(sid, {})
+		var old_tracked := 0
+		var new_tracked := 0
+		var item_total := 0
+		for ik in by_item:
+			var n := int(by_item[ik])
+			var old_unit := _LEGACY_TIMBER_UNITS if (sid == "carpenter" and ik == "resource:timber") else 1
+			old_tracked += n * old_unit
+			new_tracked += n * points_for(sid, str(ik))
+			item_total += n
+		var untracked := maxi(0, old_total - old_tracked)
+		if old_total <= 0 and by_item.is_empty():
+			continue
+		deposits[sid] = maxi(new_tracked + untracked, old_total)
+		deposit_items[sid] = item_total + untracked
+	save_data()
 
 
 ## ════════════════════════════════════════════════════════════════
@@ -556,10 +637,6 @@ func lucky_tokens_per_day() -> int:
 	return PLAY_TOKENS_PER_DAY[clampi(_bonus_level("lucky"), 0, PLAY_TOKENS_PER_DAY.size() - 1)]
 
 
-## Deposit-level value per item where it isn't 1 (item_key -> units).
-## Empty: every item counts 1:1 toward a shop's level (timber used to count 5).
-## Add an entry here only if one item should ever count as more than 1.
-const DEPOSIT_UNIT_VALUE := {}
 
 ## ── Carpenter's Shop: Wood Splitting (Business Extras) ───────────
 ## Splits EXCESS deposited wood into Timber. The player locks the shop at a
@@ -621,14 +698,17 @@ func carpenter_splittable_wood() -> int:
 	var lock := carpenter_lock_level()
 	var floor_total := 0 if lock <= 0 else THRESHOLDS[lock - 1]
 	var excess := get_deposit_count("carpenter") - floor_total
-	return maxi(0, mini(wood, excess))
+	## Each wood is worth points_for("carpenter", wood) toward the level.
+	var per := points_for("carpenter", "resource:wood")
+	return maxi(0, mini(wood, excess / per))
 
 ## Removes up to `n` splittable wood from the shop's deposits. Returns how many.
 func carpenter_take_wood(n: int) -> int:
 	var take := mini(n, carpenter_splittable_wood())
 	if take <= 0:
 		return 0
-	deposits["carpenter"] = get_deposit_count("carpenter") - take
+	deposits["carpenter"] = get_deposit_count("carpenter") - take * points_for("carpenter", "resource:wood")
+	deposit_items["carpenter"] = maxi(0, get_item_count("carpenter") - take)
 	var by_item: Dictionary = deposits_by_item.get("carpenter", {})
 	by_item["resource:wood"] = int(by_item.get("resource:wood", 0)) - take
 	if int(by_item["resource:wood"]) <= 0:

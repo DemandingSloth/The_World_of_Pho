@@ -3088,7 +3088,7 @@ func _cheat_grant_play_tokens(amount: int) -> void:
 		GameNotification.show_message("🎟 Play Tokens ❌", str(res.get("message", "Couldn't grant tokens.")))
 
 
-## Cheat: grants a flat 50,000 of `item_key` (the Level 1 threshold, so
+## Cheat: grants a flat 50,000 of `item_key` (a 1-point item, so 50,000 points = the Level 1 threshold, so
 ## depositing them unlocks a Business District shop without maxing it). The
 ## player deposits them.
 const CHEAT_SHOP_FILL_QTY := 50_000

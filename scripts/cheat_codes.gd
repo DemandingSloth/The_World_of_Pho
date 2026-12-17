@@ -9,15 +9,15 @@ extends RefCounted
 const _BUSINESS_FILL_CODES: Dictionary = {
 	"SlothsFlowerFill": ["flower", "crop:sunflower"],
 	"SlothsFarmerFill": ["farmer", "crop:beans"],
-	"SlothsSmoothieFill": ["smoothie", "fruit:plum"],
+	"SlothsSmoothieFill": ["smoothie", "crop:grapes"],
 	"SlothsLemonaidFill": ["lemonaid", "fruit:lemon"],
 	"SlothsMinersFill": ["miners", "tool:shovel"],
 	"SlothsJewelersFill": ["jewelers", "polished:blue_stone"],
 	"SlothsLuckyFill": ["lucky", "polished:emerald"],
 	"SlothsBlackPearlFill": ["blackpearl", "polished:black_pearl"],
 	"SlothsValentineFill": ["valentine", "polished:pink_stone"],
-	"SlothsCarpenterFill": ["carpenter", "resource:wood"],
-	"SlothsCarlFill": ["carl", "resource:iron_bar"],
+	"SlothsCarpenterFill": ["carpenter", "resource:stick"],
+	"SlothsCarlFill": ["carl", "resource:timber"],
 	"SlothsBankFill": ["bank", "resource:gold_ingot"],
 }
 

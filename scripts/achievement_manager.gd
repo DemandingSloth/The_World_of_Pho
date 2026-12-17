@@ -1136,7 +1136,7 @@ func record_business_progress() -> void:
 	var maxed := 0
 	for shop in BusinessDistrict.SHOPS:
 		var sid := str(shop.get("id", ""))
-		total_deposited += BusinessDistrict.get_deposit_count(sid)
+		total_deposited += BusinessDistrict.get_item_count(sid)
 		if BusinessDistrict.is_maxed(sid):
 			maxed += 1
 	_set_progress_max("business_deposits", total_deposited)
