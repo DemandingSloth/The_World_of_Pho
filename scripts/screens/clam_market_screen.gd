@@ -31,6 +31,7 @@ func exit() -> void:
 func _build_ui() -> void:
 	var bg := PanelContainer.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.clip_contents = true
 	var bg_style := StyleBoxFlat.new()
 	bg_style.bg_color = Color(0.08, 0.08, 0.12, 0.92)
 	bg_style.set_corner_radius_all(6)
@@ -42,12 +43,13 @@ func _build_ui() -> void:
 	bg.theme = th
 	add_child(bg)
 
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	## Drag deadzone + PASS on cards/controls lets touch swipes scroll anywhere
 	## on the page rather than getting eaten by stock cards or buttons.
-	scroll.scroll_deadzone = 16
+	scroll.drag_deadzone = 16
 	bg.add_child(scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
