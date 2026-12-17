@@ -85,17 +85,20 @@ static func _rpc(fn: String, body: Dictionary) -> Dictionary:
 	if Engine.get_main_loop() == null:
 		return {"ok": false, "message": "No connection."}
 	var root := (Engine.get_main_loop() as SceneTree).root
-	if root.get_node_or_null("SupabaseClient") == null or not SupabaseClient.is_configured() \
+	if root.get_node_or_null("SupabaseClient") == null \
 			or not MarketplaceAccount.has_account():
 		return {"ok": false, "message": "An online account and connection are needed for the Clam Market."}
-	var res: Dictionary = await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
+	var was_configured := SupabaseClient.is_configured()
+	var res: Dictionary = await SupabaseClient.call_rpc("ClamMarket", fn, body)
 	if not res.get("ok", false):
+		if not was_configured:
+			return {"ok": false, "message": "An online account and connection are needed for the Clam Market."}
+		if not res.has("status") and res.has("error"):
+			return {"ok": false, "message": _message(str(res["error"]))}
 		return {"ok": false, "message": "Couldn't reach the Clam Market. Try again."}
 	var data = res.get("data", null)
 	if not (data is Dictionary):
 		return {"ok": false, "message": "Unexpected reply from the server."}
-	if data.has("error"):
-		return {"ok": false, "message": _message(str(data["error"]))}
 	if data.has("balance"):
 		var b := int(data["balance"])
 		if b != MarketplaceAccount.token_balance:

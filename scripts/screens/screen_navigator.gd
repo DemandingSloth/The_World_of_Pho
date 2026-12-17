@@ -141,6 +141,9 @@ var _screen_cache: Dictionary = {}
 ## Whether a transition is currently in progress.
 var _is_transitioning: bool = false
 
+## Name of the most recently activated screen.
+var _current_screen_name: String = ""
+
 ## Queue of pending navigation requests made during an active transition.
 ## Each entry is a Dictionary with "screen_name" and "params" keys.
 var _transition_queue: Array[Dictionary] = []
@@ -216,6 +219,8 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 	instance.offset_bottom = 0.0
 
 	# Step 6: Enter the new screen with parameters (Req 6.1, 6.2)
+	_current_screen_name = screen_name
+	_record_screen_transition(screen_name, false)
 	instance.enter(params)
 	UIColors.apply_hud_variations(instance)
 
@@ -294,6 +299,8 @@ func navigate_back() -> void:
 	instance.offset_bottom = 0.0
 
 	# Enter with empty params for back navigation (Req 6.6)
+	_current_screen_name = target_screen
+	_record_screen_transition(target_screen, true)
 	instance.enter({})
 	UIColors.apply_hud_variations(instance)
 
@@ -315,6 +322,16 @@ func get_current_screen() -> BaseScreen:
 	if screen_container.get_child_count() == 0:
 		return null
 	return screen_container.get_child(0) as BaseScreen
+
+
+## Returns the name of the currently active screen, or "" if none is active.
+func get_current_screen_name() -> String:
+	var current := get_current_screen()
+	if current != null:
+		var screen_name := current.get_screen_name()
+		if not screen_name.is_empty():
+			return screen_name
+	return _current_screen_name
 
 
 ## Preload a screen scene into the cache for faster future transitions.
@@ -407,6 +424,12 @@ func _update_background(screen: BaseScreen) -> void:
 			background.texture = tex
 		else:
 			push_warning("ScreenNavigator: Background override path '%s' failed to load." % override_path)
+
+
+func _record_screen_transition(screen_name: String, is_back: bool) -> void:
+	var debug_rec := get_node_or_null("/root/DebugRecorder")
+	if debug_rec != null and debug_rec.has_method("record_screen_change"):
+		debug_rec.record_screen_change(screen_name, is_back)
 
 
 ## Handle memory warning from PerformanceManager by clearing the screen cache. (Req 10.4)

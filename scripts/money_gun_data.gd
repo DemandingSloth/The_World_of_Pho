@@ -39,18 +39,25 @@ var is_loading: bool = false
 
 ## ── RPC helpers (same shape as guild_stockpile_data.gd) ──────────
 
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("MoneyGun", op, err, data, severity)
+
+
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null:
-		return {"ok": false, "error": "offline"}
-	if not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+		_record_error(fn, "SupabaseClient not configured.", {}, "warn")
 		return {"ok": false, "error": "offline"}
 	var res := await SupabaseClient.request_json(
 		"POST", "/rest/v1/rpc/%s" % fn, body)
 	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
 		return res
 	var data = res.get("data", null)
 	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"])}
+		var err_code := str(data["error"])
+		_record_error(fn, err_code, {"code": err_code}, "error")
+		return {"ok": false, "error": err_code}
 	return {"ok": true, "data": data}
 
 
@@ -95,7 +102,8 @@ func refresh() -> Dictionary:
 	is_loading = false
 	if not res.get("ok", false):
 		return _friendly(res)
-	apply_payload(res.get("data", {}))
+	if not apply_payload(res.get("data", null)):
+		_record_error("get_benjamin_balance", "Unexpected server response.", {"data_type": typeof(res.get("data", null))}, "error")
 	money_gun_changed.emit()
 	return {"ok": true}
 
@@ -105,13 +113,15 @@ func refresh() -> Dictionary:
 func claim() -> Dictionary:
 	var res := await _rpc("claim_benjamins", {"p_device_hash": _device_hash()})
 	if res.get("ok", false):
-		var data = res.get("data", {})
+		var data = res.get("data", null)
 		if data is Dictionary:
 			balance = int(data.get("balance", balance))
 			accrued = 0
 			## Server reset the clock on a non-zero claim.
 			if int(data.get("claimed", 0)) > 0:
 				last_claim_at = TrustedClock.now()
+		else:
+			_record_error("claim_benjamins", "Unexpected server response.", {"data_type": typeof(data)}, "error")
 		money_gun_changed.emit()
 	return _friendly(res)
 
@@ -149,12 +159,14 @@ func buy() -> Dictionary:
 func upgrade() -> Dictionary:
 	var res := await _rpc("upgrade_money_gun", {"p_device_hash": _device_hash()})
 	if res.get("ok", false):
-		var data = res.get("data", {})
+		var data = res.get("data", null)
 		if data is Dictionary:
 			level = int(data.get("level", level + 1))
 			balance = int(data.get("balance", balance))
 			if get_node_or_null("/root/PlayerData") != null:
 				PlayerData.money_gun_level = level
+		else:
+			_record_error("upgrade_money_gun", "Unexpected server response.", {"data_type": typeof(data)}, "error")
 		await refresh()
 	return _friendly(res)
 
@@ -187,9 +199,11 @@ func cheat_grant_benjamins(amount: int) -> void:
 		"p_secret":      BENJAMIN_GRANT_SECRET,
 	})
 	if res.get("ok", false):
-		var data = res.get("data", {})
+		var data = res.get("data", null)
 		if data is Dictionary:
 			balance = int(data.get("balance", balance))
+		else:
+			_record_error("grant_benjamins", "Unexpected server response.", {"data_type": typeof(data)}, "error")
 		money_gun_changed.emit()
 		_notify("Benjamins 💵", "Granted %d Benjamins." % amount)
 	else:

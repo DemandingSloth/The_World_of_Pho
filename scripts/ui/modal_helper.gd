@@ -18,6 +18,8 @@ static func show_modal(
 ) -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = 100 + _open_modals.size()
+	if title != "Flight Recorder" and parent != null and parent.has_node("/root/DebugRecorder"):
+		parent.get_node("/root/DebugRecorder").record_event("lifecycle", "Opened modal: %s" % title)
 
 	# Dimmed backdrop
 	var backdrop := ColorRect.new()
@@ -112,6 +114,7 @@ static func show_modal(
 	root_vbox.add_child(header)
 
 	var title_lbl := Label.new()
+	title_lbl.name = "ModalTitleLabel"
 	title_lbl.text = title
 	title_lbl.add_theme_font_size_override("font_size", 18)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

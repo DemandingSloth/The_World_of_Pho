@@ -330,6 +330,13 @@ func _show_tab(tab_name: String) -> void:
 		"sell":   _render_sell()
 
 
+func _set_status_error(msg: String, op: String = "ui", data: Dictionary = {}) -> void:
+	if is_instance_valid(_status_label):
+		_status_label.text = msg
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Marketplace", op, msg, data, "warn")
+
+
 func _clear_body() -> void:
 	for child in _tab_body.get_children():
 		child.queue_free()
@@ -883,13 +890,14 @@ func _on_front_buy_pressed(l: Dictionary, qty_box: SpinBox) -> void:
 	var stock := int(l.get("quantity_remaining", 0))
 	var qty := maxi(1, int(qty_box.value)) if is_instance_valid(qty_box) else 1
 	if listing_id == "" or unit_price <= 0 or stock <= 0:
-		_status_label.text = "That listing is unavailable."
+		_set_status_error("That listing is unavailable.", "front_buy", {"listing_id": listing_id})
 		return
 	var total_cost := unit_price * qty
 	if MarketplaceAccount.token_balance < total_cost:
-		_status_label.text = "You can't afford %s × %s (%s tokens)." % [
+		_set_status_error("You can't afford %s × %s (%s tokens)." % [
 			PlayerData.format_number(qty), ItemKeyRegistry.display_name(str(l.get("item_key", ""))),
-			PlayerData.format_number(total_cost)]
+			PlayerData.format_number(total_cost)],
+			"front_buy", {"balance": MarketplaceAccount.token_balance, "cost": total_cost})
 		return
 
 	## Custom confirm modal — no ConfirmationDialog (clips on small screens).
@@ -979,7 +987,7 @@ func _on_buy_pressed(l: Dictionary) -> void:
 	var limit := int(l.get("per_buyer_daily_limit", 0))
 	var item_key := str(l.get("item_key", ""))
 	if listing_id == "" or unit_price <= 0 or stock <= 0:
-		_status_label.text = "That listing is unavailable."
+		_set_status_error("That listing is unavailable.", "buy", {"listing_id": listing_id})
 		return
 
 	## Client-side max hint: min of stock, affordability, and daily limit (if any).
@@ -993,13 +1001,15 @@ func _on_buy_pressed(l: Dictionary) -> void:
 	## below. Clamp to free space and bail when a CAPPED store has no room.
 	var space := _storage_space_for(item_key)
 	if space == 0:
-		_status_label.text = "Your storage for this item is full. Make room first."
+		_set_status_error("Your storage for this item is full. Make room first.", "buy",
+			{"item_key": item_key})
 		return
 	if space > 0:
 		max_qty = mini(max_qty, space)
 
 	if max_qty < 1:
-		_status_label.text = "You can't afford any of this item."
+		_set_status_error("You can't afford any of this item.", "buy",
+			{"item_key": item_key, "unit_price": unit_price, "balance": MarketplaceAccount.token_balance})
 		return
 
 	var _vp := get_viewport().get_visible_rect().size
@@ -1178,7 +1188,8 @@ func _do_buy(listing_id: String, quantity: int, item_key: String = "") -> void:
 	if item_key != "":
 		var space := _storage_space_for(item_key)
 		if space == 0:
-			_status_label.text = "Your storage for this item is full. Make room first."
+			_set_status_error("Your storage for this item is full. Make room first.", "buy",
+				{"item_key": item_key})
 			return
 		if space > 0 and quantity > space:
 			quantity = space
@@ -1419,8 +1430,8 @@ func _add_held_items_section(held: Array) -> void:
 func _on_claim_held(item_key: String) -> void:
 	var space := _storage_space_for(item_key)
 	if space == 0:
-		_status_label.text = "Still no room for %s — free some storage first." % \
-			ItemKeyRegistry.display_name(item_key)
+		_set_status_error("Still no room for %s — free some storage first." % \
+			ItemKeyRegistry.display_name(item_key), "claim_escrow", {"item_key": item_key})
 		return
 	_status_label.text = "Claiming…"
 	await MarketplaceAccount.claim_escrow()
@@ -1679,17 +1690,18 @@ func _on_list_pressed() -> void:
 		return
 	var key: String = _sell_item_picker.get_selected_id()
 	if key.is_empty():
-		_status_label.text = "Pick an item to list."
+		_set_status_error("Pick an item to list.", "list_item")
 		return
 	var qty := int(_sell_qty_spin.value)
 	var price := int(_sell_price_spin.value)
 	var limit := int(_sell_limit_spin.value)
 
 	if qty < 1:
-		_status_label.text = "Quantity must be at least 1."
+		_set_status_error("Quantity must be at least 1.", "list_item", {"item_key": key, "qty": qty})
 		return
 	if PlayerData.market_count_owned(key) < qty:
-		_status_label.text = "You don't own that many."
+		_set_status_error("You don't own that many.", "list_item",
+			{"item_key": key, "requested": qty, "owned": PlayerData.market_count_owned(key)})
 		return
 
 	## If the player already has a listing for this item at DIFFERENT terms,
@@ -1807,12 +1819,13 @@ var NAME_CHANGE_COST: int:
 
 func _on_change_name_pressed() -> void:
 	if get_node_or_null("/root/MarketplaceAccount") == null:
-		_status_label.text = "The online market is unavailable."
+		_set_status_error("The online market is unavailable.", "rename")
 		return
 
 	var free := bool(MarketplaceAccount.free_name_change)
 	if not free and PlayerData.coins < NAME_CHANGE_COST:
-		_status_label.text = "Changing your name costs %s coins." % PlayerData.format_number(NAME_CHANGE_COST)
+		_set_status_error("Changing your name costs %s coins." % PlayerData.format_number(NAME_CHANGE_COST),
+			"rename", {"coins": PlayerData.coins, "cost": NAME_CHANGE_COST})
 		return
 
 	var dialog := ConfirmationDialog.new()

@@ -188,6 +188,8 @@ func prospector_cost_perk_mult() -> float:
 func refresh_all() -> Dictionary:
 	if not _check_configured():
 		print("[GuildManager] refresh_all: aborted (_check_configured() == false)")
+		if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+			_record_error("refresh_all", "SupabaseClient not configured.", {}, "warn")
 		return {"ok": false, "error": "Online account required."}
 	is_loading = true
 	guild_data_changed.emit()
@@ -205,6 +207,8 @@ func refresh_all() -> Dictionary:
 
 	var data = res.get("data", {})
 	if not data is Dictionary:
+		_record_error("get_player_guild_summary", "Unexpected server response (expected Dictionary, got type %d)" % typeof(data),
+			{"type": typeof(data)}, "error")
 		guild_data_changed.emit()
 		return {"ok": false, "error": "Unexpected server response."}
 
@@ -275,7 +279,7 @@ func claim_guild_reward_xp() -> void:
 ## Fetches only guild missions (lighter than refresh_all).
 func refresh_missions() -> Dictionary:
 	if not is_in_guild():
-		return {"ok": false, "error": "Not in a guild."}
+		return _fail("refresh_missions", "Not in a guild.")
 	var res := await _rpc("get_guild_missions", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id": guild_id(),
@@ -300,13 +304,14 @@ func refresh_missions() -> Dictionary:
 ## rerolls_used } or { ok=false, error }.
 func reroll_guild_mission(p_mission_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("reroll_guild_mission", "Online account required.")
 	if not is_in_guild():
-		return {"ok": false, "error": "Not in a guild."}
+		return _fail("reroll_guild_mission", "Not in a guild.")
 	if p_mission_id.is_empty():
-		return {"ok": false, "error": "Invalid mission id."}
+		return _fail("reroll_guild_mission", "Invalid mission id.")
 	if PlayerData.guild_role != "leader":
-		return {"ok": false, "error": "Only the guild leader can reroll missions."}
+		return _fail("reroll_guild_mission", "Only the guild leader can reroll missions.",
+			{"role": PlayerData.guild_role})
 
 	var res := await _rpc("reroll_guild_mission", {
 		"p_device_hash": _device_hash(),
@@ -326,7 +331,7 @@ func reroll_guild_mission(p_mission_id: String) -> Dictionary:
 ## free_remaining, upgrade_points, is_leader } or { ok=false, error }.
 func guild_reroll_status() -> Dictionary:
 	if not _check_configured() or not is_in_guild():
-		return {"ok": false, "error": "Not in a guild."}
+		return _fail("get_guild_reroll_status", "Not in a guild.")
 	var res := await _rpc("get_guild_reroll_status", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -340,13 +345,14 @@ func guild_reroll_status() -> Dictionary:
 ## Returns { ok } or { ok=false, error }.
 func spawn_guild_mission(p_difficulty: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("spawn_guild_mission", "Online account required.")
 	if not is_in_guild():
-		return {"ok": false, "error": "Not in a guild."}
+		return _fail("spawn_guild_mission", "Not in a guild.")
 	if PlayerData.guild_role != "leader":
-		return {"ok": false, "error": "Only the guild leader can spawn missions."}
+		return _fail("spawn_guild_mission", "Only the guild leader can spawn missions.",
+			{"role": PlayerData.guild_role})
 	if p_difficulty not in ["easy", "medium", "hard"]:
-		return {"ok": false, "error": "Invalid difficulty."}
+		return _fail("spawn_guild_mission", "Invalid difficulty.", {"difficulty": p_difficulty})
 
 	var res := await _rpc("spawn_guild_mission", {
 		"p_device_hash": _device_hash(),
@@ -369,6 +375,8 @@ func get_guild_creation_cost() -> Dictionary:
 		return {"ok": false, "error": str(res.get("error", "Failed to fetch cost.")), "cost": 0, "guild_count": 0}
 	var d = res.get("data", {})
 	if not d is Dictionary:
+		_record_error("get_guild_creation_cost", "Unexpected server response (expected Dictionary, got type %d)" % typeof(d),
+			{"type": typeof(d)}, "error")
 		return {"ok": false, "error": "Unexpected response.", "cost": 0, "guild_count": 0}
 	return {
 		"ok":          true,
@@ -383,22 +391,23 @@ func get_guild_creation_cost() -> Dictionary:
 ## Returns { ok, guild } or { ok=false, error }.
 func create_guild(p_name: String, p_spec: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("create_guild", "Online account required.")
 	if is_in_guild():
-		return {"ok": false, "error": "You're already in a guild. Leave first."}
+		return _fail("create_guild", "You're already in a guild. Leave first.")
 	p_name = p_name.strip_edges()
 	if p_name.length() < 3 or p_name.length() > 32:
-		return {"ok": false, "error": "Guild name must be 3–32 characters."}
+		return _fail("create_guild", "Guild name must be 3–32 characters.", {"length": p_name.length()})
 	if p_spec not in VALID_SPECIALIZATIONS:
-		return {"ok": false, "error": "Invalid specialization."}
+		return _fail("create_guild", "Invalid specialization.", {"spec": p_spec})
 
 	# Fetch current cost (re-queried here so the cost is always fresh at submit time).
 	var cost_res := await get_guild_creation_cost()
 	if not cost_res.get("ok", false):
-		return {"ok": false, "error": cost_res.get("error", "Could not verify creation cost.")}
+		return _fail("create_guild", str(cost_res.get("error", "Could not verify creation cost.")))
 	var cost: int = cost_res.get("cost", 0)
 	if PlayerData.coins < cost:
-		return {"ok": false, "error": "Not enough coins. Need %s." % PlayerData.format_number(cost)}
+		return _fail("create_guild", "Not enough coins. Need %s." % PlayerData.format_number(cost),
+			{"coins": PlayerData.coins, "cost": cost})
 
 	var res := await _rpc("create_guild", {
 		"p_device_hash":    _device_hash(),
@@ -416,9 +425,9 @@ func create_guild(p_name: String, p_spec: String) -> Dictionary:
 ## Returns { ok } or { ok=false, error }.
 func join_guild(p_guild_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("join_guild", "Online account required.")
 	if is_in_guild():
-		return {"ok": false, "error": "Leave your current guild before joining another."}
+		return _fail("join_guild", "Leave your current guild before joining another.")
 
 	var res := await _rpc("join_guild", {
 		"p_device_hash": _device_hash(),
@@ -433,9 +442,9 @@ func join_guild(p_guild_id: String) -> Dictionary:
 ## Returns { ok } or { ok=false, error }.
 func leave_guild() -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("leave_guild", "Online account required.")
 	if not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("leave_guild", "You're not in a guild.")
 
 	var res := await _rpc("leave_guild", {
 		"p_device_hash": _device_hash(),
@@ -463,11 +472,12 @@ func leave_guild() -> Dictionary:
 ## Returns { ok, new_leader_id, new_leader_username } or { ok=false, error }.
 func transfer_leadership(p_new_leader_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("transfer_leadership", "Online account required.")
 	if not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("transfer_leadership", "You're not in a guild.")
 	if PlayerData.guild_role != "leader":
-		return {"ok": false, "error": "Only the guild leader can transfer leadership."}
+		return _fail("transfer_leadership", "Only the guild leader can transfer leadership.",
+			{"role": PlayerData.guild_role})
 
 	var res := await _rpc("transfer_leadership", {
 		"p_device_hash":   _device_hash(),
@@ -484,9 +494,9 @@ func transfer_leadership(p_new_leader_id: String) -> Dictionary:
 ## Returns { ok } or { ok=false, error }.
 func disband_guild() -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("disband_guild", "Online account required.")
 	if not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("disband_guild", "You're not in a guild.")
 
 	var res := await _rpc("disband_guild", {
 		"p_device_hash": _device_hash(),
@@ -512,7 +522,7 @@ func disband_guild() -> Dictionary:
 ## { ok, levels, points, score, floor, min_score, others, eligible, reason }.
 func get_guild_sale_quote() -> Dictionary:
 	if not _check_configured() or not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("get_guild_sale_quote", "You're not in a guild.")
 	var res := await _rpc("get_guild_sale_quote", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -530,7 +540,7 @@ func get_guild_sale_quote() -> Dictionary:
 ## removed from the guild, so local guild state is cleared (same as leaving).
 func list_guild_for_sale(price: int) -> Dictionary:
 	if not _check_configured() or not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("list_guild_for_sale", "You're not in a guild.")
 	var res := await _rpc("list_guild_for_sale", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -547,7 +557,7 @@ func list_guild_for_sale(price: int) -> Dictionary:
 ## { ok, paid, new_balance, relisted_price, evicted_guild } or { ok=false, error }.
 func sell_guild_to_game() -> Dictionary:
 	if not _check_configured() or not is_in_guild():
-		return {"ok": false, "error": "You're not in a guild."}
+		return _fail("sell_guild_to_game", "You're not in a guild.")
 	var res := await _rpc("sell_guild_to_game", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -584,7 +594,7 @@ func get_guild_sales() -> Dictionary:
 ## balance and refreshes guild state.
 func buy_guild(listing_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("buy_guild", "Online account required.")
 	var res := await _rpc("buy_guild", {
 		"p_device_hash": _device_hash(),
 		"p_listing_id":  listing_id,
@@ -603,7 +613,7 @@ func buy_guild(listing_id: String) -> Dictionary:
 ## Seller pays the reclaim fee and moves back into their listed guild.
 func reclaim_guild() -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("reclaim_guild", "Online account required.")
 	var res := await _rpc("reclaim_guild", {"p_device_hash": _device_hash()})
 	if res.get("ok", false):
 		_apply_new_token_balance(res)
@@ -641,7 +651,7 @@ func _clear_local_guild() -> void:
 ## Kicks a member from the guild (leader only).
 func kick_member(p_user_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("kick_guild_member", "Online account required.")
 	var res := await _rpc("kick_guild_member", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -698,7 +708,7 @@ func get_top_active_guilds(spec_filter: String = "", limit: int = 10) -> Diction
 ## Accepts a guild mission on behalf of the player.
 func accept_guild_mission(mission_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("accept_guild_mission", "Online account required.")
 	var res := await _rpc("accept_guild_mission", {
 		"p_device_hash": _device_hash(),
 		"p_mission_id":  mission_id,
@@ -732,13 +742,13 @@ func record_contribution(base_key: String, amount: int) -> void:
 ## Refunds items on failure.
 func deposit_crops_for_mission(mission_key: String, qty: int, item_id: String = "") -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "online_required"}
+		return _fail("deposit_crops_for_mission", "online_required")
 	if not is_in_guild():
-		return {"ok": false, "error": "not_in_guild"}
+		return _fail("deposit_crops_for_mission", "not_in_guild")
 	if not perks_active():
-		return {"ok": false, "error": "perks_inactive"}
+		return _fail("deposit_crops_for_mission", "perks_inactive")
 	if qty <= 0:
-		return {"ok": false, "error": "invalid_amount"}
+		return _fail("deposit_crops_for_mission", "invalid_amount", {"qty": qty})
 
 	## Derive the item_id from the mission key if not explicitly provided
 	if item_id.is_empty():
@@ -747,21 +757,26 @@ func deposit_crops_for_mission(mission_key: String, qty: int, item_id: String = 
 	## Validate item against mission type
 	if mission_key == "deposit_fruit":
 		if not PlayerData.is_orchard_fruit(item_id):
-			return {"ok": false, "error": "invalid_fruit"}
+			return _fail("deposit_crops_for_mission", "invalid_fruit",
+				{"item_id": item_id, "mission_key": mission_key})
 	elif mission_key == "deposit_produce":
 		if not PlayerData.is_produce(item_id):
-			return {"ok": false, "error": "invalid_produce"}
+			return _fail("deposit_crops_for_mission", "invalid_produce",
+				{"item_id": item_id, "mission_key": mission_key})
 	else:
 		if PlayerData.get_crop_or_fruit_def(item_id).is_empty():
-			return {"ok": false, "error": "invalid_crop"}
+			return _fail("deposit_crops_for_mission", "invalid_crop",
+				{"item_id": item_id, "mission_key": mission_key})
 
 	if PlayerData.get_crop_or_fruit_count(item_id) < qty:
-		return {"ok": false, "error": "insufficient_crops"}
+		return _fail("deposit_crops_for_mission", "insufficient_crops",
+			{"item_id": item_id, "qty": qty})
 
 	## Consume first so the player can't deposit more than they own
 	## even if the network call is slow.
 	if not PlayerData.consume_crop_or_fruit(item_id, qty):
-		return {"ok": false, "error": "insufficient_crops"}
+		return _fail("deposit_crops_for_mission", "insufficient_crops",
+			{"item_id": item_id, "qty": qty})
 
 	## Canonical key so the server can refund the exact item on reroll/expire
 	## (crops vs orchard fruit live in different stores).
@@ -844,25 +859,28 @@ func _is_mining_resource(item_id: String) -> bool:
 ## same shape as deposit_crops_for_mission but for mining stores.
 func deposit_mining_for_mission(mission_key: String, qty: int, item_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "online_required"}
+		return _fail("deposit_mining_for_mission", "online_required")
 	if not is_in_guild():
-		return {"ok": false, "error": "not_in_guild"}
+		return _fail("deposit_mining_for_mission", "not_in_guild")
 	if not perks_active():
-		return {"ok": false, "error": "perks_inactive"}
+		return _fail("deposit_mining_for_mission", "perks_inactive")
 	if qty <= 0:
-		return {"ok": false, "error": "invalid_amount"}
+		return _fail("deposit_mining_for_mission", "invalid_amount", {"qty": qty})
 
 	var market_key := _mining_deposit_market_key(mission_key, item_id)
 	if market_key == "":
-		return {"ok": false, "error": "invalid_item"}
+		return _fail("deposit_mining_for_mission", "invalid_item",
+			{"item_id": item_id, "mission_key": mission_key})
 
 	if PlayerData.market_count_owned(market_key) < qty:
-		return {"ok": false, "error": "insufficient_items"}
+		return _fail("deposit_mining_for_mission", "insufficient_items",
+			{"market_key": market_key, "qty": qty})
 
 	## Consume first so the player can't deposit more than they own even if the
 	## network call is slow.
 	if not PlayerData.market_remove_owned(market_key, qty):
-		return {"ok": false, "error": "insufficient_items"}
+		return _fail("deposit_mining_for_mission", "insufficient_items",
+			{"market_key": market_key, "qty": qty})
 
 	var res := await _rpc("record_guild_contribution", {
 		"p_device_hash": _device_hash(),
@@ -892,7 +910,7 @@ func deposit_mining_for_mission(mission_key: String, qty: int, item_id: String) 
 ## Leader only.  Returns { ok } or { ok=false, error }.
 func purchase_upgrade(upgrade_key: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("purchase_guild_upgrade", "Online account required.")
 	var res := await _rpc("purchase_guild_upgrade", {
 		"p_device_hash": _device_hash(),
 		"p_guild_id":    guild_id(),
@@ -908,7 +926,7 @@ func purchase_upgrade(upgrade_key: String) -> Dictionary:
 ## Sends a link request from this guild to `target_guild_id`.
 func request_link(target_guild_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("request_guild_link", "Online account required.")
 	var res := await _rpc("request_guild_link", {
 		"p_device_hash":    _device_hash(),
 		"p_guild_id":       guild_id(),
@@ -922,7 +940,7 @@ func request_link(target_guild_id: String) -> Dictionary:
 ## Accepts a pending link request from `requesting_guild_id`.
 func accept_link(requesting_guild_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("accept_guild_link", "Online account required.")
 	var res := await _rpc("accept_guild_link", {
 		"p_device_hash":       _device_hash(),
 		"p_guild_id":          guild_id(),
@@ -936,7 +954,7 @@ func accept_link(requesting_guild_id: String) -> Dictionary:
 ## Removes an active link.
 func remove_link(linked_guild_id: String) -> Dictionary:
 	if not _check_configured():
-		return {"ok": false, "error": "Online account required."}
+		return _fail("remove_guild_link", "Online account required.")
 	var res := await _rpc("remove_guild_link", {
 		"p_device_hash":    _device_hash(),
 		"p_guild_id":       guild_id(),
@@ -989,9 +1007,20 @@ func notify_mission_completed(mission_id: String) -> void:
 
 ## ── Private: RPC helpers ─────────────────────────────────────────
 
+func _fail(op: String, err: String, data: Dictionary = {}) -> Dictionary:
+	_record_error(op, err, data, "warn")
+	return {"ok": false, "error": err}
+
+
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, err, data, severity)
+
+
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
-	if not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
 		print("[GuildManager] _rpc(%s): SupabaseClient not configured" % fn)
+		_record_error(fn, "Marketplace not configured.", {}, "warn")
 		return {"ok": false, "error": "Marketplace not configured."}
 	print("[GuildManager] _rpc(%s): sending request..." % fn)
 	var res := await SupabaseClient.request_json(
@@ -1001,8 +1030,10 @@ func _rpc(fn: String, body: Variant = null) -> Dictionary:
 		return res
 	var data = res.get("data", null)
 	if data is Dictionary and data.has("error"):
-		print("[GuildManager] _rpc(%s): RPC error: %s" % [fn, str(data["error"])])
-		return {"ok": false, "error": str(data["error"])}
+		var err_code := str(data["error"])
+		print("[GuildManager] _rpc(%s): RPC error: %s" % [fn, err_code])
+		_record_error(fn, err_code, {"code": err_code}, "error")
+		return {"ok": false, "error": err_code}
 	print("[GuildManager] _rpc(%s): ok" % fn)
 	return {"ok": true, "data": data}
 

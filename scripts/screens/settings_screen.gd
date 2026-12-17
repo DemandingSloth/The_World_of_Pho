@@ -4,6 +4,7 @@ extends RefCounted
 ## notification preferences, cheat codes, save backup/restore, and progress wipe.
 
 const _PromoAdminModal := preload("res://scripts/ui/promo_admin_modal.gd")
+const _DebugOverlay := preload("res://scripts/debug/debug_overlay.gd")
 
 
 static func show_popup(host: Node) -> void:
@@ -379,7 +380,28 @@ static func show_popup(host: Node) -> void:
 	delete_btn.pressed.connect(_on_delete_all_pressed.bind(host, backup_msg))
 	vbox_settings.add_child(delete_btn)
 
-	ModalHelper.show_modal(host, "Settings", vbox_settings, Vector2(380, 560))
+	var modal_layer := ModalHelper.show_modal(host, "Settings", vbox_settings, Vector2(380, 560))
+	var title_lbl := modal_layer.find_child("ModalTitleLabel", true, false) as Label
+	if title_lbl != null:
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+		var tap_state := {"count": 0, "last_ms": 0}
+		title_lbl.gui_input.connect(func(event: InputEvent) -> void:
+			var pressed := false
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+				pressed = true
+			elif event is InputEventScreenTouch and event.pressed:
+				pressed = true
+			if not pressed:
+				return
+			var now := Time.get_ticks_msec()
+			if now - int(tap_state["last_ms"]) > 1500:
+				tap_state["count"] = 0
+			tap_state["last_ms"] = now
+			tap_state["count"] = int(tap_state["count"]) + 1
+			if int(tap_state["count"]) >= 7:
+				tap_state["count"] = 0
+				_DebugOverlay.open(host)
+		)
 
 
 ## Builds a notification row: an on/off checkbox plus a set of "threshold"

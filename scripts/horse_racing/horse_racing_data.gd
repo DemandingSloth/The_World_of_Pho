@@ -231,15 +231,7 @@ func _ready() -> void:
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
 	if get_node_or_null("/root/SupabaseClient") == null:
 		return {"ok": false, "error": "offline"}
-	if not SupabaseClient.is_configured():
-		return {"ok": false, "error": "offline"}
-	var res := await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
-	if not res.get("ok", false):
-		return res
-	var data = res.get("data", null)
-	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"])}
-	return {"ok": true, "data": data}
+	return await SupabaseClient.call_rpc("HorseRacing", fn, body)
 
 
 func _device_hash() -> String:

@@ -46,10 +46,14 @@ var is_loading := false
 
 ## ── RPC helpers ─────────────────────────────────────────────────
 
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Guilds", op, err, data, severity)
+
+
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null:
-		return {"ok": false, "error": "offline"}
-	if not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+		_record_error(fn, "SupabaseClient not configured.", {}, "warn")
 		return {"ok": false, "error": "offline"}
 	var res := await SupabaseClient.request_json(
 		"POST", "/rest/v1/rpc/%s" % fn, body)
@@ -57,7 +61,9 @@ func _rpc(fn: String, body: Variant = null) -> Dictionary:
 		return res
 	var data = res.get("data", null)
 	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"])}
+		var err_code := str(data["error"])
+		_record_error(fn, err_code, {"code": err_code}, "error")
+		return {"ok": false, "error": err_code}
 	return {"ok": true, "data": data}
 
 
@@ -126,6 +132,7 @@ func refresh(guild_id: String) -> Dictionary:
 	if not res.get("ok", false):
 		return _friendly(res)
 	if not apply_payload(res.get("data", {})):
+		_record_error("get_guild_production", "Bad server response.", {}, "error")
 		return {"ok": false, "error": "bad_response", "message": "Bad server response."}
 	production_changed.emit()
 	return {"ok": true}

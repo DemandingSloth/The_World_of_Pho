@@ -395,7 +395,7 @@ func publish(force: bool = false) -> void:
 	## The server only shows this player's Discord badges when this is true
 	## (get_profile, migration 124). The badges themselves are server-side.
 	data["badges_visible"] = is_section_visible("discord_badges")
-	await SupabaseClient.request_json("POST", "/rest/v1/rpc/publish_profile", {
+	var res: Dictionary = await SupabaseClient.request_json("POST", "/rest/v1/rpc/publish_profile", {
 		"p_device_hash": MarketplaceAccount._device_hash(),
 		"p_level": p["level"] if is_section_visible("level") else null,
 		"p_lifetime_xp": p["lifetime_xp"] if is_section_visible("lifetime_xp") else null,
@@ -404,9 +404,21 @@ func publish(force: bool = false) -> void:
 		"p_data": data,
 	})
 	_publishing = false
+	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
+		return
+	var res_data = res.get("data", null)
+	if res_data is Dictionary and res_data.has("error"):
+		var err_code := str(res_data["error"])
+		_record_error("publish_profile", err_code, {"code": err_code}, "error")
 
 
 ## ── Reading the crowd ────────────────────────────────────────────
+
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Profiles", op, err, data, severity)
+
 
 ## Returns { ok, profiles: Array } or { ok=false, error }.
 func list_crowd(search: String, sort: String, offset: int = 0) -> Dictionary:
@@ -415,8 +427,10 @@ func list_crowd(search: String, sort: String, offset: int = 0) -> Dictionary:
 	if not res.get("ok", false):
 		return res
 	var data = res.get("data", {})
-	var rows = data.get("profiles", []) if data is Dictionary else []
-	return {"ok": true, "profiles": rows if rows is Array else []}
+	if not (data is Dictionary) or not (data.get("profiles", null) is Array):
+		_record_error("list_profiles", "Unexpected server response.", {"data_type": typeof(data)}, "error")
+		return {"ok": true, "profiles": []}
+	return {"ok": true, "profiles": data["profiles"]}
 
 ## Returns { ok, profile } or { ok=false, error }.
 func get_crowd_profile(account_id: String) -> Dictionary:
@@ -426,17 +440,22 @@ func get_crowd_profile(account_id: String) -> Dictionary:
 	var data = res.get("data", {})
 	if data is Dictionary and data.get("profile", null) is Dictionary:
 		return {"ok": true, "profile": data["profile"]}
+	_record_error("get_profile", "Unexpected server response (missing profile).", {"account_id": account_id, "data_type": typeof(data)}, "error")
 	return {"ok": false, "error": "not_found"}
 
 func _rpc(fn: String, body: Variant) -> Dictionary:
 	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+		_record_error(fn, "SupabaseClient not configured.", {}, "warn")
 		return {"ok": false, "error": "offline"}
 	var res := await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
 	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/transport failure.
 		return {"ok": false, "error": str(res.get("error", "offline"))}
 	var data = res.get("data", null)
 	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"])}
+		var err_code := str(data["error"])
+		_record_error(fn, err_code, {"code": err_code}, "error")
+		return {"ok": false, "error": err_code}
 	return {"ok": true, "data": data}
 
 
@@ -449,7 +468,9 @@ func save_data() -> void:
 	c.set_value("scores", "best", best_scores)
 	c.set_value("scores", "runs", run_streaks)
 	c.set_value("scores", "seen_races", seen_race_ids)
-	c.save(SAVE_PATH)
+	var err := c.save(SAVE_PATH)
+	if err != OK:
+		_record_error("save_data", "Failed to save profile data.", {"err": err, "path": SAVE_PATH}, "warn")
 
 func load_data() -> void:
 	visible_sections = {}
@@ -458,7 +479,11 @@ func load_data() -> void:
 	run_streaks = {}
 	seen_race_ids = []
 	var c := ConfigFile.new()
-	if c.load(SAVE_PATH) != OK:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var err := c.load(SAVE_PATH)
+	if err != OK:
+		_record_error("load_data", "Failed to load profile data.", {"err": err, "path": SAVE_PATH}, "warn")
 		return
 	for pair in [[best_scores, "best"], [run_streaks, "runs"]]:
 		var src = c.get_value("scores", str(pair[1]), {})

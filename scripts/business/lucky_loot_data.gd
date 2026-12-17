@@ -212,7 +212,7 @@ func play(machine: String, claw_prize_id: String = "", claw_hit: bool = false) -
 	if not res.get("ok", false):
 		var f := _friendly(res)
 		## Errors still report the balance (e.g. no_tokens) — keep it fresh.
-		var data = res.get("raw", {})
+		var data = res.get("data", {})
 		if data is Dictionary and data.has("balance"):
 			_set_balance(int(data["balance"]))
 		return f
@@ -389,17 +389,12 @@ func _online_ready() -> bool:
 
 
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null:
 		return {"ok": false, "error": "offline"}
-	var res := await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
-	if not res.get("ok", false):
-		return res
-	var data = res.get("data", null)
-	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"]), "raw": data}
-	if not (data is Dictionary):
-		data = {}
-	return {"ok": true, "data": data}
+	var res := await SupabaseClient.call_rpc("LuckyLoot", fn, body)
+	if res.get("ok", false) and not (res.get("data") is Dictionary):
+		res["data"] = {}
+	return res
 
 
 func _device_hash() -> String:

@@ -37,6 +37,19 @@ jobs:
           mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
           rm -rf templates.tpz templates_tmp
 
+      - name: Inject Pastebin API key
+        env:
+          PASTEBIN_API_KEY: ${{ secrets.PASTEBIN_API_KEY }}
+        run: |
+          if [ -n "$PASTEBIN_API_KEY" ]; then
+            python3 -c '
+          import json, os, pathlib
+          p = pathlib.Path("scripts/debug/debug_overlay.gd")
+          key = json.dumps(os.environ["PASTEBIN_API_KEY"].strip())
+          p.write_text(p.read_text().replace("const _PASTEBIN_API_KEY := \"\"", f"const _PASTEBIN_API_KEY := {key}", 1))
+          '
+          fi
+
       - name: Import project resources
         run: godot --headless --import
 
@@ -128,6 +141,19 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/keystore/debug.keystore" >> "$GITHUB_ENV"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey" >> "$GITHUB_ENV"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android" >> "$GITHUB_ENV"
+          fi
+
+      - name: Inject Pastebin API key
+        env:
+          PASTEBIN_API_KEY: ${{ secrets.PASTEBIN_API_KEY }}
+        run: |
+          if [ -n "$PASTEBIN_API_KEY" ]; then
+            python3 -c '
+          import json, os, pathlib
+          p = pathlib.Path("scripts/debug/debug_overlay.gd")
+          key = json.dumps(os.environ["PASTEBIN_API_KEY"].strip())
+          p.write_text(p.read_text().replace("const _PASTEBIN_API_KEY := \"\"", f"const _PASTEBIN_API_KEY := {key}", 1))
+          '
           fi
 
       - name: Import project resources

@@ -243,12 +243,9 @@ func message_for(code: String) -> String:
 
 
 func _rpc(fn: String, body: Variant) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+	if get_node_or_null("/root/SupabaseClient") == null:
 		return {"ok": false, "error": "offline"}
-	var res := await SupabaseClient.request_json("POST", "/rest/v1/rpc/%s" % fn, body)
-	if not res.get("ok", false):
+	var res := await SupabaseClient.call_rpc("Trading", fn, body)
+	if not res.get("ok", false) and res.has("status"):
 		return {"ok": false, "error": "offline"}
-	var data = res.get("data", null)
-	if data is Dictionary and data.has("error"):
-		return {"ok": false, "error": str(data["error"]), "data": data}
-	return {"ok": true, "data": data}
+	return res

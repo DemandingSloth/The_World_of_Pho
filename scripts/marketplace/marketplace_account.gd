@@ -98,6 +98,49 @@ func has_account() -> bool:
 
 ## Salted SHA-256 of the device id — what we send to the server. The raw device
 ## id never leaves the device.
+func _record_error(op: String, err: String, data: Dictionary = {}, severity: String = "error") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Marketplace", op, err, data, severity)
+
+
+func _rpc(fn: String, body: Dictionary, expected_type: int = TYPE_DICTIONARY) -> Dictionary:
+	if get_node_or_null("/root/SupabaseClient") == null:
+		_record_error(fn, "SupabaseClient not available.", {}, "warn")
+		return {"ok": false, "offline": true, "error": "SupabaseClient not available."}
+	if not SupabaseClient.is_configured():
+		_record_error(fn, "Marketplace not configured.", {}, "warn")
+		return {"ok": false, "offline": true, "error": "Marketplace not configured."}
+
+	var res: Dictionary = await SupabaseClient.request_json(
+		"POST", "/rest/v1/rpc/%s" % fn, body)
+	if not res.get("ok", false):
+		## SupabaseClient._finish_active already logged the HTTP/network failure.
+		return {"ok": false, "offline": true, "http_failed": true,
+			"error": str(res.get("error", "Request failed."))}
+
+	var data = res.get("data", null)
+	if expected_type == TYPE_DICTIONARY:
+		if not (data is Dictionary):
+			_record_error(fn, "Unexpected server response (expected Dictionary, got type %d)" % typeof(data),
+				{"type": typeof(data)}, "error")
+			return {"ok": false, "bad_response": true, "data": data, "error": "Unexpected server response."}
+		if data.has("error"):
+			var code := str(data["error"])
+			_record_error(fn, code, {"code": code}, "error")
+			return {"ok": false, "rpc_error": true, "error_code": code, "data": data, "error": code}
+	elif expected_type == TYPE_ARRAY:
+		if not (data is Array):
+			if data is Dictionary and data.has("error"):
+				var code := str(data["error"])
+				_record_error(fn, code, {"code": code}, "error")
+				return {"ok": false, "rpc_error": true, "error_code": code, "data": data, "error": code}
+			_record_error(fn, "Unexpected server response (expected Array, got type %d)" % typeof(data),
+				{"type": typeof(data)}, "error")
+			return {"ok": false, "bad_response": true, "data": data, "error": "Unexpected server response."}
+
+	return {"ok": true, "data": data}
+
+
 func _device_hash() -> String:
 	return (DEVICE_HASH_SALT + ":" + device_id).sha256_text()
 
@@ -120,14 +163,13 @@ func rename(new_username: String) -> Dictionary:
 	if name == username:
 		return {"ok": false, "error": "That's already your name."}
 
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/rename_account",
-		{"p_device_hash": _device_hash(), "p_new_username": name})
+	var res: Dictionary = await _rpc(
+		"rename_account", {"p_device_hash": _device_hash(), "p_new_username": name})
 	if not res.get("ok", false):
-		return {"ok": false, "error": str(res.get("error", "Rename failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		return {"ok": false, "error": _friendly_rename_error(data)}
+		if res.get("http_failed", false) or res.get("offline", false):
+			return {"ok": false, "error": str(res.get("error", "Rename failed."))}
+		return {"ok": false, "error": _friendly_rename_error(res.get("data", null))}
+	var data: Dictionary = res["data"]
 
 	username = str(data.get("username", name))
 	_save_local()
@@ -177,16 +219,11 @@ func clear_name_change_request() -> void:
 ## Is `name` acceptable and free? Returns { ok, available, error_code, error }.
 ## ok=false means the server couldn't be reached (offline / not configured).
 func check_username(name: String) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+	var res: Dictionary = await _rpc(
+		"check_username", {"p_device_hash": _device_hash(), "p_username": name.strip_edges()})
+	if not res.get("ok", false) and not res.get("rpc_error", false):
 		return {"ok": false, "error": "offline"}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/check_username",
-		{"p_device_hash": _device_hash(), "p_username": name.strip_edges()})
-	if not res.get("ok", false):
-		return {"ok": false, "error": "offline"}
-	var data = res.get("data", null)
-	if not (data is Dictionary):
-		return {"ok": false, "error": "offline"}
+	var data: Dictionary = res["data"]
 	var code := str(data.get("error", ""))
 	return {"ok": true, "available": bool(data.get("available", false)),
 		"error_code": code, "error": friendly_name_error(code) if code != "" else ""}
@@ -198,19 +235,18 @@ func check_username(name: String) -> Dictionary:
 ## { ok=false, error, error_code } where error_code is "offline" for network
 ## problems or a server code (username_taken, profanity, …).
 func register_with_name(name: String) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error_code": "offline", "error": "You're offline."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/register_account_with_name",
-		{"p_device_hash": _device_hash(), "p_username": name.strip_edges()})
+	var res: Dictionary = await _rpc(
+		"register_account_with_name", {"p_device_hash": _device_hash(), "p_username": name.strip_edges()})
 	if not res.get("ok", false):
+		if res.get("rpc_error", false):
+			var code := str(res.get("error_code", ""))
+			return {"ok": false, "error_code": code, "error": friendly_name_error(code)}
+		if res.get("bad_response", false):
+			return {"ok": false, "error_code": "offline", "error": "Unexpected server response."}
+		if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+			return {"ok": false, "error_code": "offline", "error": "You're offline."}
 		return {"ok": false, "error_code": "offline", "error": "Couldn't reach the server."}
-	var data = res.get("data", null)
-	if not (data is Dictionary):
-		return {"ok": false, "error_code": "offline", "error": "Unexpected server response."}
-	if data.has("error"):
-		var code := str(data["error"])
-		return {"ok": false, "error_code": code, "error": friendly_name_error(code)}
+	var data: Dictionary = res["data"]
 
 	account_id = str(data.get("id", account_id))
 	username = str(data.get("username", username))
@@ -269,30 +305,12 @@ func sync_identity() -> void:
 ## code if already registered. Emits account_ready on success, and additionally
 ## recovery_code_available when a brand-new account was just created.
 func register() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null:
-		registration_failed.emit("SupabaseClient not available.")
-		return {"ok": false, "error": "SupabaseClient not available."}
-	if not SupabaseClient.is_configured():
-		registration_failed.emit("Marketplace not configured.")
-		return {"ok": false, "error": "Marketplace not configured."}
-
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/register_account",
-		{"p_device_hash": _device_hash()})
-
+	var res: Dictionary = await _rpc("register_account", {"p_device_hash": _device_hash()})
 	if not res.get("ok", false):
-		registration_failed.emit(str(res.get("error", "Registration failed.")))
-		return {"ok": false, "error": str(res.get("error", "Registration failed."))}
-
-	## RPC returns the function's JSON result directly as `data`.
-	var data = res.get("data", null)
-	if not (data is Dictionary):
-		registration_failed.emit("Unexpected server response.")
-		return {"ok": false, "error": "Unexpected server response."}
-
-	if data.has("error"):
-		registration_failed.emit(str(data["error"]))
-		return {"ok": false, "error": str(data["error"])}
+		var err := str(res.get("error", "Registration failed."))
+		registration_failed.emit(err)
+		return {"ok": false, "error": err}
+	var data: Dictionary = res["data"]
 
 	account_id = str(data.get("id", account_id))
 	username = str(data.get("username", username))
@@ -317,22 +335,16 @@ func register() -> Dictionary:
 ## Returns { ok, balance } or { ok=false, error }. If we don't yet have an
 ## account handle, this is a no-op error (register first).
 func reconcile() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
 	if device_id == "":
+		_record_error("reconcile_account", "No device id.", {}, "warn")
 		return {"ok": false, "error": "No device id."}
 
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/reconcile_account",
-		{"p_device_hash": _device_hash()})
+	var res: Dictionary = await _rpc("reconcile_account", {"p_device_hash": _device_hash()})
 	if not res.get("ok", false):
+		if res.get("bad_response", false):
+			return {"ok": false, "error": "Account not found."}
 		return {"ok": false, "error": str(res.get("error", "Reconcile failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		var msg := "Account not found."
-		if data is Dictionary and data.has("error"):
-			msg = str(data["error"])
-		return {"ok": false, "error": msg}
+	var data: Dictionary = res["data"]
 
 	account_id = str(data.get("id", account_id))
 	username = str(data.get("username", username))
@@ -350,30 +362,25 @@ func reconcile() -> Dictionary:
 ## the caller deducts locally only AFTER this returns ok (server-authoritative
 ## escrow). Returns { ok, listing_id } or { ok=false, error }.
 func list_item(item_key: String, quantity: int, unit_price: int, daily_limit: int = 0) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
 	if not has_account():
+		_record_error("list_item", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/list_item",
-		{
-			"p_device_hash": _device_hash(),
-			"p_item_key": item_key,
-			"p_quantity": quantity,
-			"p_unit_price": unit_price,
-			"p_daily_limit": daily_limit,
-		})
+	var res: Dictionary = await _rpc("list_item", {
+		"p_device_hash": _device_hash(),
+		"p_item_key": item_key,
+		"p_quantity": quantity,
+		"p_unit_price": unit_price,
+		"p_daily_limit": daily_limit,
+	})
 	if not res.get("ok", false):
+		if res.get("rpc_error", false):
+			var code := str(res.get("error_code", ""))
+			var msg := "That item can't be sold on the market." if code == "item_not_tradeable" else code
+			return {"ok": false, "error": msg}
+		if res.get("bad_response", false):
+			return {"ok": false, "error": "Listing failed."}
 		return {"ok": false, "error": str(res.get("error", "Listing failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		var msg := "Listing failed."
-		if data is Dictionary and data.has("error"):
-			var code := str(data["error"])
-			match code:
-				"item_not_tradeable": msg = "That item can't be sold on the market."
-				_: msg = code
-		return {"ok": false, "error": msg}
+	var data: Dictionary = res["data"]
 	return {"ok": true, "listing_id": str(data.get("listing_id", ""))}
 
 
@@ -382,23 +389,20 @@ func list_item(item_key: String, quantity: int, unit_price: int, daily_limit: in
 ## at the new price" option. Returns { ok, listing_id, quantity } or
 ## { ok=false, error }.
 func reprice(item_key: String, unit_price: int, daily_limit: int = 0) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
 	if not has_account():
+		_record_error("reprice_listings", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/reprice_listings",
-		{
-			"p_device_hash": _device_hash(),
-			"p_item_key": item_key,
-			"p_unit_price": unit_price,
-			"p_daily_limit": daily_limit,
-		})
+	var res: Dictionary = await _rpc("reprice_listings", {
+		"p_device_hash": _device_hash(),
+		"p_item_key": item_key,
+		"p_unit_price": unit_price,
+		"p_daily_limit": daily_limit,
+	})
 	if not res.get("ok", false):
+		if res.get("bad_response", false):
+			return {"ok": false, "error": "Reprice failed."}
 		return {"ok": false, "error": str(res.get("error", "Reprice failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		return {"ok": false, "error": str(data.get("error", "Reprice failed.")) if data is Dictionary else "Reprice failed."}
+	var data: Dictionary = res["data"]
 	return {"ok": true, "listing_id": str(data.get("listing_id", "")), "quantity": int(data.get("quantity", 0))}
 
 
@@ -419,21 +423,19 @@ func get_my_listing_for(item_key: String) -> Dictionary:
 ## into our escrow and debited our tokens; this then claims the escrow into the
 ## local inventory. Returns { ok, spent, claimed: Array } or { ok=false, error }.
 func buy(listing_id: String, quantity: int) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
 	if not has_account():
+		_record_error("buy_listing", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered."}
 	if quantity < 1:
 		return {"ok": false, "error": "Quantity must be at least 1."}
 
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/buy_listing",
-		{"p_device_hash": _device_hash(), "p_listing_id": listing_id, "p_quantity": quantity})
+	var res: Dictionary = await _rpc(
+		"buy_listing", {"p_device_hash": _device_hash(), "p_listing_id": listing_id, "p_quantity": quantity})
 	if not res.get("ok", false):
-		return {"ok": false, "error": str(res.get("error", "Purchase failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		return {"ok": false, "error": _friendly_buy_error(data)}
+		if res.get("http_failed", false) or res.get("offline", false):
+			return {"ok": false, "error": str(res.get("error", "Purchase failed."))}
+		return {"ok": false, "error": _friendly_buy_error(res.get("data", null))}
+	var data: Dictionary = res["data"]
 
 	## Update the cached token balance from the server's authoritative value.
 	if data.has("new_balance"):
@@ -468,9 +470,8 @@ func _friendly_buy_error(data) -> String:
 ## escrow and returns what was claimed; we add each to PlayerData. Returns
 ## { ok, items: Array } (items = [{item_key, quantity}, ...]).
 func claim_escrow() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "items": []}
 	if not has_account():
+		_record_error("claim_escrow", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered.", "items": []}
 	## Tell the server which item keys THIS build understands, so it only hands
 	## back items we can actually add. Unknown-to-us items stay in escrow for a
@@ -494,20 +495,20 @@ func claim_escrow() -> Dictionary:
 	## once a store is full you can't pull replacements. Uncapped pools send -1.
 	var tile_space := PlayerData.market_storage_space_for("tile:pawn")  ## any tile key
 	var seed_space := PlayerData.market_storage_space_for("seed:beans")  ## any seed/sapling key
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/claim_escrow",
-		{
-			"p_device_hash": _device_hash(),
-			"p_supported_keys": supported,
-			## -1 (uncapped sentinel) -> null so the server treats the pool as
-			## unlimited; otherwise the concrete free-slot count.
-			"p_tile_space": null if tile_space < 0 else tile_space,
-			"p_seed_space": null if seed_space < 0 else seed_space,
-		})
+	var res: Dictionary = await _rpc("claim_escrow", {
+		"p_device_hash": _device_hash(),
+		"p_supported_keys": supported,
+		## -1 (uncapped sentinel) -> null so the server treats the pool as
+		## unlimited; otherwise the concrete free-slot count.
+		"p_tile_space": null if tile_space < 0 else tile_space,
+		"p_seed_space": null if seed_space < 0 else seed_space,
+	})
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "items": []}
 		return {"ok": false, "error": str(res.get("error", "Claim failed.")), "items": []}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or not data.has("items"):
+	var data: Dictionary = res["data"]
+	if not data.has("items"):
 		return {"ok": true, "items": []}
 	var items = data.get("items", [])
 	var unrecognized: Array = []
@@ -536,16 +537,16 @@ func claim_escrow() -> Dictionary:
 ## remove anything — used to show "Held items" so nothing is ever invisible.
 ## Returns { ok, items: [{item_key, quantity}, ...] } or { ok=false, error }.
 func get_escrow() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "items": []}
 	if not has_account():
+		_record_error("get_escrow", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered.", "items": []}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/get_escrow", {"p_device_hash": _device_hash()})
+	var res: Dictionary = await _rpc("get_escrow", {"p_device_hash": _device_hash()})
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "items": []}
 		return {"ok": false, "error": str(res.get("error", "Could not read held items.")), "items": []}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or not data.has("items"):
+	var data: Dictionary = res["data"]
+	if not data.has("items"):
 		return {"ok": true, "items": []}
 	var items = data.get("items", [])
 	return {"ok": true, "items": items if items is Array else []}
@@ -571,6 +572,8 @@ func list_and_deduct(item_key: String, quantity: int, unit_price: int, daily_lim
 	## Server confirmed the listing → now remove the items locally.
 	if not PlayerData.market_remove_owned(item_key, quantity):
 		## Extremely unlikely (we checked ownership above), but surface it.
+		_record_error("list_and_deduct", "Listed on server, but local deduction failed",
+			{"item_key": item_key, "qty": quantity, "listing_id": str(res.get("listing_id", ""))}, "error")
 		return {"ok": false, "error": "Listed, but local deduction failed — reconcile needed.",
 			"listing_id": res.get("listing_id", "")}
 	return {"ok": true, "listing_id": res.get("listing_id", "")}
@@ -580,19 +583,13 @@ func list_and_deduct(item_key: String, quantity: int, unit_price: int, daily_lim
 ## or { ok=false, error }. The returned quantity lands in server escrow (claim
 ## it back into local inventory via reconcile in a later step).
 func cancel_listing(listing_id: String) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/cancel_listing",
-		{"p_device_hash": _device_hash(), "p_listing_id": listing_id})
+	var res: Dictionary = await _rpc(
+		"cancel_listing", {"p_device_hash": _device_hash(), "p_listing_id": listing_id})
 	if not res.get("ok", false):
+		if res.get("bad_response", false):
+			return {"ok": false, "error": "Cancel failed."}
 		return {"ok": false, "error": str(res.get("error", "Cancel failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		var msg := "Cancel failed."
-		if data is Dictionary and data.has("error"):
-			msg = str(data["error"])
-		return {"ok": false, "error": msg}
+	var data: Dictionary = res["data"]
 	return {"ok": true, "returned_qty": int(data.get("returned_qty", 0)),
 		"item_key": str(data.get("item_key", ""))}
 
@@ -603,24 +600,17 @@ func cancel_listing(listing_id: String) -> Dictionary:
 ## "My Listings". Pass max_return = -1 for an uncapped full cancel. Returns
 ## { ok, returned_qty, remaining_qty, item_key, cancelled } or { ok=false, error }.
 func cancel_listing_partial(listing_id: String, max_return: int) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/cancel_listing_partial",
-		{
-			"p_device_hash": _device_hash(),
-			"p_listing_id": listing_id,
-			## -1 (uncapped sentinel) -> null so the server returns everything.
-			"p_max_return": null if max_return < 0 else max_return,
-		})
+	var res: Dictionary = await _rpc("cancel_listing_partial", {
+		"p_device_hash": _device_hash(),
+		"p_listing_id": listing_id,
+		## -1 (uncapped sentinel) -> null so the server returns everything.
+		"p_max_return": null if max_return < 0 else max_return,
+	})
 	if not res.get("ok", false):
+		if res.get("bad_response", false):
+			return {"ok": false, "error": "Cancel failed."}
 		return {"ok": false, "error": str(res.get("error", "Cancel failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		var msg := "Cancel failed."
-		if data is Dictionary and data.has("error"):
-			msg = str(data["error"])
-		return {"ok": false, "error": msg}
+	var data: Dictionary = res["data"]
 	return {"ok": true,
 		"returned_qty": int(data.get("returned_qty", 0)),
 		"remaining_qty": int(data.get("remaining_qty", 0)),
@@ -631,30 +621,29 @@ func cancel_listing_partial(listing_id: String, max_return: int) -> Dictionary:
 ## Fetches active listings from OTHER sellers (excludes the caller's own), newest
 ## first. Returns { ok, listings: Array } or { ok=false, error }.
 func get_listings() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "listings": []}
 	## Exclude our own listings so Browse only shows what we can buy.
 	var exclude := _device_hash() if has_account() else ""
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/get_listings", {"p_exclude_device_hash": exclude})
+	var res: Dictionary = await _rpc(
+		"get_listings", {"p_exclude_device_hash": exclude}, TYPE_ARRAY)
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "listings": []}
 		return {"ok": false, "error": str(res.get("error", "Could not load listings.")), "listings": []}
-	var data = res.get("data", null)
-	return {"ok": true, "listings": _filter_known_listings(data)}
+	return {"ok": true, "listings": _filter_known_listings(res["data"])}
 
 
 ## Fetches the caller's own active listings. Returns { ok, listings: Array }.
 func get_my_listings() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "listings": []}
 	if not has_account():
+		_record_error("get_my_listings", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered.", "listings": []}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/get_my_listings", {"p_device_hash": _device_hash()})
+	var res: Dictionary = await _rpc(
+		"get_my_listings", {"p_device_hash": _device_hash()}, TYPE_ARRAY)
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "listings": []}
 		return {"ok": false, "error": str(res.get("error", "Could not load your listings.")), "listings": []}
-	var data = res.get("data", null)
-	return {"ok": true, "listings": _filter_known_listings(data)}
+	return {"ok": true, "listings": _filter_known_listings(res["data"])}
 
 
 ## Drops any listing whose item_key this BUILD doesn't recognize, so a player
@@ -674,47 +663,42 @@ func _filter_known_listings(data) -> Array:
 ## Returns { ok, points: Array } where each point is a Dictionary with keys
 ## day, avg_price, min_price, max_price, last_price, volume (oldest -> newest).
 func get_price_history(item_key: String, days: int = 30) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "points": []}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/get_price_history",
-		{"p_item_key": item_key, "p_days": days})
+	var res: Dictionary = await _rpc(
+		"get_price_history", {"p_item_key": item_key, "p_days": days}, TYPE_ARRAY)
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "points": []}
 		return {"ok": false, "error": str(res.get("error", "Could not load price history.")), "points": []}
-	var data = res.get("data", null)
-	return {"ok": true, "points": data if data is Array else []}
+	return {"ok": true, "points": res["data"]}
 
 
 ## Fetches active missions WITH the caller's live progress + claimed flag.
 ## Returns { ok, missions: Array } where each mission has progress/target/claimed.
 func get_mission_status() -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured.", "missions": []}
 	var hash := _device_hash() if has_account() else ""
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/get_mission_status", {"p_device_hash": hash})
+	var res: Dictionary = await _rpc(
+		"get_mission_status", {"p_device_hash": hash}, TYPE_ARRAY)
 	if not res.get("ok", false):
+		if res.get("bad_response", false) or res.get("rpc_error", false):
+			return {"ok": true, "missions": []}
 		return {"ok": false, "error": str(res.get("error", "Could not load missions.")), "missions": []}
-	var data = res.get("data", null)
-	return {"ok": true, "missions": data if data is Array else []}
+	return {"ok": true, "missions": res["data"]}
 
 
 ## Claims a completed mission's reward. The server re-verifies eligibility.
 ## On success updates the cached token balance. Returns { ok, reward } or
 ## { ok=false, error }.
 func claim_mission(mission_id: String) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Marketplace not configured."}
 	if not has_account():
+		_record_error("claim_mission", "Not registered.", {}, "warn")
 		return {"ok": false, "error": "Not registered."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/claim_mission",
-		{"p_device_hash": _device_hash(), "p_mission_id": mission_id})
+	var res: Dictionary = await _rpc(
+		"claim_mission", {"p_device_hash": _device_hash(), "p_mission_id": mission_id})
 	if not res.get("ok", false):
-		return {"ok": false, "error": str(res.get("error", "Claim failed."))}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		return {"ok": false, "error": _friendly_mission_error(data)}
+		if res.get("http_failed", false) or res.get("offline", false):
+			return {"ok": false, "error": str(res.get("error", "Claim failed."))}
+		return {"ok": false, "error": _friendly_mission_error(res.get("data", null))}
+	var data: Dictionary = res["data"]
 	if data.has("new_balance"):
 		var nb := int(data["new_balance"])
 		if nb != token_balance:
@@ -730,18 +714,18 @@ func claim_mission(mission_id: String) -> Dictionary:
 ## mission rewards are doubled until it ends. 1 hour per recipe, max 24h ahead.
 ## Returns { ok, boost_until (unix secs), seconds_left } or { ok=false, error }.
 func activate_mission_boost(recipes: int = 1) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Connect to the internet to use this recipe."}
 	if not has_account():
+		_record_error("activate_mission_boost", "Your online account isn't set up yet.", {}, "warn")
 		return {"ok": false, "error": "Your online account isn't set up yet."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/activate_mission_boost",
-		{"p_device_hash": _device_hash(), "p_recipes": recipes})
+	var res: Dictionary = await _rpc(
+		"activate_mission_boost", {"p_device_hash": _device_hash(), "p_recipes": recipes})
 	if not res.get("ok", false):
-		return {"ok": false, "error": "Couldn't reach the server — recipe not used."}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
+		if res.get("offline", false) or res.get("http_failed", false):
+			if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+				return {"ok": false, "error": "Connect to the internet to use this recipe."}
+			return {"ok": false, "error": "Couldn't reach the server — recipe not used."}
 		return {"ok": false, "error": "Couldn't activate the boost — recipe not used."}
+	var data: Dictionary = res["data"]
 	return {"ok": true, "boost_until": float(data.get("boost_until", 0.0)),
 		"seconds_left": int(data.get("seconds_left", 0))}
 
@@ -766,23 +750,22 @@ func _friendly_mission_error(data) -> String:
 ## success the in-game name becomes the restored account's name.
 ## Returns { ok, username, token_balance } or { ok=false, error }.
 func restore_from_code(recovery_code: String) -> Dictionary:
-	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		return {"ok": false, "error": "Connect to the internet to restore your account."}
 	var code := recovery_code.strip_edges().replace(" ", "")
 	if code.length() < 4:
 		return {"ok": false, "error": "Enter your full recovery code."}
-	var res: Dictionary = await SupabaseClient.request_json(
-		"POST", "/rest/v1/rpc/restore_account_to_device",
-		{"p_recovery_code": code, "p_device_hash": _device_hash()})
+	var res: Dictionary = await _rpc(
+		"restore_account_to_device", {"p_recovery_code": code, "p_device_hash": _device_hash()})
 	if not res.get("ok", false):
-		return {"ok": false, "error": "Couldn't reach the server. Try again."}
-	var data = res.get("data", null)
-	if not (data is Dictionary) or data.has("error"):
-		var err_code := str(data.get("error", "")) if data is Dictionary else ""
+		if res.get("offline", false) or res.get("http_failed", false):
+			if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
+				return {"ok": false, "error": "Connect to the internet to restore your account."}
+			return {"ok": false, "error": "Couldn't reach the server. Try again."}
+		var err_code := str(res.get("error_code", ""))
 		match err_code:
 			"not_found", "invalid_recovery_code":
 				return {"ok": false, "error": "That recovery code doesn't match any account. Check it and try again (it's case-sensitive)."}
 		return {"ok": false, "error": "Restore failed. Try again."}
+	var data: Dictionary = res["data"]
 
 	account_id = str(data.get("id", ""))
 	username = str(data.get("username", ""))
