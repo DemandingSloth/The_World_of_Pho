@@ -18,8 +18,7 @@ var _auto_plant_rows_dd: OptionButton = null
 ## True while a per-row auto-plant sweep is running (prevents re-entry).
 var _is_auto_planting: bool = false
 var _tool_status_label: Label = null
-var _garden1_btn: Button = null
-var _garden2_btn: Button = null
+var _garden_toggle_btn: Button = null
 var _buy_garden2_btn: Button = null
 ## Fertilizer picker (Seed Shop extra). "" = not fertilizing.
 var _fert_row: HBoxContainer = null
@@ -95,27 +94,32 @@ func _build_ui() -> void:
 	_status_label.text = "Select a seed, then click a  tile to plant."
 	add_child(_status_label)
 
-	## Garden switcher: [Garden 1] [Garden 2] — or a buy button for Garden 2.
+	## Garden switcher: single toggle button (Garden 1 / Garden 2) once owned,
+	## or a buy button for Garden 2.
 	var switch_row := HBoxContainer.new()
 	switch_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	switch_row.add_theme_constant_override("separation", 6)
 	## (Added to the tool bar below, just left of the Orchard button.)
 
-	_garden1_btn = Button.new()
-	_garden1_btn.text = "Garden 1"
-	_garden1_btn.toggle_mode = true
-	_garden1_btn.add_theme_font_size_override("font_size", 11)
-	_garden1_btn.custom_minimum_size = Vector2(0, 40)
-	_garden1_btn.pressed.connect(_on_switch_garden.bind(0))
-	switch_row.add_child(_garden1_btn)
-
-	_garden2_btn = Button.new()
-	_garden2_btn.text = "Garden 2"
-	_garden2_btn.toggle_mode = true
-	_garden2_btn.add_theme_font_size_override("font_size", 11)
-	_garden2_btn.custom_minimum_size = Vector2(0, 40)
-	_garden2_btn.pressed.connect(_on_switch_garden.bind(1))
-	switch_row.add_child(_garden2_btn)
+	_garden_toggle_btn = Button.new()
+	_garden_toggle_btn.text = "🌱 Garden 1\n⇄ Switch to 2"
+	_garden_toggle_btn.toggle_mode = true
+	_garden_toggle_btn.add_theme_font_size_override("font_size", 11)
+	_garden_toggle_btn.custom_minimum_size = Vector2(104, 42)
+	_garden_toggle_btn.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	_garden_toggle_btn.add_theme_color_override("font_hover_color", Color(0.05, 0.08, 0.05))
+	_garden_toggle_btn.add_theme_color_override("font_pressed_color", Color(0.06, 0.10, 0.14))
+	_garden_toggle_btn.add_theme_color_override("font_hover_pressed_color", Color(0.04, 0.07, 0.10))
+	_garden_toggle_btn.add_theme_stylebox_override("normal",
+		_make_garden_switch_style(Color(0.56, 0.80, 0.56), Color(0.24, 0.44, 0.24)))
+	_garden_toggle_btn.add_theme_stylebox_override("hover",
+		_make_garden_switch_style(Color(0.64, 0.87, 0.62), Color(0.28, 0.52, 0.28)))
+	_garden_toggle_btn.add_theme_stylebox_override("pressed",
+		_make_garden_switch_style(Color(0.55, 0.80, 0.90), Color(0.22, 0.45, 0.58)))
+	_garden_toggle_btn.add_theme_stylebox_override("hover_pressed",
+		_make_garden_switch_style(Color(0.63, 0.86, 0.95), Color(0.26, 0.52, 0.66)))
+	_garden_toggle_btn.toggled.connect(_on_garden_toggled)
+	switch_row.add_child(_garden_toggle_btn)
 
 	_buy_garden2_btn = Button.new()
 	_buy_garden2_btn.text = "🔒 Garden 2\n%s" % PlayerData.format_coins(GardenData.SECOND_GARDEN_COST)
@@ -726,21 +730,41 @@ func _update_expand_buttons() -> void:
 	_update_garden_switch()
 
 
-## Shows Garden 1 / Garden 2 tabs once the second garden is owned, otherwise a
-## buy button. Highlights the garden being viewed.
+## Builds a pill-style StyleBoxFlat for the Garden 1 / Garden 2 toggle button.
+func _make_garden_switch_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
+
+
+## Shows the Garden 1 / Garden 2 toggle button once the second garden is owned,
+## otherwise a buy button. Pressed state means Garden 2 is active.
 func _update_garden_switch() -> void:
-	if _garden1_btn == null:
+	if _garden_toggle_btn == null:
 		return
 	var owned: bool = Garden.second_garden_owned
-	_garden1_btn.visible = owned
-	_garden2_btn.visible = owned
+	_garden_toggle_btn.visible = owned
 	_buy_garden2_btn.visible = not owned
-	_garden1_btn.set_pressed_no_signal(Garden.active_garden == 0)
-	_garden2_btn.set_pressed_no_signal(Garden.active_garden == 1)
+	var on_second: bool = Garden.active_garden == 1
+	_garden_toggle_btn.set_pressed_no_signal(on_second)
+	if on_second:
+		_garden_toggle_btn.text = "🌿 Garden 2\n⇄ Switch to 1"
+		_garden_toggle_btn.tooltip_text = "Currently viewing Garden 2 — tap to switch to Garden 1"
+	else:
+		_garden_toggle_btn.text = "🌱 Garden 1\n⇄ Switch to 2"
+		_garden_toggle_btn.tooltip_text = "Currently viewing Garden 1 — tap to switch to Garden 2"
 	_buy_garden2_btn.disabled = not Garden.can_buy_second_garden()
 
 
-func _on_switch_garden(idx: int) -> void:
+func _on_garden_toggled(toggled_on: bool) -> void:
+	var idx: int = 1 if toggled_on else 0
 	if _is_auto_planting:
 		_update_garden_switch()
 		_status_label.text = "Wait for Auto-Plant to finish."
@@ -774,7 +798,7 @@ func _on_buy_garden2_pressed() -> void:
 	dlg.confirmed.connect(func():
 		if Garden.buy_second_garden():
 			coins_changed.emit()
-			_status_label.text = "Garden 2 bought! Tap 🌱 Garden 2 to plant there."
+			_status_label.text = "Garden 2 bought! Toggle the Garden button to switch to Garden 2."
 		_update_garden_switch()
 		dlg.queue_free())
 	dlg.canceled.connect(dlg.queue_free)
