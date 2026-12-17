@@ -60,11 +60,11 @@ func _apply_level_locks() -> void:
 	business_district_btn.text = "🏢 Business District" if lvl >= 25 else "🔒 Business District — Lv.25"
 
 
-## "The Crowd" button (player profiles), added in code just above Back.
+## "The Crowd" button (player profiles), added in code.
 func _add_crowd_section() -> void:
 	var vbox := back_btn.get_parent()
 	crowd_btn = Button.new()
-	crowd_btn.text = "The Crowd"
+	crowd_btn.text = "👥 The Crowd"
 	crowd_btn.custom_minimum_size = back_btn.custom_minimum_size
 	crowd_btn.pressed.connect(func(): _get_navigator().navigate_to("profile"))
 	vbox.add_child(crowd_btn)
@@ -146,7 +146,14 @@ func _apply_town_redesign() -> void:
 			town_title.reparent(header_card)
 			UIColors.apply_hud_text(town_title, UIColors.TEXT_GOLD, 2)
 
-	# 2. 2-Column Navigation Grid
+	# 2. Full-width "The Crowd" button above the grid
+	var header_card := town_vbox.get_node_or_null("HeaderCard")
+	if crowd_btn != null:
+		if header_card != null:
+			town_vbox.move_child(crowd_btn, header_card.get_index() + 1)
+		_style_nav_button(crowd_btn, false)
+
+	# 3. 2-Column Navigation Grid
 	if not town_vbox.has_node("TownGrid"):
 		var town_grid := GridContainer.new()
 		town_grid.name = "TownGrid"
@@ -155,9 +162,9 @@ func _apply_town_redesign() -> void:
 		town_grid.add_theme_constant_override("v_separation", 10)
 		town_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		town_vbox.add_child(town_grid)
-		var header_card := town_vbox.get_node_or_null("HeaderCard")
-		if header_card != null:
-			town_vbox.move_child(town_grid, header_card.get_index() + 1)
+		var insert_after: Node = crowd_btn if crowd_btn != null else header_card
+		if insert_after != null:
+			town_vbox.move_child(town_grid, insert_after.get_index() + 1)
 
 		var nav_buttons: Array[Button] = [
 			games_btn,
@@ -168,14 +175,13 @@ func _apply_town_redesign() -> void:
 			prestige_btn,
 			business_district_btn,
 			equestrian_btn,
-			crowd_btn,
 		]
 		for b in nav_buttons:
 			if b != null:
 				b.reparent(town_grid)
 				_style_nav_button(b, false)
 
-	# 3. Back button below the grid
+	# 4. Back button below the grid
 	if back_btn != null:
 		_style_nav_button(back_btn, false)
 
@@ -218,7 +224,6 @@ func _on_business_district_pressed() -> void:
 
 func _on_equestrian_pressed() -> void:
 	_get_navigator().navigate_to("equestrian")
-
 
 
 	## ── Close Button ────────────────────────────────────────────────
