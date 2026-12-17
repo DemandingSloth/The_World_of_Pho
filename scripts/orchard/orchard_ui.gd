@@ -35,6 +35,7 @@ var _auto_plant_row: HBoxContainer = null
 var _auto_plant_rows_dd: OptionButton = null
 var _shovel_btn: Button = null
 var _harvest_all_btn: Button = null
+var _garden_btn: Button = null
 ## True while a per-row "Harvest All" sweep is running (prevents re-entry and
 ## the mid-sweep orchard_updated emits from fighting the incremental refresh).
 var _is_harvesting: bool = false
@@ -71,7 +72,7 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 6)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 
@@ -97,12 +98,21 @@ func _build_ui() -> void:
 	sapling_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sapling_section.add_child(sapling_title)
 
+	## Fixed-height box for saplings matching GardenUI's seed box height so
+	## the toolbar and Garden/Orchard button stay at the exact same Y position.
+	var sapling_scroll := ScrollContainer.new()
+	sapling_scroll.custom_minimum_size = Vector2(0, 114)
+	sapling_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sapling_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sapling_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sapling_section.add_child(sapling_scroll)
+
 	_sapling_bar = HFlowContainer.new()
 	_sapling_bar.add_theme_constant_override("h_separation", 6)
 	_sapling_bar.add_theme_constant_override("v_separation", 4)
 	_sapling_bar.alignment = FlowContainer.ALIGNMENT_CENTER
 	_sapling_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sapling_section.add_child(_sapling_bar)
+	sapling_scroll.add_child(_sapling_bar)
 
 	if get_node_or_null("/root/Orchard") != null:
 		_auto_next_sapling_enabled = Orchard.auto_select_next_sapling
@@ -120,6 +130,7 @@ func _build_ui() -> void:
 	## Tool bar (Shovel, Harvest All)
 	var tool_bar := HFlowContainer.new()
 	tool_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	tool_bar.custom_minimum_size = Vector2(0, 42)
 	tool_bar.add_theme_constant_override("h_separation", 10)
 	tool_bar.add_theme_constant_override("v_separation", 6)
 	tool_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -151,13 +162,24 @@ func _build_ui() -> void:
 
 	add_child(tool_bar)
 
-	## Tool status label
+	## Centered Garden / Orchard switch button right underneath the tool bar
+	_garden_btn = Button.new()
+	_garden_btn.custom_minimum_size = Vector2(110, 38)
+	_garden_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_garden_btn.text = "🌱 Garden"
+	_garden_btn.add_theme_font_size_override("font_size", 12)
+	_garden_btn.tooltip_text = "Return to your Garden"
+	_garden_btn.pressed.connect(_on_garden_pressed)
+	add_child(_garden_btn)
+
+	## Tool status label (hidden when empty so there's no blank gap)
 	_tool_status_label = Label.new()
 	_tool_status_label.add_theme_font_size_override("font_size", 10)
 	_tool_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tool_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tool_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tool_status_label.modulate = Color(0.9, 0.9, 0.5)
+	_tool_status_label.visible = false
 	add_child(_tool_status_label)
 
 	## Fertilizer row: pick a bag, then tap an EMPTY space. The tree planted
@@ -169,16 +191,21 @@ func _build_ui() -> void:
 	add_child(_fert_row)
 	var fert_lbl := Label.new()
 	fert_lbl.text = "🧪 Fertilizer:"
+	fert_lbl.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	fert_lbl.add_theme_color_override("font_outline_color", Color(0.95, 0.97, 0.92, 0.8))
+	fert_lbl.add_theme_constant_override("outline_size", 2)
 	fert_lbl.add_theme_font_size_override("font_size", 12)
 	_fert_row.add_child(fert_lbl)
 	_fert_dd = OptionButton.new()
 	_fert_dd.add_theme_font_size_override("font_size", 11)
-	_fert_dd.custom_minimum_size = Vector2(220, 40)
+	_fert_dd.custom_minimum_size = Vector2(230, 40)
+	_fert_dd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_fert_dd.fit_to_longest_item = false
 	_fert_dd.expand_icon = true
 	_fert_dd.clip_text = true
 	_fert_dd.item_selected.connect(_on_fert_selected)
 	_fert_row.add_child(_fert_dd)
+	_fert_selected = PlayerData.selected_fertilizer
 	_rebuild_fert_dd()
 
 	## Auto-Plant row: [rows picker] [Auto-Plant button] (visible only when
@@ -192,6 +219,9 @@ func _build_ui() -> void:
 
 	var rows_lbl := Label.new()
 	rows_lbl.text = "Rows:"
+	rows_lbl.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	rows_lbl.add_theme_color_override("font_outline_color", Color(0.95, 0.97, 0.92, 0.8))
+	rows_lbl.add_theme_constant_override("outline_size", 2)
 	rows_lbl.add_theme_font_size_override("font_size", 12)
 	_auto_plant_row.add_child(rows_lbl)
 
@@ -211,6 +241,10 @@ func _build_ui() -> void:
 	_auto_plant_btn.clip_text = true
 	_auto_plant_btn.pressed.connect(_on_auto_plant_pressed)
 	_auto_plant_row.add_child(_auto_plant_btn)
+	_selected_sapling = PlayerData.orchard_selected_sapling
+	if _selected_sapling >= 0 and get_node_or_null("/root/Orchard") != null and Orchard.get_sapling_count(_selected_sapling) <= 0:
+		_selected_sapling = -1
+		PlayerData.orchard_selected_sapling = -1
 	_refresh_auto_plant_btn()
 
 	## Scrollable orchard body
@@ -295,6 +329,7 @@ func _rebuild_fert_dd() -> void:
 	var owned := PlayerData.owned_fertilizer_ids()
 	if _fert_selected != "" and not owned.has(_fert_selected):
 		_fert_selected = ""
+		PlayerData.selected_fertilizer = ""
 	_fert_dd.clear()
 	_fert_dd.add_item("Off (plant / harvest normally)")
 	_fert_dd.set_item_metadata(0, "")
@@ -313,6 +348,8 @@ func _rebuild_fert_dd() -> void:
 
 func _on_fert_selected(idx: int) -> void:
 	_fert_selected = str(_fert_dd.get_item_metadata(idx))
+	PlayerData.selected_fertilizer = _fert_selected
+	PlayerData.save_data()
 	if _fert_selected != "":
 		var p := FertilizerData.parse_id(_fert_selected)
 		_status_label.text = "🧪 Tap an empty space to fertilize it (%s, for the life of the tree)." % FertilizerData.effect_text(int(p[0]), int(p[1]))
@@ -349,6 +386,7 @@ func _advance_to_next_sapling_if_needed() -> void:
 	else:
 		_selected_sapling = -1
 
+	PlayerData.orchard_selected_sapling = _selected_sapling
 	_rebuild_sapling_bar()
 	_refresh_auto_plant_btn()
 
@@ -456,6 +494,8 @@ func _on_sapling_selected(tree_type: int) -> void:
 		_status_label.text = "%s selected. Tap a plot to plant." % def.get("fruit_name", "")
 	_rebuild_sapling_bar()
 	_update_tool_status()
+	PlayerData.orchard_selected_sapling = _selected_sapling
+	PlayerData.save_data()
 	_refresh_auto_plant_btn()
 
 
@@ -494,6 +534,7 @@ func _update_tool_status() -> void:
 			TieredTools.display_name(PlayerData.ToolType.SHOVEL, tier), shovels]
 	else:
 		_tool_status_label.text = ""
+	_tool_status_label.visible = not _tool_status_label.text.is_empty()
 
 
 var _shovel_picker: OptionButton = null
@@ -831,6 +872,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 				FertilizerData.display_name_for_id(_fert_selected)
 			if PlayerData.get_fertilizer_count(_fert_selected) <= 0:
 				_fert_selected = ""
+				PlayerData.selected_fertilizer = ""
 			_rebuild_fert_dd()
 			_refresh_grid_visuals()
 		else:
@@ -899,6 +941,12 @@ func _on_cell_pressed(row: int, col: int) -> void:
 			_status_label.text = "%s is in sprout stage (produces no fruit yet)." % def.get("name", "Tree")
 		else:
 			_status_label.text = "%s has no fruit ready right now. Check back tomorrow!" % def.get("name", "Tree")
+
+
+func _on_garden_pressed() -> void:
+	var nav = get_tree().root.get_node_or_null("Main/ScreenNavigator")
+	if nav != null:
+		nav.navigate_to("garden")
 
 
 ## Harvests the whole orchard ONE ROW AT A TIME, refreshing that row and
@@ -1006,7 +1054,7 @@ func _refresh_auto_plant_btn() -> void:
 	_rebuild_rows_dropdown(max_rows)
 	var rows: int = PlayerData.resolve_auto_plant_rows(PlayerData.orchard_auto_plant_rows)
 	if _selected_sapling < 0:
-		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — select a sapling first" % rows
+		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — pick a sapling" % rows
 		_auto_plant_btn.disabled = true
 	else:
 		var def := Orchard.get_tree_def(_selected_sapling)

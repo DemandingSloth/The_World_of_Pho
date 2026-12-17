@@ -44,21 +44,32 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 4)
 	add_child(vbox)
 
-	# Back button
+	# Compact header row: [< Back]  [🌳 The Orchard]  [spacer]
+	var header_row := HBoxContainer.new()
+	header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(header_row)
+
 	var back_btn := Button.new()
 	back_btn.text = "< Back"
-	back_btn.custom_minimum_size = Vector2(200, 48)
-	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.custom_minimum_size = Vector2(84, 34)
+	back_btn.add_theme_font_size_override("font_size", 12)
 	back_btn.pressed.connect(_on_back_pressed)
-	vbox.add_child(back_btn)
+	header_row.add_child(back_btn)
 
-	# Title label
 	var title := Label.new()
 	title.text = "🌳 The Orchard"
+	title.add_theme_color_override("font_color", Color(0.08, 0.12, 0.08))
+	title.add_theme_color_override("font_outline_color", Color(0.95, 0.97, 0.92, 0.8))
+	title.add_theme_constant_override("outline_size", 2)
 	title.add_theme_font_size_override("font_size", 15)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(title)
+
+	var header_spacer := Control.new()
+	header_spacer.custom_minimum_size = Vector2(84, 34)
+	header_row.add_child(header_spacer)
 
 	# OrchardUI fills remaining space
 	_orchard_ui = OrchardUI.new()
