@@ -226,6 +226,7 @@ class _CatchCanvas extends Control:
 	signal changed
 	signal game_over
 
+	const LEMON_FALLING_PATH := "res://Assets/Plants/lemon_falling.png"
 	const FRUIT_PX := 42.0
 	const BASKET_W := 96.0
 	const BASKET_H := 44.0
@@ -257,7 +258,12 @@ class _CatchCanvas extends Control:
 		clip_contents = true
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		focus_mode = Control.FOCUS_ALL
-		_tex_lemon = ItemKeyRegistry.get_texture("fruit:lemon")
+		## Falling lemon has its own sprite (also used, tinted, for golden
+		## lemons); fall back to the orchard fruit icon if the file is missing.
+		if ResourceLoader.exists(LEMON_FALLING_PATH):
+			_tex_lemon = load(LEMON_FALLING_PATH) as Texture2D
+		if _tex_lemon == null:
+			_tex_lemon = ItemKeyRegistry.get_texture("fruit:lemon")
 		_tex_melon = ItemKeyRegistry.get_texture("crop:watermelon")
 		resized.connect(func():
 			_basket_x = clampf(_basket_x if _basket_x > 0.0 else size.x / 2.0, _basket_w / 2.0, maxf(_basket_w / 2.0, size.x - _basket_w / 2.0))

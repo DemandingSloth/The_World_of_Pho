@@ -344,7 +344,7 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	if bool(prog["is_max"]):
 		prog_lbl.text = "Level 15 — MAXED (permanent bonus, no slot used)"
 	else:
-		prog_lbl.text = "Level %d  •  %s / %s to next" % [
+		prog_lbl.text = "Level %d  •  %s / %s points to next" % [
 			lvl,
 			PlayerData.format_number(int(prog["into"])),
 			PlayerData.format_number(int(prog["span"]))]
@@ -365,9 +365,10 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 		box.add_child(dep_hdr)
 		for key in by_item:
 			var row := Label.new()
-			row.text = "  %s: %s" % [
+			row.text = "  %s: %s  (%s pts)" % [
 				ItemKeyRegistry.display_name(key),
-				PlayerData.format_number(int(by_item[key]))]
+				PlayerData.format_number(int(by_item[key])),
+				PlayerData.format_number(int(by_item[key]) * BusinessDistrict.points_for(shop_id, key))]
 			row.add_theme_font_size_override("font_size", 10)
 			row.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 			box.add_child(row)
@@ -397,8 +398,10 @@ func _build_deposit_row(slot: int, shop_id: String) -> Control:
 	dd.add_theme_font_size_override("font_size", 12)
 	dd.custom_minimum_size = Vector2(0, 40)
 	for key in accepted:
-		dd.add_item("%s  (have %s)" % [
+		dd.add_item("%s  (%d pt%s, have %s)" % [
 			ItemKeyRegistry.display_name(key),
+			BusinessDistrict.points_for(shop_id, key),
+			"" if BusinessDistrict.points_for(shop_id, key) == 1 else "s",
 			PlayerData.format_number(PlayerData.market_count_owned(key))])
 		dd.set_item_metadata(dd.item_count - 1, key)
 		var tex := ItemKeyRegistry.get_texture(key)

@@ -51,7 +51,9 @@ func _build_ui() -> void:
 	bg.theme = th
 	add_child(bg)
 
-	var scroll := ScrollContainer.new()
+	## PcScrollContainer: no mouse-drag scrolling on PC (it fought with the
+	## dropdowns); mouse wheel still scrolls. Touch devices scroll as before.
+	var scroll := PcScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bg.add_child(scroll)
 	_content = VBoxContainer.new()
@@ -108,6 +110,7 @@ func _build_ui() -> void:
 	_vase_dd = OptionButton.new()
 	_vase_dd.custom_minimum_size = Vector2(0, 40)
 	_vase_dd.add_theme_font_size_override("font_size", 11)
+	_fit_dropdown(_vase_dd)
 	_vase_dd.item_selected.connect(func(i: int):
 		_vase = int(_vase_dd.get_item_metadata(i))
 		_update_preview())
@@ -117,6 +120,7 @@ func _build_ui() -> void:
 		var dd := OptionButton.new()
 		dd.custom_minimum_size = Vector2(0, 36)
 		dd.add_theme_font_size_override("font_size", 11)
+		_fit_dropdown(dd)
 		var slot := s
 		dd.item_selected.connect(func(i: int):
 			_code[slot] = int(dd.get_item_metadata(i))
@@ -151,6 +155,20 @@ func _build_ui() -> void:
 	_owned_box = VBoxContainer.new()
 	_owned_box.add_theme_constant_override("separation", 6)
 	_content.add_child(_owned_box)
+
+
+## Keeps a dropdown inside its column: it no longer grows to fit its longest
+## item (long names are trimmed with "…"), and item icons are capped so a big
+## flower sprite can't widen the whole screen.
+const DROPDOWN_ICON_PX := 28
+
+func _fit_dropdown(dd: OptionButton) -> void:
+	dd.fit_to_longest_item = false
+	dd.clip_text = true
+	dd.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	dd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dd.add_theme_constant_override("icon_max_width", DROPDOWN_ICON_PX)
+	dd.get_popup().add_theme_constant_override("icon_max_width", DROPDOWN_ICON_PX)
 
 
 ## ── Refresh ──────────────────────────────────────────────────────

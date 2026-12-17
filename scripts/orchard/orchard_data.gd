@@ -124,6 +124,8 @@ const STAGE_DAILY_RATES: Array[int] = [0, 1, 3, 5, 10]
 ## Asset Paths
 const TREES_SHEET_PATH := "res://Assets/Plants/orchard_trees.png"
 const FRUIT_SHEET_PATH := "res://Assets/Plants/orchard_fruit.png"
+## Fruits across the sheet: plum, lemon, apple, banana, coconut (index = TreeType).
+const FRUIT_SHEET_COLUMNS := 5
 const STUMP_PATH := "res://Assets/Plants/stump.png"
 
 ## Slicing definitions for orchard_trees.png (256x368)
@@ -262,8 +264,11 @@ func get_fruit_texture(tree_type: int) -> AtlasTexture:
 	if _fruit_atlas_cache.has(tree_type):
 		return _fruit_atlas_cache[tree_type]
 	
-	var fruit_w := 14.0
-	var fruit_h := 18.0
+	## The sheet is FRUIT_SHEET_COLUMNS fruits side by side (currently 64 px
+	## wide each, 320 x 67 total). Cell size comes from the image itself, so
+	## the art can change size again without touching this code.
+	var fruit_w: float = float(_fruit_sheet.get_width()) / float(FRUIT_SHEET_COLUMNS)
+	var fruit_h: float = float(_fruit_sheet.get_height())
 	var atlas := AtlasTexture.new()
 	atlas.atlas = _fruit_sheet
 	atlas.region = Rect2(tree_type * fruit_w, 0, fruit_w, fruit_h)
