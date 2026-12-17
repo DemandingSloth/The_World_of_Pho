@@ -4990,6 +4990,9 @@ func can_claim_daily() -> bool:
 	if daily_last_claim == 0.0:
 		return true  ## Never claimed
 	var now := TrustedClock.now()
+	if daily_last_claim > now + 300.0:
+		daily_last_claim = now
+		save_data()
 	var hours_since_claim := (now - daily_last_claim) / 3600.0
 	return hours_since_claim >= DAILY_RESET_HOURS
 
@@ -5206,6 +5209,9 @@ func get_daily_cooldown_remaining() -> float:
 	if daily_last_claim == 0.0:
 		return 0.0
 	var now := TrustedClock.now()
+	if daily_last_claim > now + 300.0:
+		daily_last_claim = now
+		save_data()
 	var elapsed := now - daily_last_claim
 	var remaining := (DAILY_RESET_HOURS * 3600.0) - elapsed
 	return maxf(0.0, remaining)

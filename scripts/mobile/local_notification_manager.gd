@@ -18,14 +18,11 @@ const ID_WORKSHOP_SAW := 1003
 const ID_WORKSHOP_FOUNDRY := 1004
 const ID_DAILY_BONUS := 1005
 
-## Orchard reminders: a plain timed reminder every 3 hr / 6 hr / day (the
-## player's orchard setting, in hours) — it does NOT check the orchard. The
-## plugin only schedules one-shot alerts, so we schedule a series covering the
-## next ORCHARD_REMINDER_WINDOW_HOURS, each with its own id
-## (ID_ORCHARD_REMINDER_BASE + n). They're all cancelled when the game reopens.
+## Orchard reminders: schedules at most one upcoming reminder (using ID_ORCHARD)
+## when fruit is ready or will become ready, honoring the player's 3h/6h/24h
+## cadence since their last harvest or last in-app alert.
 const ID_ORCHARD_REMINDER_BASE := 2000
-const ORCHARD_REMINDER_WINDOW_HOURS := 48
-const ORCHARD_REMINDER_MAX := 16   ## 48 h / 3 h
+const ORCHARD_REMINDER_MAX := 16   ## Kept for cancel_all() cleanup of legacy IDs
 
 var _plugin: Object = null
 
@@ -58,9 +55,12 @@ func is_permission_granted() -> bool:
 	return _plugin != null and _plugin.isPermissionGranted()
 
 
+## Cap delay at 21 days so delay_seconds * 1000 never overflows 32-bit signed int ms on Android.
+const MAX_DELAY_SECONDS := 21 * 86400
+
 ## Schedules a one-shot local notification after `delay_seconds` (> 0).
 func schedule_notification(id: int, title: String, message: String, delay_seconds: int) -> void:
-	if _plugin == null or delay_seconds <= 0:
+	if _plugin == null or delay_seconds <= 0 or delay_seconds > MAX_DELAY_SECONDS:
 		return
 	print("[LocalNotificationManager] Scheduling id=%d in %ds: %s" % [id, delay_seconds, title])
 	_plugin.show(title, message, delay_seconds, id)
@@ -93,93 +93,121 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 	## percent on PlayerData), the same rule as the in-game banners
 	## (NotificationWatcher): fire when that share of the total is ready.
 
-	## Garden: when the chosen share of planted crops is ready (either garden).
+	## Garden: when the chosen share of planted crops is ready (or 100% if that
+	## share was already reached and crops are still growing).
 	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/Garden") != null:
+		if get_node_or_null("/root/LazyLoader") != null:
+			LazyLoader.ensure_initialized("Garden", Garden.load_data)
 		var g_pct: int = PlayerData.get_notification_threshold("garden")
-		var garden_secs := _get_garden_share_ready_seconds(now, g_pct)
+		var garden_res := _get_garden_next_ready(now, g_pct)
+		var garden_secs := int(garden_res.get("secs", 0))
 		if garden_secs > 0:
+			var used_pct := int(garden_res.get("pct", g_pct))
 			items.append({
 				"id": ID_GARDEN,
 				"title": "🌾 Garden Ready",
-				"message": "%s of your garden is ready to harvest!" % _share_word(g_pct),
+				"message": "%s of your garden is ready to harvest!" % _share_word(used_pct),
 				"delay_seconds": garden_secs,
 				"target": "garden",
 			})
 
-	## Workshop Saw: when the chosen share of the queued gems is polished.
+	## Workshop Saw: when the chosen share (or 100% if already past it) is polished.
 	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/Workshop") != null:
-		var s_pct: int = PlayerData.get_notification_threshold("workshop")
-		var s_total: int = Workshop.get_saw_load()
-		var s_target := _share_target(s_total, s_pct)
-		var saw_secs := _queue_target_seconds(now, Workshop.saw_start, Workshop.get_saw_cut_time(),
-			Workshop.get_saw_parallelism(), Workshop.get_ready_count(), s_target)
-		if saw_secs > 0:
-			items.append({
-				"id": ID_WORKSHOP_SAW,
-				"title": "🪚 Gems Polished",
-				"message": "%s of your saw is done: %s of %s gems ready to collect!" % [
-					_share_word(s_pct), PlayerData.format_number(s_target), PlayerData.format_number(s_total)],
-				"delay_seconds": saw_secs,
-				"target": "workshop",
-			})
+		if get_node_or_null("/root/LazyLoader") != null:
+			LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+		var saw_item := _build_workshop_upcoming(
+			now, ID_WORKSHOP_SAW, "🪚 Gems Polished", "saw", "gems",
+			PlayerData.get_notification_threshold("workshop"),
+			Workshop.get_saw_load(), Workshop.get_ready_count(),
+			Workshop.saw_start, Workshop.get_saw_cut_time(), Workshop.get_saw_parallelism())
+		if not saw_item.is_empty():
+			items.append(saw_item)
 
-	## Workshop Foundry: when the chosen share of the queued ores is smelted.
+	## Workshop Foundry: when the chosen share (or 100% if already past it) is smelted.
 	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
-		var f_pct: int = PlayerData.get_notification_threshold("foundry")
-		var f_total: int = Workshop.get_foundry_load()
-		var f_target := _share_target(f_total, f_pct)
-		var foundry_secs := _queue_target_seconds(now, Workshop.foundry_start, Workshop.get_foundry_smelt_time(),
-			Workshop.get_foundry_parallelism(), Workshop.get_foundry_ready_count(), f_target)
-		if foundry_secs > 0:
+		if get_node_or_null("/root/LazyLoader") != null:
+			LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+		var foundry_item := _build_workshop_upcoming(
+			now, ID_WORKSHOP_FOUNDRY, "🏭 Bars Ready", "foundry", "bars",
+			PlayerData.get_notification_threshold("foundry"),
+			Workshop.get_foundry_load(), Workshop.get_foundry_ready_count(),
+			Workshop.foundry_start, Workshop.get_foundry_smelt_time(), Workshop.get_foundry_parallelism())
+		if not foundry_item.is_empty():
+			items.append(foundry_item)
+
+	## Orchard: schedule a single reminder when fruit is ready (or will be
+	## ready), respecting the player's 3h/6h/24h cadence since last harvest or
+	## last alert. Skips scheduling if there are no fruit-producing trees.
+	if PlayerData.is_notification_enabled("orchard") and get_node_or_null("/root/Orchard") != null:
+		var orchard_item := _build_orchard_upcoming(now)
+		if not orchard_item.is_empty():
+			items.append(orchard_item)
+
+	## Daily Bonus: when the daily reward cooldown expires (24h from last claim).
+	if PlayerData.is_notification_enabled("daily_bonus") and not PlayerData.can_claim_daily():
+		var daily_secs := int(ceil(PlayerData.get_daily_cooldown_remaining()))
+		if daily_secs > 0:
 			items.append({
-				"id": ID_WORKSHOP_FOUNDRY,
-				"title": "🏭 Bars Ready",
-				"message": "%s of your foundry is done: %s of %s bars ready to collect!" % [
-					_share_word(f_pct), PlayerData.format_number(f_target), PlayerData.format_number(f_total)],
-				"delay_seconds": foundry_secs,
-				"target": "workshop",
+				"id": ID_DAILY_BONUS,
+				"title": "🎁 Daily Bonus Ready",
+				"message": "Claim your daily reward on the home screen!",
+				"delay_seconds": daily_secs,
+				"target": "home",
 			})
 
-	## Orchard: a plain reminder every 3 hr / 6 hr / day after leaving the game
-	## (doesn't look at the trees). One alert per interval over the next
-	## ORCHARD_REMINDER_WINDOW_HOURS.
-	if PlayerData.is_notification_enabled("orchard"):
-		var hours: int = maxi(1, PlayerData.get_notification_threshold("orchard"))
-		var count := mini(ORCHARD_REMINDER_MAX, maxi(1, ORCHARD_REMINDER_WINDOW_HOURS / hours))
-		for n in range(count):
-			items.append({
-				"id": ID_ORCHARD_REMINDER_BASE + n,
-				"title": "🍎 Orchard Reminder",
-				"message": "Time to check your orchard for fruit to pick!",
-				"delay_seconds": hours * 3600 * (n + 1),
-				"target": "orchard",
-			})
-
+	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["delay_seconds"]) < int(b["delay_seconds"])
+	)
 	return items
 
 
 ## Called when the app goes to background or closes.
-## Schedules OS notifications for Garden, Workshop (Saw & Foundry), etc.
+## Schedules OS notifications for Garden, Workshop (Saw & Foundry), Orchard, Daily Bonus.
 func _schedule_on_background() -> void:
 	if _plugin == null:
 		return
 	cancel_all()
-	for item in get_upcoming_notifications():
+	var upcoming := get_upcoming_notifications()
+	_log_background_diagnostics(upcoming)
+	for item in upcoming:
 		schedule_notification(
 			int(item["id"]),
 			str(item["title"]),
 			str(item["message"]),
 			int(item["delay_seconds"])
 		)
-	if PlayerData.is_notification_enabled("daily_bonus") and not PlayerData.can_claim_daily() and PlayerData.daily_last_claim > 0.0:
-		var daily_secs := int(ceil(PlayerData.daily_last_claim + PlayerData.DAILY_RESET_HOURS * 3600.0 - TrustedClock.now()))
-		if daily_secs > 0:
-			schedule_notification(
-				ID_DAILY_BONUS,
-				"🎁 Daily Bonus Ready",
-				"Claim your daily reward on the home screen!",
-				daily_secs
-			)
+
+
+func _log_background_diagnostics(upcoming: Array[Dictionary]) -> void:
+	var g_info := "off"
+	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/Garden") != null:
+		var planted := 0
+		for g in Garden.get_owned_gardens():
+			for row_arr in g["grid"]:
+				if row_arr is Array:
+					for cell in row_arr:
+						if cell is Dictionary and cell.has("plant_type"):
+							planted += 1
+		g_info = "on(planted=%d,pct=%d)" % [planted, PlayerData.get_notification_threshold("garden")]
+
+	var s_info := "off"
+	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/Workshop") != null:
+		s_info = "on(load=%d,ready=%d,start=%.0f,cut=%.1f,pct=%d)" % [
+			Workshop.get_saw_load(), Workshop.get_ready_count(), Workshop.saw_start,
+			Workshop.get_saw_cut_time(), PlayerData.get_notification_threshold("workshop")]
+
+	var f_info := "off"
+	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
+		f_info = "on(load=%d,ready=%d,start=%.0f,smelt=%.1f,pct=%d)" % [
+			Workshop.get_foundry_load(), Workshop.get_foundry_ready_count(), Workshop.foundry_start,
+			Workshop.get_foundry_smelt_time(), PlayerData.get_notification_threshold("foundry")]
+
+	var d_info := "off"
+	if PlayerData.is_notification_enabled("daily_bonus"):
+		d_info = "on(claimable=%s,rem=%.0f)" % [str(PlayerData.can_claim_daily()), PlayerData.get_daily_cooldown_remaining()]
+
+	print("[LocalNotificationManager] Backgrounded: scheduling %d | garden=%s saw=%s foundry=%s daily=%s" % [
+		upcoming.size(), g_info, s_info, f_info, d_info])
 
 ## ── Share helpers (match NotificationWatcher's in-game rule) ─────
 
@@ -211,12 +239,39 @@ static func _queue_target_seconds(now: float, start: float, batch_time: float,
 	return int(ceil(secs)) if secs > 0.0 else 0
 
 
-## Seconds until the chosen share of planted crops is ready in ANY owned garden
-## (each garden checked on its own, like the in-game banner), using each crop's
-## real grow time (prestige, boosts, fertilizer). 0 = nothing to schedule
-## (no crops, or a garden has already reached its share).
-func _get_garden_share_ready_seconds(now: float, pct: int) -> int:
-	var earliest: float = INF
+## Builds an upcoming Workshop (Saw or Foundry) notification. If the chosen
+## share is already ready but items are still processing, falls back to 100%.
+func _build_workshop_upcoming(now: float, id: int, title: String, machine: String,
+		item_word: String, pct: int, total: int, ready_now: int, start: float,
+		batch_time: float, per_batch: int) -> Dictionary:
+	if get_node_or_null("/root/LazyLoader") != null:
+		LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+	if total <= 0 or ready_now >= total:
+		return {}
+	var target := _share_target(total, pct)
+	var used_pct := pct
+	if ready_now >= target:
+		target = total
+		used_pct = 100
+	var secs := _queue_target_seconds(now, start, batch_time, per_batch, ready_now, target)
+	if secs <= 0:
+		return {}
+	return {
+		"id": id,
+		"title": title,
+		"message": "%s of your %s is done: %s of %s %s ready to collect!" % [
+			_share_word(used_pct), machine, PlayerData.format_number(target),
+			PlayerData.format_number(total), item_word],
+		"delay_seconds": secs,
+		"target": "workshop",
+	}
+
+
+## Returns {secs, pct} for the earliest owned garden to reach its chosen share
+## (or 100% if that share is already ready and crops are still growing).
+func _get_garden_next_ready(now: float, pct: int) -> Dictionary:
+	var earliest_share: float = INF
+	var earliest_full: float = INF
 	for g in Garden.get_owned_gardens():
 		var ready_times: Array[float] = []
 		var cells: Array = g["grid"]
@@ -235,22 +290,79 @@ func _get_garden_share_ready_seconds(now: float, pct: int) -> int:
 		if target <= 0:
 			continue
 		ready_times.sort()
-		var when: float = ready_times[target - 1]   ## time the target-th crop is ready
-		if when <= now:
-			return 0   ## already reached in this garden
-		earliest = minf(earliest, when)
-	if earliest == INF:
-		return 0
-	return int(ceil(earliest - now))
+		var when: float = ready_times[target - 1]
+		if when > now:
+			earliest_share = minf(earliest_share, when)
+		elif ready_times.back() > now:
+			earliest_full = minf(earliest_full, ready_times.back())
+	if earliest_share != INF:
+		return {"secs": int(ceil(earliest_share - now)), "pct": pct}
+	if earliest_full != INF:
+		return {"secs": int(ceil(earliest_full - now)), "pct": 100}
+	return {}
+
+
+## Builds a single upcoming orchard notification if any tree has fruit ready
+## or will produce fruit, respecting the player's reminder interval since the
+## last harvest or last alert. Returns {} if nothing should be scheduled.
+func _build_orchard_upcoming(now: float) -> Dictionary:
+	if get_node_or_null("/root/LazyLoader") != null:
+		LazyLoader.ensure_initialized("Orchard", Orchard.load_data)
+
+	var ready_trees := 0
+	for r in range(mini(Orchard.orchard_rows, Orchard.grid.size())):
+		var row_arr = Orchard.grid[r]
+		if not (row_arr is Array):
+			continue
+		for c in range(mini(Orchard.orchard_cols, row_arr.size())):
+			if Orchard.get_available_fruit(r, c) >= 1:
+				ready_trees += 1
+
+	var hours: int = maxi(1, PlayerData.get_notification_threshold("orchard"))
+	var interval_secs: float = float(hours) * 3600.0
+	var since: float = maxf(float(Orchard.last_harvest_time), PlayerData.notify_orchard_last_alert)
+	var cooldown_rem: float = (since + interval_secs - now) if since > 0.0 else 0.0
+
+	if ready_trees > 0:
+		var delay_secs: int = int(ceil(cooldown_rem)) if cooldown_rem > 0.0 else int(interval_secs)
+		return {
+			"id": ID_ORCHARD,
+			"title": "🍎 Orchard Reminder",
+			"message": "%d tree%s have fruit ready to pick!" % [ready_trees, "" if ready_trees == 1 else "s"],
+			"delay_seconds": maxi(1, delay_secs),
+			"target": "orchard",
+		}
+
+	var next_secs: int = _get_orchard_next_ready_seconds()
+	if next_secs <= 0:
+		return {}
+
+	var delay_secs: int = int(ceil(maxf(float(next_secs), cooldown_rem)))
+	return {
+		"id": ID_ORCHARD,
+		"title": "🍎 Orchard Reminder",
+		"message": "Fruit is ready to pick in your orchard!",
+		"delay_seconds": maxi(1, delay_secs),
+		"target": "orchard",
+	}
 
 
 func _get_orchard_next_ready_seconds() -> int:
+	var shop_mult: float = 1.0
+	if get_node_or_null("/root/BusinessDistrict") != null:
+		var m: float = BusinessDistrict.orchard_growth_multiplier()
+		if m > 0.0:
+			shop_mult = m
+
 	var earliest: float = INF
-	for r in range(Orchard.orchard_rows):
-		for c in range(Orchard.orchard_cols):
+	for r in range(mini(Orchard.orchard_rows, Orchard.grid.size())):
+		var row_arr = Orchard.grid[r]
+		if not (row_arr is Array):
+			continue
+		for c in range(mini(Orchard.orchard_cols, row_arr.size())):
 			if Orchard.get_available_fruit(r, c) >= 1:
 				return 0
-			var cell = Orchard.grid[r][c]
+			var cell = row_arr[c]
 			if not (cell is Dictionary) or cell.get("is_stump", false):
 				continue
 			var stage: int = Orchard.get_growth_stage(r, c)
@@ -264,7 +376,8 @@ func _get_orchard_next_ready_seconds() -> int:
 				continue
 			var harvested: int = int(cell.get("harvested_count", 0))
 			var days: float = Orchard.get_tree_age_days(r, c)
-			var rem: float = (float(harvested + 1) / rate - days) * 86400.0
+			var speed: float = Orchard._fert_speed_factor(cell) / shop_mult
+			var rem: float = ((float(harvested + 1) / rate - days) * 86400.0) / maxf(0.001, speed)
 			if rem > 0.0 and rem < earliest:
 				earliest = rem
 	if earliest == INF:
