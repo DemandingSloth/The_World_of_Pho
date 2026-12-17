@@ -66,7 +66,7 @@ func _add_crowd_section() -> void:
 	crowd_btn = Button.new()
 	crowd_btn.text = "👥 The Crowd"
 	crowd_btn.custom_minimum_size = back_btn.custom_minimum_size
-	crowd_btn.pressed.connect(func(): _get_navigator().navigate_to("profile"))
+	crowd_btn.pressed.connect(func(): _get_navigator().navigate_to("crowd"))
 	vbox.add_child(crowd_btn)
 	## Keep Back as the last button.
 	vbox.move_child(crowd_btn, back_btn.get_index())
