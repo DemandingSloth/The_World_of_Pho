@@ -78,7 +78,7 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.scroll_deadzone = 16
+	scroll.drag_deadzone = 16
 	panel.add_child(scroll)
 
 	_vbox = VBoxContainer.new()
@@ -292,6 +292,7 @@ func _muted(t: String) -> Label:
 func _race_panel() -> Array:
 	## Returns [panel, inner_vbox] with the shared card styling.
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.12, 0.14, 0.9)
 	style.set_corner_radius_all(6)

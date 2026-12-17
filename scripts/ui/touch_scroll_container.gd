@@ -27,9 +27,18 @@ func _ready() -> void:
 	follow_focus = false
 	scroll_deadzone = drag_deadzone
 
-	# 3. Automatically configure existing and newly added child controls
+	# 3. Automatically configure existing and newly added descendant controls
 	_configure_children(self)
-	child_entered_tree.connect(_on_child_entered_tree)
+
+
+func _enter_tree() -> void:
+	if get_tree() and not get_tree().node_added.is_connected(_on_tree_node_added):
+		get_tree().node_added.connect(_on_tree_node_added)
+
+
+func _exit_tree() -> void:
+	if get_tree() and get_tree().node_added.is_connected(_on_tree_node_added):
+		get_tree().node_added.disconnect(_on_tree_node_added)
 
 func _process(delta: float) -> void:
 	if _is_dragging or absf(_velocity) < stop_threshold:
@@ -89,13 +98,23 @@ func _gui_input(event: InputEvent) -> void:
 		]:
 			accept_event()
 
-func _on_child_entered_tree(node: Node) -> void:
-	_configure_children(node)
+func _on_tree_node_added(node: Node) -> void:
+	if is_ancestor_of(node):
+		_configure_control(node)
+
+
+func _configure_control(node: Node) -> void:
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl is ScrollBar or ctrl is Slider:
+			return
+		if not (ctrl is LineEdit or ctrl is TextEdit):
+			ctrl.focus_mode = Control.FOCUS_NONE
+		if ctrl.mouse_filter == Control.MOUSE_FILTER_STOP:
+			ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+
 
 func _configure_children(node: Node) -> void:
 	for child in node.get_children():
-		if child is Control:
-			child.focus_mode = Control.FOCUS_NONE
-			if child.mouse_filter == Control.MOUSE_FILTER_STOP:
-				child.mouse_filter = Control.MOUSE_FILTER_PASS
+		_configure_control(child)
 		_configure_children(child)

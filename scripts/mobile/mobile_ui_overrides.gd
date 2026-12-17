@@ -159,7 +159,12 @@ func _enforce_hand_grid_tile_sizes(grid: GridContainer) -> void:
 
 ## Configure ScrollContainer for touch-only inertial scrolling with hidden scrollbars.
 func _apply_scroll_overrides(scroll: ScrollContainer) -> void:
-	scroll.scroll_deadzone = SCROLL_DEADZONE
+	if scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED \
+			and scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+		return
+
+	if not (scroll is TouchScrollContainer):
+		scroll.scroll_deadzone = SCROLL_DEADZONE
 	scroll.focus_mode = Control.FOCUS_NONE
 	scroll.follow_focus = false
 
@@ -169,17 +174,44 @@ func _apply_scroll_overrides(scroll: ScrollContainer) -> void:
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 
 	_configure_scroll_children(scroll)
-	if not scroll.child_entered_tree.is_connected(_configure_scroll_children):
-		scroll.child_entered_tree.connect(_configure_scroll_children)
 
 
 func _configure_scroll_children(node: Node) -> void:
 	for child in node.get_children():
+		if child is Window or child is SubViewport:
+			continue
 		if child is Control:
-			child.focus_mode = Control.FOCUS_NONE
-			if child.mouse_filter == Control.MOUSE_FILTER_STOP:
-				child.mouse_filter = Control.MOUSE_FILTER_PASS
+			_configure_scroll_control(child as Control)
 		_configure_scroll_children(child)
+
+
+func _configure_scroll_control(ctrl: Control) -> void:
+	if ctrl is ScrollBar or ctrl is Slider:
+		return
+	if not (ctrl is LineEdit or ctrl is TextEdit):
+		ctrl.focus_mode = Control.FOCUS_NONE
+	if ctrl.mouse_filter == Control.MOUSE_FILTER_STOP:
+		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _is_inside_scrollable(node: Node) -> bool:
+	var p := node.get_parent()
+	while p != null:
+		if p is Window or p is SubViewport:
+			return false
+		if p is ScrollContainer:
+			var s := p as ScrollContainer
+			return s.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED \
+				or s.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
+		p = p.get_parent()
+	return false
+
+
+func _configure_if_still_scrollable(node: Node) -> void:
+	if not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	if node is Control and _is_inside_scrollable(node):
+		_configure_scroll_control(node as Control)
 
 
 ## Enforce minimum font size on a Control that supports theme font size overrides.
@@ -285,11 +317,14 @@ func _apply_touch_recursive(node: Node) -> void:
 		_apply_touch_recursive(child)
 
 
-## Minimal callback for newly added nodes — only apply scroll deadzone and disable hover.
+## Minimal callback for newly added nodes — apply scroll touch settings and disable hover.
 func _on_node_added_minimal(node: Node) -> void:
 	if not _active:
 		return
 	if node is ScrollContainer:
 		call_deferred("_apply_scroll_overrides", node as ScrollContainer)
-	elif node is Button:
-		_disable_hover_style(node as Button)
+	elif node is Control:
+		if node is Button:
+			_disable_hover_style(node as Button)
+		if _is_inside_scrollable(node):
+			call_deferred("_configure_if_still_scrollable", node)
