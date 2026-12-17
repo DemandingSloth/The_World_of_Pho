@@ -62,6 +62,12 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	top.add_child(title)
+	var edit_profile_btn := Button.new()
+	edit_profile_btn.text = "Edit Profile"
+	edit_profile_btn.custom_minimum_size = Vector2(90, 44)
+	edit_profile_btn.add_theme_font_size_override("font_size", 12)
+	edit_profile_btn.pressed.connect(func(): _get_navigator().navigate_to("profile"))
+	top.add_child(edit_profile_btn)
 	root.add_child(top)
 
 	var filters := HBoxContainer.new()
@@ -98,7 +104,7 @@ func _build_ui() -> void:
 	root.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 4)
+	_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_list)
 
 
@@ -128,9 +134,10 @@ func _load_page() -> void:
 		return
 	var rows: Array = res["profiles"]
 	_status.text = "" if not (rows.is_empty() and _offset == 0) else "No players found."
-	for r in rows:
+	for i in rows.size():
+		var r = rows[i]
 		if r is Dictionary:
-			_list.add_child(_row(r))
+			_list.add_child(_row(r, _offset + i + 1))
 	_offset += rows.size()
 	if rows.size() >= 50:
 		var more := Button.new()
@@ -141,19 +148,85 @@ func _load_page() -> void:
 		_list.add_child(more)
 
 
-func _row(r: Dictionary) -> Control:
+func _row(r: Dictionary, rank: int) -> Control:
+	var is_you := str(r.get("account_id", "")) == MarketplaceAccount.account_id
 	var b := Button.new()
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 48)
-	b.add_theme_font_size_override("font_size", 12)
-	var parts: Array[String] = [str(r.get("username", "Player"))]
+	b.custom_minimum_size = Vector2(0, 52)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var normal_sb := StyleBoxFlat.new()
+	normal_sb.bg_color = Color(0.18, 0.21, 0.32, 0.95) if is_you else Color(0.13, 0.14, 0.20, 0.92)
+	normal_sb.border_color = Color(1.0, 0.85, 0.35, 0.75) if is_you else Color(0.30, 0.33, 0.45, 0.55)
+	normal_sb.set_border_width_all(1)
+	normal_sb.set_corner_radius_all(8)
+	normal_sb.content_margin_left = 10; normal_sb.content_margin_right = 10
+	normal_sb.content_margin_top = 6; normal_sb.content_margin_bottom = 6
+
+	var hover_sb := normal_sb.duplicate()
+	hover_sb.bg_color = normal_sb.bg_color.lightened(0.08)
+	hover_sb.border_color = Color(1.0, 0.9, 0.5, 0.9) if is_you else Color(0.50, 0.55, 0.75, 0.85)
+
+	b.add_theme_stylebox_override("normal", normal_sb)
+	b.add_theme_stylebox_override("hover", hover_sb)
+	b.add_theme_stylebox_override("pressed", hover_sb)
+	b.add_theme_stylebox_override("focus", normal_sb)
+
+	var hbox := HBoxContainer.new()
+	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hbox.offset_left = 12
+	hbox.offset_right = -12
+	hbox.offset_top = 4
+	hbox.offset_bottom = -4
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 8)
+	b.add_child(hbox)
+
+	var rank_lbl := Label.new()
+	rank_lbl.text = "#%d" % rank
+	rank_lbl.custom_minimum_size = Vector2(34, 0)
+	rank_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rank_lbl.add_theme_font_size_override("font_size", 12)
+	if rank == 1:
+		rank_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
+	elif rank == 2:
+		rank_lbl.add_theme_color_override("font_color", Color(0.82, 0.85, 0.90))
+	elif rank == 3:
+		rank_lbl.add_theme_color_override("font_color", Color(0.85, 0.55, 0.30))
+	else:
+		rank_lbl.add_theme_color_override("font_color", Color(0.60, 0.63, 0.72))
+	hbox.add_child(rank_lbl)
+
+	var name_lbl := Label.new()
+	var uname := str(r.get("username", "Player"))
+	name_lbl.text = "%s (you)" % uname if is_you else uname
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_font_size_override("font_size", 13)
+	if is_you:
+		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+	hbox.add_child(name_lbl)
+
 	if r.get("level", null) != null:
-		parts.append("Lv %s" % PlayerData.format_number(int(r["level"])))
+		var lv_lbl := Label.new()
+		lv_lbl.text = "Lv %s" % PlayerData.format_number(int(r["level"]))
+		lv_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		lv_lbl.custom_minimum_size = Vector2(56, 0)
+		lv_lbl.add_theme_font_size_override("font_size", 12)
+		lv_lbl.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+		hbox.add_child(lv_lbl)
+
 	if r.get("net_worth", null) != null:
-		parts.append("💰 %s" % PlayerData.format_number(int(r["net_worth"])))
-	if r.get("account_id", "") == MarketplaceAccount.account_id:
-		parts.append("(you)")
-	b.text = "   ".join(parts)
+		var nw_lbl := Label.new()
+		nw_lbl.text = "💰 %s" % PlayerData.format_number(int(r["net_worth"]))
+		nw_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nw_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		nw_lbl.custom_minimum_size = Vector2(72, 0)
+		nw_lbl.add_theme_font_size_override("font_size", 12)
+		nw_lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.45))
+		hbox.add_child(nw_lbl)
+
 	var id := str(r.get("account_id", ""))
 	b.pressed.connect(func(): _get_navigator().navigate_to("profile", {"account_id": id}))
 	return b
