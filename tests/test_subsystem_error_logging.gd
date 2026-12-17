@@ -210,14 +210,12 @@ func _run() -> void:
 	await db.refresh()
 	_assert(_subsystem_entries("Badges").is_empty(), "DiscordBadges.refresh does NOT duplicate HTTP 500 error")
 
-	## 5. MoneyGun tests (both script copies)
+	## 5. MoneyGun tests
 	print("\nMoneyGun:")
-	var mg_root = load("res://scripts/money_gun_data.gd").new()
 	var mg_sub = load("res://scripts/money_gun/money_gun_data.gd").new()
-	root.add_child(mg_root)
 	root.add_child(mg_sub)
 
-	for pair in [["root", mg_root], ["sub", mg_sub]]:
+	for pair in [["sub", mg_sub]]:
 		var label: String = pair[0]
 		var mg: Node = pair[1]
 

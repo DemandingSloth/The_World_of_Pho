@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://fgxeagufmabt" path="res://scripts/screens/home_screen.gd" id="1"]
 [ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/multiplayer/multiplayer_menu.tscn" id="3_jmm66"]
 
 [node name="HomeScreen" type="Control" unique_id=1743273155]
 layout_mode = 3
@@ -12,6 +13,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2")
 script = ExtResource("1")
+multiplayer_menu_scene = ExtResource("3_jmm66")
 
 [node name="CenterWrapper" type="MarginContainer" parent="." unique_id=111111001]
 layout_mode = 1

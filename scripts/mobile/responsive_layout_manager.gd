@@ -170,7 +170,7 @@ func _get_viewport_size() -> Vector2:
 
 ## Sets up the mobile UI overrides node.
 func _setup_mobile_ui_overrides() -> void:
-	var script: Variant = load("res://scripts/mobile/mobile_ui_overrides.gd")
+	var script: Variant = load("uid://ctpcsjkj8lhah")
 	if script == null:
 		push_warning("MobileUIOverrides: Could not load mobile_ui_overrides.gd")
 		return

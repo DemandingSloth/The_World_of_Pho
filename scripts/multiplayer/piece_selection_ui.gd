@@ -15,6 +15,10 @@ const SELECTION_TIME_LIMIT := 120.0  ## seconds
 
 const MULTIPLAYER_MENU_PATH := "res://scenes/multiplayer/multiplayer_menu.tscn"
 
+# ── Exports ───────────────────────────────────────────────────────────────────
+
+@export var multiplayer_battle_scene: PackedScene
+
 # ── Node References ───────────────────────────────────────────────────────────
 
 @onready var title_label       : Label    = $VBox/TitleLabel
@@ -341,4 +345,7 @@ func _transition_to_placement() -> void:
 	for idx in _selected_indices:
 		var item: Dictionary = _inventory_items[idx]
 		NetworkManager.local_battle_pieces.append(item.duplicate())
-	get_tree().change_scene_to_file("res://scenes/multiplayer/multiplayer_battle.tscn")
+	if multiplayer_battle_scene:
+		get_tree().change_scene_to_packed(multiplayer_battle_scene)
+	else:
+		push_warning("PieceSelectionUI: multiplayer_battle_scene is not assigned")

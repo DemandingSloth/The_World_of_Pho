@@ -127,7 +127,7 @@ func _on_join_pressed() -> void:
 
 func _on_back_pressed() -> void:
 	## Return to main menu scene
-	get_tree().change_scene_to_file("res://scenes/Main.tscn")
+	get_tree().change_scene_to_file("uid://dhnau8axe7xnt")
 
 
 func _on_host_cancel() -> void:

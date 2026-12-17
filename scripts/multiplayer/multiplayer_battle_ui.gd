@@ -4,6 +4,11 @@ extends Node
 ## Manages the 8x8 board, hand display, placement, and movement phases for PvP.
 ## Loads after piece selection confirms and both players transition here.
 
+# ── Exports ───────────────────────────────────────────────────────────────────
+
+@export var piece_selection_scene: PackedScene
+@export var multiplayer_menu_scene: PackedScene
+
 # ── Node References ───────────────────────────────────────────────────────────
 
 @onready var board_grid      : GridContainer  = $Root/BoardSection/BoardGrid
@@ -850,7 +855,10 @@ func _show_post_game_buttons() -> void:
 
 func _on_rematch_pressed() -> void:
 	## For now, just return to piece selection (retaining connection)
-	get_tree().change_scene_to_file("res://scenes/multiplayer/piece_selection.tscn")
+	if piece_selection_scene:
+		get_tree().change_scene_to_packed(piece_selection_scene)
+	else:
+		push_warning("MultiplayerBattleUI: piece_selection_scene is not assigned")
 
 
 func _on_return_menu_pressed() -> void:
@@ -860,7 +868,10 @@ func _on_return_menu_pressed() -> void:
 	## Small delay to let the RPC send before closing
 	await get_tree().create_timer(0.1).timeout
 	NetworkManager.disconnect_from_match()
-	get_tree().change_scene_to_file("res://scenes/multiplayer/multiplayer_menu.tscn")
+	if multiplayer_menu_scene:
+		get_tree().change_scene_to_packed(multiplayer_menu_scene)
+	else:
+		push_warning("MultiplayerBattleUI: multiplayer_menu_scene is not assigned")
 
 
 ## RPC: notifies the other player that this player is leaving the match.
@@ -869,4 +880,7 @@ func _on_return_menu_pressed() -> void:
 func _notify_leaving() -> void:
 	## Other player left — disconnect and return to menu
 	NetworkManager.disconnect_from_match()
-	get_tree().change_scene_to_file("res://scenes/multiplayer/multiplayer_menu.tscn")
+	if multiplayer_menu_scene:
+		get_tree().change_scene_to_packed(multiplayer_menu_scene)
+	else:
+		push_warning("MultiplayerBattleUI: multiplayer_menu_scene is not assigned")
