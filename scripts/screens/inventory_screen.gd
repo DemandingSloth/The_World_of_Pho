@@ -43,7 +43,12 @@ var _tools_sort_dropdown: OptionButton = null
 var _items_sort_dropdown: OptionButton = null
 var _gems_sort_dropdown: OptionButton = null
 var _seeds_list_gen: int = 0
+var _items_list_gen: int = 0
 var _gems_list_gen: int = 0
+var _active_tab: String = "tiles"
+var _dirty_tabs: Dictionary = {}
+var _refresh_queued: bool = false
+var _opening_presents: bool = false
 
 ## Quantity sentinel + options for the Items-tab Craft action (matches the
 ## Marketplace: 1 / 5 / 10 / 25 / Max). "Max" crafts as many as materials allow.
@@ -259,7 +264,8 @@ func enter(params: Dictionary = {}) -> void:
 	Garden.garden_updated.connect(_refresh_display)
 
 	# Initial display
-	_refresh_display()
+	_active_tab = "tiles"
+	_do_refresh_display()
 	_show_tab("tiles")
 
 
@@ -309,6 +315,16 @@ func _add_background_panel() -> void:
 
 
 func _refresh_display() -> void:
+	if _refresh_queued:
+		return
+	_refresh_queued = true
+	call_deferred("_do_refresh_display")
+
+
+func _do_refresh_display() -> void:
+	_refresh_queued = false
+	if not is_instance_valid(summary_label):
+		return
 	## Tiles are capped (show "x / max"); seeds/saplings are uncapped (count only).
 	var seeds_txt: String
 	if Garden.has_seed_cap():
@@ -319,14 +335,28 @@ func _refresh_display() -> void:
 		PlayerData.get_inventory_size(), PlayerData.MAX_INVENTORY,
 		seeds_txt, PlayerData.format_number(PlayerData.coins)]
 
-	_rebuild_tiles_grid()
-	_rebuild_seeds_list()
-	_rebuild_tools_list()
-	_rebuild_items_list()
-	_rebuild_gems_list()
+	for t in ["tiles", "seeds", "tools", "items", "gems"]:
+		_dirty_tabs[t] = true
+	_rebuild_tab(_active_tab)
+
+
+func _rebuild_tab(tab_name: String) -> void:
+	_dirty_tabs[tab_name] = false
+	match tab_name:
+		"tiles":
+			_rebuild_tiles_grid()
+		"seeds":
+			_rebuild_seeds_list()
+		"tools":
+			_rebuild_tools_list()
+		"items":
+			_rebuild_items_list()
+		"gems":
+			_rebuild_gems_list()
 
 
 func _show_tab(tab_name: String) -> void:
+	_active_tab = tab_name
 	tiles_scroll.visible = (tab_name == "tiles")
 	seeds_scroll.visible = (tab_name == "seeds")
 	tools_scroll.visible = (tab_name == "tools")
@@ -339,6 +369,9 @@ func _show_tab(tab_name: String) -> void:
 	tab_tools_btn.modulate = Color(1.0, 0.85, 0.2) if tab_name == "tools" else Color.WHITE
 	tab_items_btn.modulate = Color(1.0, 0.85, 0.2) if tab_name == "items" else Color.WHITE
 	tab_gems_btn.modulate = Color(1.0, 0.85, 0.2) if tab_name == "gems" else Color.WHITE
+
+	if bool(_dirty_tabs.get(tab_name, false)):
+		_rebuild_tab(tab_name)
 
 
 func _rebuild_tiles_grid() -> void:
@@ -629,6 +662,9 @@ func _rebuild_items_list() -> void:
 	for child in items_grid.get_children():
 		child.queue_free()
 
+	_items_list_gen += 1
+	var gen := _items_list_gen
+
 	## Quantity selector (used by the Wood → Sticks Craft action). Preserve the
 	## prior selection across rebuilds.
 	var prev_qty_id := PlayerData.get_market_pref("qty_inventory", 1)
@@ -647,16 +683,24 @@ func _rebuild_items_list() -> void:
 	var has_any := false
 	if await _render_crops_section():
 		has_any = true
+	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		return
 	if await _render_fruit_section():
 		has_any = true
+	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		return
 	if await _render_resources_section():
 		has_any = true
+	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		return
 	if _render_presents_section():
 		has_any = true
 	## Jewelry (incl. Diamond Rings) now lives on the Jewelry screen (💍 button),
 	## where it can be equipped and sold.
 	if await _render_recipes_section():
 		has_any = true
+	if gen != _items_list_gen or not is_instance_valid(items_grid):
+		return
 	if _render_wonder_section():
 		has_any = true
 	if _render_fertilizer_section():
@@ -952,10 +996,12 @@ func _render_presents_section() -> bool:
 ## Opens the selected quantity of a present variant (Qty selector; "Max" opens
 ## all owned), granting a random item per present, then refreshes + toasts.
 func _on_use_present(variant: int) -> void:
+	if _opening_presents:
+		return
 	var owned := PlayerData.get_present_count(variant)
 	if owned <= 0:
 		return
-	var qty := _items_qty(owned)
+	var qty := mini(_items_qty(owned), owned)
 	if qty <= 0:
 		return
 
@@ -970,41 +1016,47 @@ func _on_use_present(variant: int) -> void:
 	if pool.is_empty():
 		return
 
-	var granted: Dictionary = {}     ## item_key -> count (items)
-	var horse_lines: Array = []      ## granted-horse summary lines
-	var used := 0
+	_opening_presents = true
 
+	var item_keys: Array = []
+	var horse_breeds: Array[String] = []
+	var normal_keys: Array[String] = []
 	for _i in range(qty):
-		if PlayerData.get_present_count(variant) <= 0:
-			break
 		var key: String = str(pool[randi() % pool.size()])
 		if key.begins_with("horse:"):
-			## Horse drop (server-side, room-gated). Consume the present first so
-			## the roll can't be reused; if the stable is full, re-roll an ITEM so
-			## the present still pays out (never wasted).
-			_consume_one_present(variant)
-			used += 1
-			var breed := key.substr("horse:".length())
+			horse_breeds.append(key.substr("horse:".length()))
+		else:
+			normal_keys.append(key)
+
+	## Consume all presents in one shot and grant normal items with deferred
+	## save/signal so we don't write to disk or rebuild the UI per present.
+	_consume_presents(variant, qty, true)
+	var granted: Dictionary = {}     ## item_key -> count (items)
+	for key in normal_keys:
+		if PlayerData.market_add_owned(key, 1, true):
+			granted[key] = int(granted.get(key, 0)) + 1
+
+	var horse_lines: Array = []      ## granted-horse summary lines
+	if not horse_breeds.is_empty():
+		## Persist the consumed presents and item grants before awaiting network RPCs.
+		PlayerData.save_data()
+		for breed in horse_breeds:
 			var hr: Dictionary = await HorseRacing.grant_horse(breed)
 			if bool(hr.get("ok", false)):
 				var hname := str((hr.get("horse", {}) as Dictionary).get("name", "a horse"))
 				horse_lines.append("🐎 %s (%s)" % [hname, breed.capitalize()])
 			else:
 				## Stable full / offline — fall back to a random ITEM key.
-				var item_keys := pool.filter(func(k): return not str(k).begins_with("horse:"))
+				if item_keys.is_empty():
+					item_keys = pool.filter(func(k): return not str(k).begins_with("horse:"))
 				if not item_keys.is_empty():
 					var ikey: String = str(item_keys[randi() % item_keys.size()])
-					if PlayerData.market_add_owned(ikey, 1):
+					if PlayerData.market_add_owned(ikey, 1, true):
 						granted[ikey] = int(granted.get(ikey, 0)) + 1
-		else:
-			## Normal item — consume one present + grant.
-			_consume_one_present(variant)
-			used += 1
-			if PlayerData.market_add_owned(key, 1):
-				granted[key] = int(granted.get(key, 0)) + 1
 
-	if used <= 0:
-		return
+	## Single save + data_changed emit (triggers coalesced _refresh_display).
+	PlayerData.flush_bulk_adds()
+	_opening_presents = false
 
 	if get_node_or_null("/root/GameNotification") != null:
 		var lines: Array = []
@@ -1013,22 +1065,24 @@ func _on_use_present(variant: int) -> void:
 			lines.append("%d× %s" % [int(granted[key]), ItemKeyRegistry.display_name(key)])
 		var body := ", ".join(lines) if not lines.is_empty() else "Some items!"
 		GameNotification.show_message(
-			"Opened %d present%s" % [used, "s" if used > 1 else ""], body)
-	_refresh_display()
+			"Opened %d present%s" % [qty, "s" if qty > 1 else ""], body)
 
 
-## Consumes exactly one present of a variant. Mirrors the consume step in
-## PlayerData.use_present without granting an item (we grant per-pick here).
-func _consume_one_present(variant: int) -> void:
+## Consumes `qty` presents of a variant. Pass defer=true to skip the disk save +
+## signal during bulk operations.
+func _consume_presents(variant: int, qty: int = 1, defer: bool = false) -> void:
 	var pid := PlayerData.present_id(variant)
 	var have := int(PlayerData.fruits.get(pid, 0))
-	if have <= 0:
+	if have <= 0 or qty <= 0:
 		return
-	PlayerData.fruits[pid] = have - 1
-	if PlayerData.fruits[pid] <= 0:
+	var remaining := have - mini(have, qty)
+	if remaining <= 0:
 		PlayerData.fruits.erase(pid)
-	PlayerData.save_data()
-	PlayerData.data_changed.emit()
+	else:
+		PlayerData.fruits[pid] = remaining
+	if not defer:
+		PlayerData.save_data()
+		PlayerData.data_changed.emit()
 
 
 ## Harvested crops (garden output). View-only here — sell at the Marketplace.
