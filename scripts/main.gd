@@ -49,6 +49,7 @@ func _ready() -> void:
 
 	# Always start on the home screen when the app launches.
 	call_deferred("_navigate_initial", "home")
+	preload("res://scripts/ui/promo_admin_modal.gd").prefetch(self)
 
 	if OS.has_feature("web"):
 		_setup_web_back_navigation()
