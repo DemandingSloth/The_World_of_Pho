@@ -69,7 +69,7 @@ const SHOPS: Array[Dictionary] = [
 	  "accepted_keys": ["resource:wood", "resource:stick", "resource:timber"] },
 	{ "id": "carl",      "name": "Carl's Construction",  "sprite": "res://Assets/business_district/carls_construction.png",
 	  "bonus_type": "market_stock",   "rate": 0.05, "desc": "Marketplace restocks more items.",
-	  "accepted_keys": ["resource:iron_bar", "resource:copper_ingot"] },
+	  "accepted_keys": ["resource:iron_bar", "resource:copper_ingot", "resource:timber"] },
 	{ "id": "bank",      "name": "The Bank of Pho",      "sprite": "res://Assets/business_district/bank_of_pho.png",
 	  "bonus_type": "coin_reward",    "rate": 0.04, "desc": "Coin rewards are increased.",
 	  "accepted_keys": ["resource:gold_ingot"] },
@@ -281,7 +281,7 @@ func deposit(shop_id: String, item_key: String, qty: int) -> Dictionary:
 	if not PlayerData.market_remove_owned(item_key, amount):
 		return { "ok": false, "error": "none_on_hand" }
 
-	## Some items count as more than 1 toward the shop's level (timber = 5 wood).
+	## Items count 1:1 toward the shop's level unless listed in DEPOSIT_UNIT_VALUE.
 	deposits[shop_id] = get_deposit_count(shop_id) + amount * int(DEPOSIT_UNIT_VALUE.get(item_key, 1))
 	## Track the per-item breakdown for the management panel's list.
 	var by_item: Dictionary = deposits_by_item.get(shop_id, {})
@@ -557,7 +557,9 @@ func lucky_tokens_per_day() -> int:
 
 
 ## Deposit-level value per item where it isn't 1 (item_key -> units).
-const DEPOSIT_UNIT_VALUE := {"resource:timber": 5}
+## Empty: every item counts 1:1 toward a shop's level (timber used to count 5).
+## Add an entry here only if one item should ever count as more than 1.
+const DEPOSIT_UNIT_VALUE := {}
 
 ## ── Carpenter's Shop: Wood Splitting (Business Extras) ───────────
 ## Splits EXCESS deposited wood into Timber. The player locks the shop at a
