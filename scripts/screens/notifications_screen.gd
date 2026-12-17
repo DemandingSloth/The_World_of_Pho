@@ -205,7 +205,9 @@ func _format_duration(seconds: int) -> String:
 		return "%ds" % s
 	if s < 3600:
 		return "%dm %ds" % [s / 60, s % 60]
-	return "%dh %dm" % [s / 3600, (s % 3600) / 60]
+	if s < 86400:
+		return "%dh %dm" % [s / 3600, (s % 3600) / 60]
+	return "%dd %dh" % [s / 86400, (s % 86400) / 3600]
 
 
 func _entry_row(e: Dictionary, is_new: bool) -> Control:
