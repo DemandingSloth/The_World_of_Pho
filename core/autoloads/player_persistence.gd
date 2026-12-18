@@ -170,7 +170,7 @@ static func save_data(pd: Node) -> void:
 ## if that succeeds atomically rename it over the real save (keeping the prior
 ## save as a .bak). A crash mid-write can then never truncate the live save —
 ## it leaves either the old file or the fully-written new one intact.
-static func _atomic_save(pd: Node, config: ConfigFile, path: String -> void:
+static func _atomic_save(pd: Node, config: ConfigFile, path: String) -> void:
 	var tmp_path := path + ".tmp"
 	var err := config.save(tmp_path)
 	if err != OK:
@@ -593,7 +593,7 @@ static func load_data(pd: Node) -> void:
 
 ## Validates loaded data for semantic corruption.
 ## Returns true if data is valid, false if corrupted.
-static func _validate_loaded_data(pd: Node, p_coins: int, p_level: int, p_xp: int, p_storage: int, p_inventory, p_inventory_counts = null -> bool:
+static func _validate_loaded_data(pd: Node, p_coins: int, p_level: int, p_xp: int, p_storage: int, p_inventory, p_inventory_counts = null) -> bool:
 	## Coins must be non-negative
 	if p_coins < 0:
 		return false

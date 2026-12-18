@@ -28,7 +28,7 @@ static func _prune_expired_boosts(pd: Node) -> bool:
 	return changed
 
 ## True if the named boost is currently active (prunes expired first).
-static func boost_active(pd: Node, effect: String -> bool:
+static func boost_active(pd: Node, effect: String) -> bool:
 	if _prune_expired_boosts(pd):
 		_boosts_touched(pd)
 	if not pd.active_boosts.has(effect):
@@ -39,14 +39,14 @@ static func boost_active(pd: Node, effect: String -> bool:
 	return true
 
 ## The magnitude of an active boost, or 0.0 if inactive.
-static func boost_value(pd: Node, effect: String -> float:
+static func boost_value(pd: Node, effect: String) -> float:
 	if not boost_active(pd, effect):
 		return 0.0
 	return float(pd.active_boosts[effect].get("value", 0.0))
 
 ## Consumes one "use" of a counted boost (e.g. per race / per Pho game). No-op
 ## for timed boosts. Returns true if a use was consumed.
-static func consume_boost_use(pd: Node, effect: String -> bool:
+static func consume_boost_use(pd: Node, effect: String) -> bool:
 	if not boost_active(pd, effect):
 		return false
 	var b: Dictionary = pd.active_boosts[effect]
@@ -61,7 +61,7 @@ static func consume_boost_use(pd: Node, effect: String -> bool:
 	return true
 
 ## Seconds left on a timed boost (0 if inactive/counted).
-static func boost_seconds_remaining(pd: Node, effect: String -> int:
+static func boost_seconds_remaining(pd: Node, effect: String) -> int:
 	if not boost_active(pd, effect):
 		return 0
 	var b: Dictionary = pd.active_boosts[effect]
@@ -73,7 +73,7 @@ static func boost_seconds_remaining(pd: Node, effect: String -> int:
 ## Timed boosts REFRESH (restart the duration); counted boosts ADD uses. Using
 ## more than one at once stacks duration/uses accordingly. Returns a summary:
 ## { used: int, effect: String, name: String } or { used: 0 } if none/unknown.
-static func use_recipe(pd: Node, item_id: String, qty: int = 1 -> Dictionary:
+static func use_recipe(pd: Node, item_id: String, qty: int = 1) -> Dictionary:
 	var def := pd.get_recipe_def(item_id)
 	if def.is_empty():
 		return {"used": 0}
@@ -122,7 +122,7 @@ const SERVER_BOOST_EFFECTS := ["traders_tongue"]
 ## offline never wastes a recipe — and the local timer is synced to the
 ## server's end time. All other pd.recipes behave exactly like use_recipe(pd).
 ## Returns use_recipe's summary, or { used: 0, error: String } on failure.
-static func use_recipe_checked(pd: Node, item_id: String, qty: int = 1 -> Dictionary:
+static func use_recipe_checked(pd: Node, item_id: String, qty: int = 1) -> Dictionary:
 	var def := pd.get_recipe_def(item_id)
 	var effect := str((def.get("boost", {}) as Dictionary).get("effect", ""))
 	if not effect in SERVER_BOOST_EFFECTS:
@@ -176,7 +176,7 @@ static func get_daily_bonus_amount(pd: Node) -> int:
 ## capped main reward.
 ##   Day 1  = 100,000 (+0 week)        Day 7  ≈ 117k   + 100,000 week
 ##   Day 14 ≈ 139k    + 200,000 week   Day 365 = 1,000,000,000 + week bonus
-static func _daily_reward_for_day(pd: Node, day: int -> int:
+static func _daily_reward_for_day(pd: Node, day: int) -> int:
 	if day < 1:
 		day = 1
 	## Main reward: base * rate^(day-1), clamped to the 1B cap (day >= 365).

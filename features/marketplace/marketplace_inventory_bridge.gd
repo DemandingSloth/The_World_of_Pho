@@ -8,7 +8,7 @@ extends RefCounted
 ## the ItemKeyRegistry canonical string (e.g. "gem:diamond", "tile:pawn").
 
 ## How many of a canonical item-key the player currently owns locally.
-static func market_count_owned(pd: Node, item_key: String -> int:
+static func market_count_owned(pd: Node, item_key: String) -> int:
 	var parts := ItemKeyRegistry.split_key(item_key)
 	var cat: String = parts[0]
 	var id: String = parts[1]
@@ -65,7 +65,7 @@ static func market_count_owned(pd: Node, item_key: String -> int:
 ## ring, AND seeds/saplings). Only Pho tiles are capped — they share the
 ## pd.inventory slot pool (MAX_INVENTORY). The online marketplace (buy clamp +
 ## escrow claim) uses this so a capped store can't be overfilled.
-static func market_storage_space_for(pd: Node, item_key: String -> int:
+static func market_storage_space_for(pd: Node, item_key: String) -> int:
 	match ItemKeyRegistry.category_of(item_key):
 		"tile":
 			return maxi(MAX_INVENTORY - get_inventory_size(), 0)
@@ -78,7 +78,7 @@ static func market_storage_space_for(pd: Node, item_key: String -> int:
 ## Removes `qty` of a canonical item-key from local pd.inventory (no coins/XP).
 ## Returns true if the full amount was removed. Called ONLY after the server
 ## confirms the listing (server-authoritative escrow).
-static func market_remove_owned(pd: Node, item_key: String, qty: int -> bool:
+static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 	if qty <= 0:
 		return false
 	## Safety net: never let a non-tradeable item (e.g. the unique Tractor) leave
@@ -208,7 +208,7 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int -> bool:
 ## claiming purchased/returned items out of server escrow into the local save.
 ## Pass defer=true to skip pd.save_data() + pd.data_changed.emit() during bulk
 ## operations; call flush_bulk_adds() once when done.
-static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool = false -> bool:
+static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool = false) -> bool:
 	if qty <= 0:
 		return false
 	## Safety net: refuse to add a non-tradeable/unique item (e.g. a second
@@ -310,7 +310,7 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 
 ## Removes `count` tiles of a piece type from the pd.inventory array (no payout).
 ## Single O(n) filtered rebuild rather than repeated remove_at().
-static func _market_remove_tiles(pd: Node, piece_type: int, count: int -> void:
+static func _market_remove_tiles(pd: Node, piece_type: int, count: int) -> void:
 	var new_inventory: Array = []
 	var removed := 0
 	for item in inventory:
@@ -321,7 +321,7 @@ static func _market_remove_tiles(pd: Node, piece_type: int, count: int -> void:
 	pd.inventory = new_inventory
 
 ## Maps a tile key id (Piece.Type name, lowercased) back to the enum int, or -1.
-static func _piece_type_from_key_id(pd: Node, name: String -> int:
+static func _piece_type_from_key_id(pd: Node, name: String) -> int:
 	var names := Piece.Type.keys()
 	for i in range(names.size()):
 		if str(names[i]).to_lower() == name:
@@ -329,7 +329,7 @@ static func _piece_type_from_key_id(pd: Node, name: String -> int:
 	return -1
 
 ## Maps a tool key slug back to the TOOL_DEFS int id, or -1.
-static func _tool_id_from_key_id(pd: Node, slug: String -> int:
+static func _tool_id_from_key_id(pd: Node, slug: String) -> int:
 	for tid in ItemKeyRegistry.TOOL_SLUGS:
 		if str(ItemKeyRegistry.TOOL_SLUGS[tid]) == slug:
 			return int(tid)
@@ -337,7 +337,7 @@ static func _tool_id_from_key_id(pd: Node, slug: String -> int:
 
 ## Maps a seed key id (GardenData.PlantType name, lowercased) back to the enum
 ## int, or -1. Seeds live in the Garden autoload, not PlayerData.
-static func _plant_type_from_key_id(pd: Node, name: String -> int:
+static func _plant_type_from_key_id(pd: Node, name: String) -> int:
 	if pd.get_node_or_null("/root/Garden") == null:
 		return -1
 	var names = Garden.PlantType.keys()
@@ -348,7 +348,7 @@ static func _plant_type_from_key_id(pd: Node, name: String -> int:
 
 ## Maps a sapling key id (Orchard TREE_DEFS stable id, e.g. "plum") back to the
 ## TreeType int (index into TREE_DEFS), or -1. Saplings live in Orchard.
-static func _tree_type_from_key_id(pd: Node, tree_id: String -> int:
+static func _tree_type_from_key_id(pd: Node, tree_id: String) -> int:
 	if pd.get_node_or_null("/root/Orchard") == null:
 		return -1
 	for i in range(Orchard.TREE_DEFS.size()):

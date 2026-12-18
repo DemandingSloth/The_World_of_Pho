@@ -14,7 +14,7 @@ const _GEM_UPPER:  Array[String] = ["ruby", "diamond"]
 ## Picks qty random gems from a tier pool (with replacement). Equipped jewelry
 ## luck (ruby rarer_gems + blue_stone chest_luck, via gem+chest luck) biases the
 ## pick toward the rarer gem in the tier (pools are ordered common -> rare).
-static func _pick_gems(pd: Node, pool: Array[String], qty: int -> Array:
+static func _pick_gems(pd: Node, pool: Array[String], qty: int) -> Array:
 	var out: Array = []
 	## Rarity values (index+1): later in the pool = rarer = higher value.
 	var values: Array = []
@@ -40,7 +40,7 @@ static func _pick_gems(pd: Node, pool: Array[String], qty: int -> Array:
 
 ## Picks count unique (non-repeating) random seed types from the full set,
 ## then gives each a quantity between qty_min and qty_max.
-static func _pick_seeds(pd: Node, count: int, qty_min: int, qty_max: int -> Array:
+static func _pick_seeds(pd: Node, count: int, qty_min: int, qty_max: int) -> Array:
 	var out: Array = []
 	## Only plants whose seeds are unlocked (Flower Shop flowers unlock by pd.level).
 	var indices: Array = Garden.unlocked_plant_types() if pd.get_node_or_null("/root/Garden") != null else range(9)
@@ -52,7 +52,7 @@ static func _pick_seeds(pd: Node, count: int, qty_min: int, qty_max: int -> Arra
 	return out
 
 ## Picks count random (possibly repeating) eligible Pho tile types.
-static func _pick_tiles(pd: Node, count: int -> Array:
+static func _pick_tiles(pd: Node, count: int) -> Array:
 	var eligible: Array = [
 		Piece.Type.SOLDIER, Piece.Type.SAIL, Piece.Type.WIND, Piece.Type.MAGE,
 		Piece.Type.SHIELD, Piece.Type.TREE, Piece.Type.SLEEP, Piece.Type.DRUID,
@@ -67,7 +67,7 @@ static func _pick_tiles(pd: Node, count: int -> Array:
 ## Main chest/pd.level-reward generator.
 ## chest_level: 0-9 (chest index, display Lv.1-10). -1 = non-chest pd.level-up reward.
 ## Non-chest callers (pd.level-up rewards) use the old budget path below.
-static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_pieces: int = 999, chest_level: int = -1 -> Array:
+static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_pieces: int = 999, chest_level: int = -1) -> Array:
 	## ── Non-chest pd.level-up rewards: legacy budget path ───────────
 	if chest_level < 0:
 		return _generate_legacy_budget_rewards(pd, budget)
@@ -156,7 +156,7 @@ static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_piece
 ## WonderVessels: flat VESSEL_CHEST_CHANCE), so a chest has some, all or none.
 const VESSEL_CHEST_CHANCE := 0.10
 
-static func _chest_extras(pd: Node, chest_level: int -> Array:
+static func _chest_extras(pd: Node, chest_level: int) -> Array:
 	var cl := clampi(chest_level, 0, 9)
 	var chance := 0.10 + 0.40 * float(cl) / 9.0
 	var out: Array = []
@@ -195,7 +195,7 @@ static func _chest_extras(pd: Node, chest_level: int -> Array:
 
 ## Prospectors need housing: a chest never gives more prospectors than you have
 ## free population for (rewards with no room are dropped).
-static func _cap_prospector_rewards(pd: Node, rewards: Array -> Array:
+static func _cap_prospector_rewards(pd: Node, rewards: Array) -> Array:
 	if pd.get_node_or_null("/root/Population") == null:
 		return rewards
 	var room := Population.free_space()
@@ -230,7 +230,7 @@ static func get_chest_prospector_bonus(pd: Node) -> int:
 
 ## Rounds a scaled amount; the fractional part is resolved randomly so small
 ## quantities still average out to the exact multiplier.
-static func _scale_amount(pd: Node, amount: int, mult: float -> int:
+static func _scale_amount(pd: Node, amount: int, mult: float) -> int:
 	var scaled: float = float(amount) * mult
 	var whole: int = int(floor(scaled))
 	if randf() < scaled - float(whole):
@@ -259,7 +259,7 @@ static func get_chest_prestige_item_mult(pd: Node) -> float:
 ## reward (tiles, gems, seeds, saplings, resources, WonderStones, recipes,
 ## fertilizer, WonderVessels) keeps its base amount.
 ## Prospectors still get the flat get_chest_prospector_bonus(pd).
-static func _apply_chest_multiplier(pd: Node, rewards: Array -> Array:
+static func _apply_chest_multiplier(pd: Node, rewards: Array) -> Array:
 	var coin_mult: float = get_chest_reward_multiplier(pd) * get_chest_prestige_coin_mult(pd)
 	for r in rewards:
 		if r is Dictionary and str(r.get("type", "")) == "coins":
@@ -272,7 +272,7 @@ static func _apply_chest_multiplier(pd: Node, rewards: Array -> Array:
 
 ## Legacy budget-based generator, used only for non-chest pd.level-up rewards
 ## (chest_level < 0). Kept exactly as it was so pd.level-up rewards are unaffected.
-static func _generate_legacy_budget_rewards(pd: Node, budget: int -> Array:
+static func _generate_legacy_budget_rewards(pd: Node, budget: int) -> Array:
 	var rewards: Array = []
 	var pieces_awarded: int = 0
 	var eligible: Array = [
@@ -337,7 +337,7 @@ static func _generate_legacy_budget_rewards(pd: Node, budget: int -> Array:
 ##   Lv.5-7 (index 4-6): ~100k-300k, ramping up across the tier.
 ##   Lv.8-10 (index 7-9): ~500k-1m, ramping up across the tier.
 ## Low chests (index 0-3) don't use this — they keep the budget-based reward.
-static func _coin_reward_for_chest_level(pd: Node, chest_level: int -> int:
+static func _coin_reward_for_chest_level(pd: Node, chest_level: int) -> int:
 	match chest_level:
 		4:  return randi_range(100_000, 160_000)   ## Lv.5
 		5:  return randi_range(160_000, 230_000)   ## Lv.6
@@ -357,7 +357,7 @@ static func get_chest_piece_cap(chest_level: int) -> int:
 
 ## Adds reward pieces directly to pd.inventory. Overflow converts to pd.coins (sell value).
 ## Also handles seed rewards, gemstone rewards, and coin rewards.
-static func _add_reward_pieces(pd: Node, rewards: Array -> void:
+static func _add_reward_pieces(pd: Node, rewards: Array) -> void:
 	var overflow_coins: int = 0
 	for reward in rewards:
 		if reward is Dictionary and reward.has("type") and reward["type"] == "coins":
