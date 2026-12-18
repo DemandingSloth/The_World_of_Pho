@@ -13,7 +13,7 @@ signal boosts_changed
 ## Emits a signal + persists. Pruning happens lazily on read.
 static func _boosts_touched(pd: Node) -> void:
 	pd.save_data()
-	boosts_changed.emit()
+	pd.boosts_changed.emit()
 	pd.data_changed.emit()
 
 ## Removes any timed boost whose expiry has passed. Returns true if any changed.
@@ -74,10 +74,10 @@ static func boost_seconds_remaining(pd: Node, effect: String) -> int:
 ## more than one at once stacks duration/uses accordingly. Returns a summary:
 ## { used: int, effect: String, name: String } or { used: 0 } if none/unknown.
 static func use_recipe(pd: Node, item_id: String, qty: int = 1) -> Dictionary:
-	var def := pd.get_recipe_def(item_id)
+	var def: Dictionary = pd.get_recipe_def(item_id)
 	if def.is_empty():
 		return {"used": 0}
-	var owned := get_recipe_count(item_id)
+	var owned: int = pd.get_recipe_count(item_id)
 	var n: int = mini(maxi(qty, 0), owned)
 	if n <= 0:
 		return {"used": 0}
@@ -123,15 +123,15 @@ const SERVER_BOOST_EFFECTS := ["traders_tongue"]
 ## server's end time. All other pd.recipes behave exactly like use_recipe(pd).
 ## Returns use_recipe's summary, or { used: 0, error: String } on failure.
 static func use_recipe_checked(pd: Node, item_id: String, qty: int = 1) -> Dictionary:
-	var def := pd.get_recipe_def(item_id)
+	var def: Dictionary = pd.get_recipe_def(item_id)
 	var effect := str((def.get("boost", {}) as Dictionary).get("effect", ""))
-	if not effect in SERVER_BOOST_EFFECTS:
+	if not effect in pd.SERVER_BOOST_EFFECTS:
 		return use_recipe(pd, item_id, qty)
 
-	var n: int = mini(maxi(qty, 0), get_recipe_count(item_id))
+	var n: int = mini(maxi(qty, 0), pd.get_recipe_count(item_id))
 	if n <= 0:
 		return {"used": 0}
-	if get_node_or_null("/root/MarketplaceAccount") == null \
+	if pd.get_node_or_null("/root/MarketplaceAccount") == null \
 			or not MarketplaceAccount.has_account():
 		return {"used": 0, "error": "Connect to the internet to use this recipe — its boost applies to online missions."}
 
@@ -158,8 +158,8 @@ static func can_claim_daily(pd: Node) -> bool:
 	if pd.daily_last_claim > now + 300.0:
 		pd.daily_last_claim = now
 		pd.save_data()
-	var hours_since_claim := (now - pd.daily_last_claim) / 3600.0
-	return hours_since_claim >= DAILY_RESET_HOURS
+	var hours_since_claim: float = (now - pd.daily_last_claim) / 3600.0
+	return hours_since_claim >= pd.DAILY_RESET_HOURS
 
 
 ## Returns the reward amount for the current streak day (next claim).
@@ -180,14 +180,14 @@ static func _daily_reward_for_day(pd: Node, day: int) -> int:
 	if day < 1:
 		day = 1
 	## Main reward: base * rate^(day-1), clamped to the 1B cap (day >= 365).
-	var main := DAILY_BONUS_BASE * pow(DAILY_GROWTH_RATE, day - 1)
-	var reward := int(round(min(main, float(DAILY_BONUS_MAX))))
+	var main: float = pd.DAILY_BONUS_BASE * pow(pd.DAILY_GROWTH_RATE, day - 1)
+	var reward := int(round(min(main, float(pd.DAILY_BONUS_MAX))))
 	## Equipped black_pearl "daily_bonus" jewelry scales the MAIN reward only
 	## (the flat week bonus stays a stable floor). Null-safe.
-	if get_node_or_null("/root/JewelryBonus") != null:
+	if pd.get_node_or_null("/root/JewelryBonus") != null:
 		reward = int(round(reward * JewelryBonus.daily_bonus_multiplier()))
 	## Extra flat bonus for each completed 7-day period of the streak.
-	reward += DAILY_BONUS_WEEK_BONUS * int(day / 7)
+	reward += pd.DAILY_BONUS_WEEK_BONUS * int(day / 7)
 	return reward
 
 
@@ -200,21 +200,21 @@ static func claim_daily_bonus(pd: Node) -> int:
 
 	## Check if streak should reset (missed more than DAILY_GRACE_HOURS)
 	if pd.daily_last_claim > 0.0:
-		var hours_since_claim := (now - pd.daily_last_claim) / 3600.0
-		if hours_since_claim >= DAILY_GRACE_HOURS:
+		var hours_since_claim: float = (now - pd.daily_last_claim) / 3600.0
+		if hours_since_claim >= pd.DAILY_GRACE_HOURS:
 			pd.daily_streak = 0  ## Streak broken — reset
 
 	pd.daily_streak += 1
 	pd.daily_last_claim = now
-	if get_node_or_null("/root/GameNotification") != null:
+	if pd.get_node_or_null("/root/GameNotification") != null:
 		GameNotification.remove_matching("🎁 Daily Bonus Ready", "home")
 
 	var reward := _daily_reward_for_day(pd, pd.daily_streak)
 
 	pd.coins += reward
 	pd.save_data()
-	emit_signal("data_changed")
-	if get_node_or_null("/root/Achievements") != null:
+	pd.data_changed.emit()
+	if pd.get_node_or_null("/root/Achievements") != null:
 		Achievements.record_daily_streak(pd.daily_streak)
 	return reward
 
@@ -235,15 +235,15 @@ static func _roll_over_market_refresh_day(pd: Node) -> void:
 
 ## Total prestige bonus refreshes granted at the player's current level.
 static func get_market_refresh_prestige_bonus(pd: Node) -> int:
-	var lvl := pd.get_prestige_level("market_refresh")
+	var lvl: int = pd.get_prestige_level("market_refresh")
 	if lvl <= 0:
 		return 0
-	lvl = clampi(lvl, 1, MARKET_REFRESH_PRESTIGE_BONUS.size())
-	return MARKET_REFRESH_PRESTIGE_BONUS[lvl - 1]
+	lvl = clampi(lvl, 1, pd.MARKET_REFRESH_PRESTIGE_BONUS.size())
+	return pd.MARKET_REFRESH_PRESTIGE_BONUS[lvl - 1]
 
 ## Total refreshes allowed today (base + prestige bonus).
 static func get_market_refresh_limit(pd: Node) -> int:
-	return MARKET_REFRESH_BASE + get_market_refresh_prestige_bonus(pd)
+	return pd.MARKET_REFRESH_BASE + get_market_refresh_prestige_bonus(pd)
 
 ## Refreshes remaining today.
 static func get_market_refreshes_remaining(pd: Node) -> int:
@@ -252,7 +252,7 @@ static func get_market_refreshes_remaining(pd: Node) -> int:
 
 ## True if the player can pay for another refresh today (has budget and allowance).
 static func can_refresh_market(pd: Node) -> bool:
-	return pd.coins >= MARKET_REFRESH_COST and get_market_refreshes_remaining(pd) > 0
+	return pd.coins >= pd.MARKET_REFRESH_COST and get_market_refreshes_remaining(pd) > 0
 
 ## Consumes one daily refresh allowance. Returns true if allowed.
 ## Does NOT deduct pd.coins — the caller handles the coin cost.
@@ -275,15 +275,15 @@ static func _roll_over_mission_refresh_day(pd: Node) -> void:
 
 ## Total prestige bonus mission rerolls granted at the player's current level.
 static func get_mission_refresh_prestige_bonus(pd: Node) -> int:
-	var lvl := pd.get_prestige_level("mission_refresh")
+	var lvl: int = pd.get_prestige_level("mission_refresh")
 	if lvl <= 0:
 		return 0
-	lvl = clampi(lvl, 1, MISSION_REFRESH_PRESTIGE_BONUS.size())
-	return MISSION_REFRESH_PRESTIGE_BONUS[lvl - 1]
+	lvl = clampi(lvl, 1, pd.MISSION_REFRESH_PRESTIGE_BONUS.size())
+	return pd.MISSION_REFRESH_PRESTIGE_BONUS[lvl - 1]
 
 ## Total mission rerolls allowed today (base + prestige bonus).
 static func get_mission_refresh_limit(pd: Node) -> int:
-	return MISSION_REFRESH_BASE + get_mission_refresh_prestige_bonus(pd)
+	return pd.MISSION_REFRESH_BASE + get_mission_refresh_prestige_bonus(pd)
 
 ## Mission rerolls remaining today.
 static func get_mission_refreshes_remaining(pd: Node) -> int:
@@ -292,7 +292,7 @@ static func get_mission_refreshes_remaining(pd: Node) -> int:
 
 ## True if the player can pay for another mission reroll today.
 static func can_refresh_mission(pd: Node) -> bool:
-	return pd.coins >= MISSION_REFRESH_COST and get_mission_refreshes_remaining(pd) > 0
+	return pd.coins >= pd.MISSION_REFRESH_COST and get_mission_refreshes_remaining(pd) > 0
 
 ## Consumes one daily mission-reroll allowance. Returns true if allowed.
 ## Does NOT deduct pd.coins — the caller handles the coin cost.
@@ -317,8 +317,8 @@ static func get_daily_cooldown_remaining(pd: Node) -> float:
 	if pd.daily_last_claim > now + 300.0:
 		pd.daily_last_claim = now
 		pd.save_data()
-	var elapsed := now - pd.daily_last_claim
-	var remaining := (DAILY_RESET_HOURS * 3600.0) - elapsed
+	var elapsed: float = now - pd.daily_last_claim
+	var remaining: float = (pd.DAILY_RESET_HOURS * 3600.0) - elapsed
 	return maxf(0.0, remaining)
 
 

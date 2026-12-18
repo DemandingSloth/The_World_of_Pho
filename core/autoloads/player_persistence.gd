@@ -41,30 +41,30 @@ static func save_data(pd: Node) -> void:
 	config.set_value("player", "coins", pd.coins)
 	config.set_value("player", "xp", pd.xp)
 	config.set_value("player", "lifetime_xp", pd.lifetime_xp)
-	config.set_value("player", "storage_upgrades", storage_upgrades)
-	config.set_value("player", "has_set_name", has_set_name)
-	config.set_value("player", "market_suggested_pricing_seen", market_suggested_pricing_seen)
-	config.set_value("player", "guild_reward_xp_watermark", guild_reward_xp_watermark)
+	config.set_value("player", "storage_upgrades", pd.storage_upgrades)
+	config.set_value("player", "has_set_name", pd.has_set_name)
+	config.set_value("player", "market_suggested_pricing_seen", pd.market_suggested_pricing_seen)
+	config.set_value("player", "guild_reward_xp_watermark", pd.guild_reward_xp_watermark)
 	config.set_value("prestige", "levels", pd.prestige_levels)
-	config.set_value("prestige", "passive_xp_last_ts", passive_xp_last_ts)
-	config.set_value("prestige", "garden_auto_plant_rows", garden_auto_plant_rows)
-	config.set_value("prestige", "orchard_auto_plant_rows", orchard_auto_plant_rows)
-	config.set_value("prestige", "guild_garden_auto_plant_rows", guild_garden_auto_plant_rows)
-	config.set_value("player", "selected_fertilizer", selected_fertilizer)
-	config.set_value("player", "garden_selected_seed", garden_selected_seed)
-	config.set_value("player", "orchard_selected_sapling", orchard_selected_sapling)
-	config.set_value("prestige", "reprice_migrated", prestige_reprice_migrated)
-	config.set_value("prestige", "reprice_100b_migrated", prestige_100b_migrated)
-	config.set_value("prestige", "reprice_100b_v2_migrated", prestige_100b_v2_migrated)
+	config.set_value("prestige", "passive_xp_last_ts", pd.passive_xp_last_ts)
+	config.set_value("prestige", "garden_auto_plant_rows", pd.garden_auto_plant_rows)
+	config.set_value("prestige", "orchard_auto_plant_rows", pd.orchard_auto_plant_rows)
+	config.set_value("prestige", "guild_garden_auto_plant_rows", pd.guild_garden_auto_plant_rows)
+	config.set_value("player", "selected_fertilizer", pd.selected_fertilizer)
+	config.set_value("player", "garden_selected_seed", pd.garden_selected_seed)
+	config.set_value("player", "orchard_selected_sapling", pd.orchard_selected_sapling)
+	config.set_value("prestige", "reprice_migrated", pd.prestige_reprice_migrated)
+	config.set_value("prestige", "reprice_100b_migrated", pd.prestige_100b_migrated)
+	config.set_value("prestige", "reprice_100b_v2_migrated", pd.prestige_100b_v2_migrated)
 	config.set_value("prestige", "respec_count", pd.prestige_respec_count)
-	config.set_value("player", "name_changes", name_changes)
+	config.set_value("player", "name_changes", pd.name_changes)
 
 	## Serialize pd.inventory (tiles only — pd.gemstones stored separately).
 	## Direction is intentionally NOT saved: it only matters while a tile is in
 	## the player's hand during a battle and resets to the piece's default
 	## afterwards. Storing compact counts per type keeps the save small.
 	var inv_counts: Dictionary = {}
-	for item in inventory:
+	for item in pd.inventory:
 		if item.has("type"):
 			var t := int(item["type"])
 			inv_counts[t] = int(inv_counts.get(t, 0)) + 1
@@ -72,30 +72,30 @@ static func save_data(pd: Node) -> void:
 
 	## Serialize shop pool
 	var pool_data: Dictionary = {}
-	for key in shop_pool:
+	for key in pd.shop_pool:
 		pool_data[int(key)] = pd.shop_pool[key]
 	config.set_value("shop", "pool", pool_data)
-	config.set_value("shop", "timestamp", shop_pool_timestamp)
+	config.set_value("shop", "timestamp", pd.shop_pool_timestamp)
 
 	## Save daily bonus
 	config.set_value("daily", "streak", pd.daily_streak)
 	config.set_value("daily", "last_claim", pd.daily_last_claim)
 
 	## Save notification settings
-	config.set_value("notifications", "daily_bonus", notify_daily_bonus)
-	config.set_value("notifications", "garden", notify_garden)
-	config.set_value("notifications", "orchard", notify_orchard)
-	config.set_value("notifications", "workshop", notify_workshop)
-	config.set_value("notifications", "foundry", notify_foundry)
-	config.set_value("notifications", "missions", notify_missions)
+	config.set_value("notifications", "daily_bonus", pd.notify_daily_bonus)
+	config.set_value("notifications", "garden", pd.notify_garden)
+	config.set_value("notifications", "orchard", pd.notify_orchard)
+	config.set_value("notifications", "workshop", pd.notify_workshop)
+	config.set_value("notifications", "foundry", pd.notify_foundry)
+	config.set_value("notifications", "missions", pd.notify_missions)
 	## Percent thresholds use new keys; the old count-based *_threshold keys
 	## are ignored (they meant item/row counts, not percents).
-	config.set_value("notifications", "saw_pct", notify_saw_threshold)
-	config.set_value("notifications", "foundry_pct", notify_foundry_threshold)
-	config.set_value("notifications", "garden_pct", notify_garden_threshold)
-	config.set_value("notifications", "orchard_hours", notify_orchard_threshold)
-	config.set_value("notifications", "orchard_last_alert", notify_orchard_last_alert)
-	config.set_value("notifications", "motd_last_shown_day", motd_last_shown_day)
+	config.set_value("notifications", "saw_pct", pd.notify_saw_threshold)
+	config.set_value("notifications", "foundry_pct", pd.notify_foundry_threshold)
+	config.set_value("notifications", "garden_pct", pd.notify_garden_threshold)
+	config.set_value("notifications", "orchard_hours", pd.notify_orchard_threshold)
+	config.set_value("notifications", "orchard_last_alert", pd.notify_orchard_last_alert)
+	config.set_value("notifications", "motd_last_shown_day", pd.motd_last_shown_day)
 
 	## Save marketplace daily refresh counter
 	config.set_value("market", "refreshes_used", pd.market_refreshes_used)
@@ -107,43 +107,43 @@ static func save_data(pd: Node) -> void:
 
 	## Save pd.tools
 	var tools_data: Dictionary = {}
-	for key in tools:
+	for key in pd.tools:
 		tools_data[int(key)] = pd.tools[key]
 	config.set_value("tools", "inventory", tools_data)
 	var tool_pool_data: Dictionary = {}
-	for key in tool_shop_pool:
+	for key in pd.tool_shop_pool:
 		tool_pool_data[int(key)] = pd.tool_shop_pool[key]
 	config.set_value("tools", "shop_pool", tool_pool_data)
-	config.set_value("tools", "shop_timestamp", tool_shop_timestamp)
+	config.set_value("tools", "shop_timestamp", pd.tool_shop_timestamp)
 
 	## Save tutorial state
 	config.set_value("tutorial", "completed", pd.tutorial_completed)
-	config.set_value("tutorial", "step_index", tutorial_step_index)
-	config.set_value("tutorial", "home_dismissed", tutorial_home_dismissed)
+	config.set_value("tutorial", "step_index", pd.tutorial_step_index)
+	config.set_value("tutorial", "home_dismissed", pd.tutorial_home_dismissed)
 
 	## Save items
 	config.set_value("items", "diamond_ring_count", pd.diamond_ring_count)
-	config.set_value("items", "jewelry", jewelry)
+	config.set_value("items", "jewelry", pd.jewelry)
 	config.set_value("items", "recipes", pd.recipes)
 	config.set_value("items", "active_boosts", pd.active_boosts)
 	config.set_value("items", "wonderstone_count", pd.wonderstone_count)
 	config.set_value("items", "wonder_vessels", pd.wonder_vessels)
-	config.set_value("items", "fertilizer_bags", fertilizer_bags)
-	config.set_value("items", "gallery", gallery)
-	config.set_value("items", "trade_pending_ack", trade_pending_ack)
+	config.set_value("items", "fertilizer_bags", pd.fertilizer_bags)
+	config.set_value("items", "gallery", pd.gallery)
+	config.set_value("items", "trade_pending_ack", pd.trade_pending_ack)
 	config.set_value("items", "tiered_tools", pd.tiered_tools)
 	config.set_value("items", "vases", pd.vases)
 	config.set_value("items", "bouquets", pd.bouquets)
 	config.set_value("items", "jeweler_jobs", pd.jeweler_jobs)
-	config.set_value("items", "equipped_ring", equipped_ring)
-	config.set_value("items", "equipped_necklace", equipped_necklace)
-	config.set_value("items", "equipped_misc", equipped_misc)
-	config.set_value("items", "money_gun_owned", money_gun_owned)
-	config.set_value("items", "money_gun_level", money_gun_level)
+	config.set_value("items", "equipped_ring", pd.equipped_ring)
+	config.set_value("items", "equipped_necklace", pd.equipped_necklace)
+	config.set_value("items", "equipped_misc", pd.equipped_misc)
+	config.set_value("items", "money_gun_owned", pd.money_gun_owned)
+	config.set_value("items", "money_gun_level", pd.money_gun_level)
 	config.set_value("items", "fruits", pd.fruits)
-	config.set_value("items", "crops", crops)
+	config.set_value("items", "crops", pd.crops)
 	config.set_value("items", "present_variant", pd.present_variant)
-	config.set_value("ui", "market_prefs", market_prefs)
+	config.set_value("ui", "market_prefs", pd.market_prefs)
 
 	## Save pd.gemstones (compact: gem_type -> count)
 	config.set_value("gemstones", "counts", pd.gemstones)
@@ -156,12 +156,12 @@ static func save_data(pd: Node) -> void:
 	config.set_value("cheats", "cash_stash_lifetime_granted", pd.cash_stash_lifetime_granted)
 
 	## Save guild membership (cached; server is authoritative)
-	config.set_value("guild", "id", guild_id)
-	config.set_value("guild", "role", guild_role)
+	config.set_value("guild", "id", pd.guild_id)
+	config.set_value("guild", "role", pd.guild_role)
 
 	## Save pd.prospectors
 	config.set_value("prospectors", "owned", pd.prospectors)
-	config.set_value("prospectors", "last_tick", prospector_last_tick)
+	config.set_value("prospectors", "last_tick", pd.prospector_last_tick)
 
 	_atomic_save(pd, config, pd.SAVE_PATH)
 
@@ -195,7 +195,7 @@ static func _atomic_save(pd: Node, config: ConfigFile, path: String) -> void:
 		push_error("PlayerData: atomic rename failed (err %d); backup retained at %s.bak" % [rerr, path])
 
 static func load_data(pd: Node) -> void:
-	corruption_detected = false
+	pd.corruption_detected = false
 	var config := ConfigFile.new()
 	var err := config.load(pd.SAVE_PATH)
 	if err != OK:
@@ -209,8 +209,8 @@ static func load_data(pd: Node) -> void:
 		return
 
 	## File loaded structurally — now validate semantics
-	var loaded_coins: int = config.get_value("player", "coins", DEFAULT_COINS)
-	var loaded_level: int = config.get_value("player", "level", DEFAULT_LEVEL)
+	var loaded_coins: int = config.get_value("player", "coins", pd.DEFAULT_COINS)
+	var loaded_level: int = config.get_value("player", "level", pd.DEFAULT_LEVEL)
 	var loaded_xp: int = config.get_value("player", "xp", 0)
 	var loaded_lifetime_xp: int = config.get_value("player", "lifetime_xp", loaded_xp)
 	var loaded_storage: int = config.get_value("player", "storage_upgrades", 0)
@@ -226,14 +226,14 @@ static func load_data(pd: Node) -> void:
 
 	## Good load — clear the one-shot backup-restore guard so a future genuine
 	## corruption (much later) can still attempt recovery from backup.
-	_attempted_backup_restore = false
+	pd._attempted_backup_restore = false
 
 	## Data is valid — apply it
-	pd.player_name = config.get_value("player", "name", DEFAULT_NAME)
+	pd.player_name = config.get_value("player", "name", pd.DEFAULT_NAME)
 	pd.level       = loaded_level
-	_pending_coin_reason = "load_data"
+	pd._pending_coin_reason = "load_data"
 	pd.coins       = loaded_coins
-	if has_node("/root/DebugRecorder"):
+	if pd.has_node("/root/DebugRecorder"):
 		DebugRecorder.record_event("save", "Loaded save (pd.coins=%d, pd.level=%d)" % [loaded_coins, loaded_level], {
 			"coins": loaded_coins,
 			"level": loaded_level,
@@ -254,31 +254,31 @@ static func load_data(pd: Node) -> void:
 
 	## Recalculate pd.level upon load based on current pd.xp value (also bumps peak).
 	pd.recalculate_level()
-	storage_upgrades = loaded_storage
-	has_set_name = config.get_value("player", "has_set_name", false)
-	market_suggested_pricing_seen = bool(config.get_value("player", "market_suggested_pricing_seen", false))
-	guild_reward_xp_watermark = float(config.get_value("player", "guild_reward_xp_watermark", 0.0))
-	name_changes = config.get_value("player", "name_changes", 0)
+	pd.storage_upgrades = loaded_storage
+	pd.has_set_name = config.get_value("player", "has_set_name", false)
+	pd.market_suggested_pricing_seen = bool(config.get_value("player", "market_suggested_pricing_seen", false))
+	pd.guild_reward_xp_watermark = float(config.get_value("player", "guild_reward_xp_watermark", 0.0))
+	pd.name_changes = config.get_value("player", "name_changes", 0)
 	## Load prestige levels
 	var loaded_prestige = config.get_value("prestige", "levels", {})
 	if loaded_prestige is Dictionary:
 		pd.prestige_levels = loaded_prestige
-	passive_xp_last_ts = float(config.get_value("prestige", "passive_xp_last_ts", 0.0))
-	garden_auto_plant_rows = int(config.get_value("prestige", "garden_auto_plant_rows", 0))
-	orchard_auto_plant_rows = int(config.get_value("prestige", "orchard_auto_plant_rows", 0))
-	guild_garden_auto_plant_rows = int(config.get_value("prestige", "guild_garden_auto_plant_rows", 0))
-	selected_fertilizer = str(config.get_value("player", "selected_fertilizer", ""))
-	garden_selected_seed = int(config.get_value("player", "garden_selected_seed", -1))
-	orchard_selected_sapling = int(config.get_value("player", "orchard_selected_sapling", -1))
+	pd.passive_xp_last_ts = float(config.get_value("prestige", "passive_xp_last_ts", 0.0))
+	pd.garden_auto_plant_rows = int(config.get_value("prestige", "garden_auto_plant_rows", 0))
+	pd.orchard_auto_plant_rows = int(config.get_value("prestige", "orchard_auto_plant_rows", 0))
+	pd.guild_garden_auto_plant_rows = int(config.get_value("prestige", "guild_garden_auto_plant_rows", 0))
+	pd.selected_fertilizer = str(config.get_value("player", "selected_fertilizer", ""))
+	pd.garden_selected_seed = int(config.get_value("player", "garden_selected_seed", -1))
+	pd.orchard_selected_sapling = int(config.get_value("player", "orchard_selected_sapling", -1))
 
 	## One-time repricing migration: reconcile levels bought at old prices with
 	## the retuned (pricier) curves, refunding any excess to spendable pd.xp.
 	## The actual save is deferred to the end of load_data(pd) (below) so we don't
 	## persist a half-loaded state (pd.inventory/gems aren't reconstructed yet).
 	var _did_reprice_migration := false
-	prestige_reprice_migrated = bool(config.get_value("prestige", "reprice_migrated", false))
-	if not prestige_reprice_migrated:
-		_migrate_prestige_repricing()
+	pd.prestige_reprice_migrated = bool(config.get_value("prestige", "reprice_migrated", false))
+	if not pd.prestige_reprice_migrated:
+		pd._migrate_prestige_repricing()
 		## pd.xp may have grown from the refund — re-derive the player's pd.level.
 		pd.recalculate_level()
 		_did_reprice_migration = true
@@ -287,9 +287,9 @@ static func load_data(pd: Node) -> void:
 	## refunding any spend that no longer buys the same levels. Runs after the
 	## older reprice migration so override tracks are already at their pre-100B
 	## prices when we reconstruct spend. Runs exactly once per save.
-	prestige_100b_migrated = bool(config.get_value("prestige", "reprice_100b_migrated", false))
-	if not prestige_100b_migrated:
-		_migrate_prestige_100b()
+	pd.prestige_100b_migrated = bool(config.get_value("prestige", "reprice_100b_migrated", false))
+	if not pd.prestige_100b_migrated:
+		pd._migrate_prestige_100b()
 		## pd.xp may have grown from refunds — re-derive the player's pd.level.
 		pd.recalculate_level()
 		_did_reprice_migration = true
@@ -298,9 +298,9 @@ static func load_data(pd: Node) -> void:
 	## (Orchard Baron, Green Thumb, Scholar, Merchant's Ledger, Quartermaster).
 	## This pass catches them on existing saves. Runs exactly once per save.
 	pd.prestige_respec_count = maxi(0, int(config.get_value("prestige", "respec_count", 0)))
-	prestige_100b_v2_migrated = bool(config.get_value("prestige", "reprice_100b_v2_migrated", false))
-	if not prestige_100b_v2_migrated:
-		_migrate_prestige_100b_v2()
+	pd.prestige_100b_v2_migrated = bool(config.get_value("prestige", "reprice_100b_v2_migrated", false))
+	if not pd.prestige_100b_v2_migrated:
+		pd._migrate_prestige_100b_v2()
 		pd.recalculate_level()
 		_did_reprice_migration = true
 
@@ -311,7 +311,7 @@ static func load_data(pd: Node) -> void:
 		for type_key in loaded_inv_counts:
 			var t := int(type_key)
 			var count := int(loaded_inv_counts[type_key])
-			var dir := _default_direction_for(t)
+			var dir: int = pd._default_direction_for(t)
 			for i in range(count):
 				pd.inventory.append({"type": t, "direction": dir})
 	else:
@@ -326,45 +326,45 @@ static func load_data(pd: Node) -> void:
 					pd.gemstones[gt] = pd.gemstones.get(gt, 0) + 1
 				elif item.has("type") and item.has("direction"):
 					# Pho tile item — drop the saved direction, use the default
-					pd.inventory.append({"type": int(item["type"]), "direction": _default_direction_for(int(item["type"]))})
+					pd.inventory.append({"type": int(item["type"]), "direction": pd._default_direction_for(int(item["type"]))})
 
 	## Load shop pool
 	var pool_data = config.get_value("shop", "pool", {})
 	pd.shop_pool.clear()
 	for key in pool_data:
 		pd.shop_pool[int(key)] = int(pool_data[key])
-	shop_pool_timestamp = config.get_value("shop", "timestamp", 0.0)
+	pd.shop_pool_timestamp = config.get_value("shop", "timestamp", 0.0)
 
 	## Check if pool needs refresh (3hrs elapsed)
-	_check_shop_pool_refresh()
+	pd._check_shop_pool_refresh()
 
 	## Load daily bonus
 	pd.daily_streak = config.get_value("daily", "streak", 0)
 	pd.daily_last_claim = config.get_value("daily", "last_claim", 0.0)
 
 	## Load notification settings (default on)
-	notify_daily_bonus = bool(config.get_value("notifications", "daily_bonus", true))
-	notify_garden = bool(config.get_value("notifications", "garden", true))
-	notify_orchard = bool(config.get_value("notifications", "orchard", true))
-	notify_workshop = bool(config.get_value("notifications", "workshop", true))
-	notify_foundry = bool(config.get_value("notifications", "foundry", true))
-	notify_missions = bool(config.get_value("notifications", "missions", true))
-	notify_saw_threshold = _valid_notify_pct(config.get_value("notifications", "saw_pct", NOTIFY_PCT_DEFAULT))
-	notify_foundry_threshold = _valid_notify_pct(config.get_value("notifications", "foundry_pct", NOTIFY_PCT_DEFAULT))
-	notify_garden_threshold = _valid_notify_pct(config.get_value("notifications", "garden_pct", NOTIFY_PCT_DEFAULT))
-	notify_orchard_threshold = _valid_notify_value("orchard", config.get_value("notifications", "orchard_hours", NOTIFY_ORCHARD_HOURS_DEFAULT))
-	notify_orchard_last_alert = float(config.get_value("notifications", "orchard_last_alert", 0.0))
-	motd_last_shown_day = int(config.get_value("notifications", "motd_last_shown_day", -1))
+	pd.notify_daily_bonus = bool(config.get_value("notifications", "daily_bonus", true))
+	pd.notify_garden = bool(config.get_value("notifications", "garden", true))
+	pd.notify_orchard = bool(config.get_value("notifications", "orchard", true))
+	pd.notify_workshop = bool(config.get_value("notifications", "workshop", true))
+	pd.notify_foundry = bool(config.get_value("notifications", "foundry", true))
+	pd.notify_missions = bool(config.get_value("notifications", "missions", true))
+	pd.notify_saw_threshold = pd._valid_notify_pct(config.get_value("notifications", "saw_pct", pd.NOTIFY_PCT_DEFAULT))
+	pd.notify_foundry_threshold = pd._valid_notify_pct(config.get_value("notifications", "foundry_pct", pd.NOTIFY_PCT_DEFAULT))
+	pd.notify_garden_threshold = pd._valid_notify_pct(config.get_value("notifications", "garden_pct", pd.NOTIFY_PCT_DEFAULT))
+	pd.notify_orchard_threshold = pd._valid_notify_value("orchard", config.get_value("notifications", "orchard_hours", pd.NOTIFY_ORCHARD_HOURS_DEFAULT))
+	pd.notify_orchard_last_alert = float(config.get_value("notifications", "orchard_last_alert", 0.0))
+	pd.motd_last_shown_day = int(config.get_value("notifications", "motd_last_shown_day", -1))
 
 	## Load marketplace daily refresh counter (resets if the day has changed)
 	pd.market_refreshes_used = int(config.get_value("market", "refreshes_used", 0))
 	pd.market_refresh_day = int(config.get_value("market", "refresh_day", -1))
-	_roll_over_market_refresh_day()
+	TimedBoostsAndLimits._roll_over_market_refresh_day(pd)
 
 	## Load mission board daily reroll counter (resets if the day has changed)
 	pd.mission_refreshes_used = int(config.get_value("missions", "refreshes_used", 0))
 	pd.mission_refresh_day = int(config.get_value("missions", "refresh_day", -1))
-	_roll_over_mission_refresh_day()
+	TimedBoostsAndLimits._roll_over_mission_refresh_day(pd)
 
 	## Load pd.tools
 	var tools_data = config.get_value("tools", "inventory", {})
@@ -377,22 +377,22 @@ static func load_data(pd: Node) -> void:
 	if tool_pool_data is Dictionary:
 		for key in tool_pool_data:
 			pd.tool_shop_pool[int(key)] = int(tool_pool_data[key])
-	tool_shop_timestamp = config.get_value("tools", "shop_timestamp", 0.0)
-	_check_tool_shop_refresh()
+	pd.tool_shop_timestamp = config.get_value("tools", "shop_timestamp", 0.0)
+	pd._check_tool_shop_refresh()
 
 	## Load tutorial state
 	pd.tutorial_completed = config.get_value("tutorial", "completed", false)
-	tutorial_step_index = config.get_value("tutorial", "step_index", -1)
-	tutorial_home_dismissed = config.get_value("tutorial", "home_dismissed", false)
+	pd.tutorial_step_index = config.get_value("tutorial", "step_index", -1)
+	pd.tutorial_home_dismissed = config.get_value("tutorial", "home_dismissed", false)
 	# Clamp tutorial_step_index: -1 is valid (not started), 0+ is in progress.
 	# Any other negative value is corrupted — reset to 0. Clamp large values to
 	# the sequence size via TutorialSystem at runtime; here just bound to 100.
-	if tutorial_step_index < -1:
-		push_warning("PlayerData: tutorial_step_index was %d (corrupted). Resetting to 0." % tutorial_step_index)
-		tutorial_step_index = 0
-	elif tutorial_step_index > 100:
-		push_warning("PlayerData: tutorial_step_index was %d (out of range). Clamping to 0." % tutorial_step_index)
-		tutorial_step_index = 0
+	if pd.tutorial_step_index < -1:
+		push_warning("PlayerData: pd.tutorial_step_index was %d (corrupted). Resetting to 0." % pd.tutorial_step_index)
+		pd.tutorial_step_index = 0
+	elif pd.tutorial_step_index > 100:
+		push_warning("PlayerData: pd.tutorial_step_index was %d (out of range). Clamping to 0." % pd.tutorial_step_index)
+		pd.tutorial_step_index = 0
 
 	## Load items
 	var loaded_ring_count = config.get_value("items", "diamond_ring_count", 0)
@@ -406,13 +406,13 @@ static func load_data(pd: Node) -> void:
 		pd.diamond_ring_count = 0
 
 	## Guild-produced jewelry pd.inventory (id -> count). Sanitized to int>=0.
-	jewelry.clear()
+	pd.jewelry.clear()
 	var loaded_jewelry = config.get_value("items", "jewelry", {})
 	if loaded_jewelry is Dictionary:
 		for key in loaded_jewelry:
 			var cnt = loaded_jewelry[key]
 			if (cnt is int or cnt is float) and int(cnt) > 0:
-				jewelry[str(key)] = int(cnt)
+				pd.jewelry[str(key)] = int(cnt)
 
 	## Food recipe pd.inventory (id -> count). Sanitized to int>=0.
 	pd.recipes.clear()
@@ -430,7 +430,7 @@ static func load_data(pd: Node) -> void:
 		for key in loaded_boosts:
 			if loaded_boosts[key] is Dictionary:
 				pd.active_boosts[str(key)] = (loaded_boosts[key] as Dictionary).duplicate()
-	_prune_expired_boosts()
+	TimedBoostsAndLimits._prune_expired_boosts(pd)
 
 	## WonderStone count + WonderVessel pd.inventory (tier -> count).
 	var ws = config.get_value("items", "wonderstone_count", 0)
@@ -471,45 +471,45 @@ static func load_data(pd: Node) -> void:
 				pd.jeweler_jobs.append({"id": str(e.get("id", "")), "qty": int(e["qty"]),
 					"done": int(e.get("done", 0)), "secs": maxf(1.0, float(e.get("secs", 60.0))),
 					"start": float(e.get("start", 0.0))})
-	trade_pending_ack = []
+	pd.trade_pending_ack = []
 	var loaded_ack = config.get_value("items", "trade_pending_ack", [])
 	if loaded_ack is Array:
 		for e in loaded_ack:
 			if e is Dictionary and int(e.get("qty", 0)) > 0:
-				trade_pending_ack.append({"key": str(e.get("key", "")), "qty": int(e["qty"])})
-	gallery.clear()
+				pd.trade_pending_ack.append({"key": str(e.get("key", "")), "qty": int(e["qty"])})
+	pd.gallery.clear()
 	var loaded_gal = config.get_value("items", "gallery", {})
 	if loaded_gal is Dictionary:
 		for key in loaded_gal:
 			var gq = loaded_gal[key]
 			if (gq is int or gq is float) and int(gq) > 0:
-				gallery[str(key)] = mini(int(gq), GALLERY_CAP_PER_ITEM)
-	fertilizer_bags.clear()
+				pd.gallery[str(key)] = mini(int(gq), pd.GALLERY_CAP_PER_ITEM)
+	pd.fertilizer_bags.clear()
 	var loaded_fert = config.get_value("items", "fertilizer_bags", {})
 	if loaded_fert is Dictionary:
 		for key in loaded_fert:
 			var fc = loaded_fert[key]
 			if (fc is int or fc is float) and int(fc) > 0 and FertilizerData.is_valid_id(str(key)):
-				fertilizer_bags[str(key)] = int(fc)
+				pd.fertilizer_bags[str(key)] = int(fc)
 
 	## Equipped jewelry slots. Only accept ids that are valid jewelry AND fit the
 	## slot (defensive against hand-edited/old saves).
-	equipped_ring = _load_equip_slot(config, "equipped_ring", "ring")
-	equipped_necklace = _load_equip_slot(config, "equipped_necklace", "necklace")
-	equipped_misc = _load_equip_slot(config, "equipped_misc", "")
+	pd.equipped_ring = pd._load_equip_slot(config, "equipped_ring", "ring")
+	pd.equipped_necklace = pd._load_equip_slot(config, "equipped_necklace", "necklace")
+	pd.equipped_misc = pd._load_equip_slot(config, "equipped_misc", "")
 
 	## Money Gun (local cache of server-authoritative state).
-	money_gun_owned = bool(config.get_value("items", "money_gun_owned", false))
-	money_gun_level = clampi(int(config.get_value("items", "money_gun_level", 0)), 0, 10)
+	pd.money_gun_owned = bool(config.get_value("items", "money_gun_owned", false))
+	pd.money_gun_level = clampi(int(config.get_value("items", "money_gun_level", 0)), 0, 10)
 
 	## Load crops (harvested garden output — held items sold at the Marketplace)
 	var loaded_crops = config.get_value("items", "crops", {})
-	crops.clear()
+	pd.crops.clear()
 	if loaded_crops is Dictionary:
 		for key in loaded_crops:
 			var cc = loaded_crops[key]
 			if (cc is int or cc is float) and int(cc) > 0:
-				crops[str(key)] = int(cc)
+				pd.crops[str(key)] = int(cc)
 
 	## Load pd.fruits
 	var loaded_fruits = config.get_value("items", "fruits", {})
@@ -522,16 +522,16 @@ static func load_data(pd: Node) -> void:
 
 	## Load the save's assigned present variant (-1 = not yet assigned).
 	pd.present_variant = int(config.get_value("items", "present_variant", -1))
-	if pd.present_variant < -1 or pd.present_variant >= PRESENT_COUNT:
+	if pd.present_variant < -1 or pd.present_variant >= pd.PRESENT_COUNT:
 		pd.present_variant = -1
 
 	## Load persisted marketplace UI preferences (qty/sort per tab).
-	market_prefs = {}
+	pd.market_prefs = {}
 	var loaded_prefs = config.get_value("ui", "market_prefs", {})
 	if loaded_prefs is Dictionary:
 		for k in loaded_prefs:
 			if loaded_prefs[k] is int or loaded_prefs[k] is float:
-				market_prefs[str(k)] = int(loaded_prefs[k])
+				pd.market_prefs[str(k)] = int(loaded_prefs[k])
 
 	## Load pd.gemstones (new compact format). Legacy gems were already migrated above during pd.inventory load.
 	var loaded_gems = config.get_value("gemstones", "counts", {})
@@ -576,11 +576,11 @@ static func load_data(pd: Node) -> void:
 		for key in loaded_prospectors:
 			if loaded_prospectors[key] is int or loaded_prospectors[key] is float:
 				pd.prospectors[str(key)] = int(loaded_prospectors[key])
-	prospector_last_tick = config.get_value("prospectors", "last_tick", 0.0)
+	pd.prospector_last_tick = config.get_value("prospectors", "last_tick", 0.0)
 
 	## Load guild membership
-	guild_id   = str(config.get_value("guild", "id",   ""))
-	guild_role = str(config.get_value("guild", "role", ""))
+	pd.guild_id   = str(config.get_value("guild", "id",   ""))
+	pd.guild_role = str(config.get_value("guild", "role", ""))
 
 	if pd.inventory.is_empty():
 		_give_starting_inventory(pd)
@@ -605,7 +605,7 @@ static func _validate_loaded_data(pd: Node, p_coins: int, p_level: int, p_xp: in
 	## XP negative is recoverable — do not treat as corruption (will be clamped to 1 on load)
 
 	## Storage upgrades must be within valid range
-	if p_storage < 0 or p_storage > MAX_STORAGE_UPGRADES:
+	if p_storage < 0 or p_storage > pd.MAX_STORAGE_UPGRADES:
 		return false
 
 	var max_type: int = Piece.Type.values().size() - 1
@@ -650,11 +650,11 @@ static func _validate_loaded_data(pd: Node, p_coins: int, p_level: int, p_xp: in
 ## atomic save. Promotes the backup to the primary save and reloads. Returns
 ## true if recovery succeeded. Guarded so a bad backup can't loop forever.
 static func _try_restore_from_backup(pd: Node) -> bool:
-	if _attempted_backup_restore:
+	if pd._attempted_backup_restore:
 		return false
-	_attempted_backup_restore = true
+	pd._attempted_backup_restore = true
 
-	var bak_path := pd.SAVE_PATH + ".bak"
+	var bak_path: String = pd.SAVE_PATH + ".bak"
 	if not FileAccess.file_exists(bak_path):
 		return false
 
@@ -662,8 +662,8 @@ static func _try_restore_from_backup(pd: Node) -> bool:
 	var probe := ConfigFile.new()
 	if probe.load(bak_path) != OK:
 		return false
-	var b_coins: int = probe.get_value("player", "coins", DEFAULT_COINS)
-	var b_level: int = probe.get_value("player", "level", DEFAULT_LEVEL)
+	var b_coins: int = probe.get_value("player", "coins", pd.DEFAULT_COINS)
+	var b_level: int = probe.get_value("player", "level", pd.DEFAULT_LEVEL)
 	var b_xp: int = probe.get_value("player", "xp", 0)
 	var b_storage: int = probe.get_value("player", "storage_upgrades", 0)
 	var b_inv_counts = probe.get_value("player", "inventory_counts", null)
@@ -685,30 +685,30 @@ static func _try_restore_from_backup(pd: Node) -> bool:
 
 ## Handles corrupted save data: resets to defaults and signals corruption. (Req 7.5)
 static func _handle_corrupted_save(pd: Node) -> void:
-	if has_node("/root/DebugRecorder"):
+	if pd.has_node("/root/DebugRecorder"):
 		DebugRecorder.record_event("save", "Corrupted save detected; attempting backup restore", {}, "error")
 	## Before wiping to defaults, try to recover from the last good backup that
 	## the atomic save keeps. This is what saves a player from a truncated /
 	## corrupt primary save (e.g. app killed mid-write).
 	if _try_restore_from_backup(pd):
-		if has_node("/root/DebugRecorder"):
+		if pd.has_node("/root/DebugRecorder"):
 			DebugRecorder.record_event("save", "Restored save from backup", {}, "warn")
 		return
 
-	corruption_detected = true
+	pd.corruption_detected = true
 	## Reset all values to defaults
-	pd.player_name = DEFAULT_NAME
-	pd.level = DEFAULT_LEVEL
-	pd.peak_level = DEFAULT_LEVEL
-	_pending_coin_reason = "corrupt_save_reset"
-	pd.coins = DEFAULT_COINS
+	pd.player_name = pd.DEFAULT_NAME
+	pd.level = pd.DEFAULT_LEVEL
+	pd.peak_level = pd.DEFAULT_LEVEL
+	pd._pending_coin_reason = "corrupt_save_reset"
+	pd.coins = pd.DEFAULT_COINS
 	pd.xp = 0
-	storage_upgrades = 0
+	pd.storage_upgrades = 0
 	pd.inventory.clear()
 	pd.gemstones.clear()
 	pd.polished_gems.clear()
 	pd.shop_pool.clear()
-	shop_pool_timestamp = 0.0
+	pd.shop_pool_timestamp = 0.0
 	pd.daily_streak = 0
 	pd.daily_last_claim = 0.0
 	pd.market_refreshes_used = 0
@@ -717,16 +717,16 @@ static func _handle_corrupted_save(pd: Node) -> void:
 	pd.mission_refresh_day = -1
 	pd.tools.clear()
 	pd.tool_shop_pool.clear()
-	tool_shop_timestamp = 0.0
+	pd.tool_shop_timestamp = 0.0
 	pd.diamond_ring_count = 0
-	jewelry.clear()
-	equipped_ring = ""
-	equipped_necklace = ""
-	equipped_misc = ""
-	money_gun_owned = false
-	money_gun_level = 0
+	pd.jewelry.clear()
+	pd.equipped_ring = ""
+	pd.equipped_necklace = ""
+	pd.equipped_misc = ""
+	pd.money_gun_owned = false
+	pd.money_gun_level = 0
 	pd.fruits.clear()
-	crops.clear()
+	pd.crops.clear()
 	## Give fresh starting pd.inventory
 	_give_starting_inventory(pd)
 	save_data(pd)
@@ -744,6 +744,6 @@ static func _give_starting_inventory(pd: Node) -> void:
 	pd.inventory.append({"type": int(Piece.Type.WATCHTOWER), "direction": int(PieceDefinition.Direction.NONE)})
 	pd.inventory.append({"type": int(Piece.Type.CLERGY), "direction": int(PieceDefinition.Direction.NONE)})
 	## Generate initial shop pool
-	_generate_shop_pool()
+	pd._generate_shop_pool()
 
 

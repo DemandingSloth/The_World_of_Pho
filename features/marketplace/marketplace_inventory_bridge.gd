@@ -13,17 +13,17 @@ static func market_count_owned(pd: Node, item_key: String) -> int:
 	var cat: String = parts[0]
 	var id: String = parts[1]
 	match cat:
-		"gem":      return get_gem_count(id)
-		"resource": return get_item_count(id)
+		"gem":      return pd.get_gem_count(id)
+		"resource": return pd.get_item_count(id)
 		"crop":     return pd.get_crop_count(id)
 		"fruit":    return pd.get_fruit_count(id)
 		"item":
-			if is_recipe_id(id):
-				return get_recipe_count(id)
-			return pd.get_jewelry_count(id) if is_jewelry_id(id) else 0
+			if pd.is_recipe_id(id):
+				return pd.get_recipe_count(id)
+			return pd.get_jewelry_count(id) if pd.is_jewelry_id(id) else 0
 		"tile":
 			var pt := _piece_type_from_key_id(pd, id)
-			return count_in_inventory(pt) if pt != -1 else 0
+			return pd.count_in_inventory(pt) if pt != -1 else 0
 		"tool":
 			var tid := _tool_id_from_key_id(pd, id)
 			return pd.get_tool_count(tid) if tid != -1 else 0
@@ -35,7 +35,7 @@ static func market_count_owned(pd: Node, item_key: String) -> int:
 		"polished":
 			return pd.get_polished_gem_count(id)
 		"present":
-			return get_present_count(int(id)) if id.is_valid_int() else 0
+			return pd.get_present_count(int(id)) if id.is_valid_int() else 0
 		"sapling":
 			var tt := _tree_type_from_key_id(pd, id)
 			if tt != -1 and pd.get_node_or_null("/root/Orchard") != null:
@@ -68,7 +68,7 @@ static func market_count_owned(pd: Node, item_key: String) -> int:
 static func market_storage_space_for(pd: Node, item_key: String) -> int:
 	match ItemKeyRegistry.category_of(item_key):
 		"tile":
-			return maxi(MAX_INVENTORY - get_inventory_size(), 0)
+			return maxi(pd.MAX_INVENTORY - pd.get_inventory_size(), 0)
 		## Seeds and saplings are UNCAPPED now — treat as unlimited (-1) so the
 		## online market buy-clamp and escrow claim never gate them. (Tiles above
 		## remain capped by MAX_INVENTORY.)
@@ -92,7 +92,7 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 	var id: String = parts[1]
 	match cat:
 		"gem":
-			pd.gemstones[id] = get_gem_count(id) - qty
+			pd.gemstones[id] = pd.get_gem_count(id) - qty
 			if pd.gemstones[id] <= 0:
 				pd.gemstones.erase(id)
 		"resource", "fruit":
@@ -100,16 +100,16 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 			if pd.fruits[id] <= 0:
 				pd.fruits.erase(id)
 		"crop":
-			crops[id] = crops.get(id, 0) - qty
-			if crops[id] <= 0:
-				crops.erase(id)
+			pd.crops[id] = pd.crops.get(id, 0) - qty
+			if pd.crops[id] <= 0:
+				pd.crops.erase(id)
 		"item":
 			## Food pd.recipes route to their own store; jewelry (incl. diamond_ring
 			## legacy counter) otherwise. remove_* save + emit internally.
-			if is_recipe_id(id):
-				if not remove_recipe(id, qty):
+			if pd.is_recipe_id(id):
+				if not pd.remove_recipe(id, qty):
 					return false
-			elif is_jewelry_id(id):
+			elif pd.is_jewelry_id(id):
 				if not pd.remove_jewelry(id, qty):
 					return false
 			else:
@@ -139,7 +139,7 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 		"present":
 			if not id.is_valid_int():
 				return false
-			var pid := present_id(int(id))
+			var pid: String = pd.present_id(int(id))
 			pd.fruits[pid] = int(pd.fruits.get(pid, 0)) - qty
 			if pd.fruits[pid] <= 0:
 				pd.fruits.erase(pid)
@@ -163,9 +163,9 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 		"fertilizer":
 			if pd.get_fertilizer_count(id) < qty:
 				return false
-			fertilizer_bags[id] = pd.get_fertilizer_count(id) - qty
-			if int(fertilizer_bags[id]) <= 0:
-				fertilizer_bags.erase(id)
+			pd.fertilizer_bags[id] = pd.get_fertilizer_count(id) - qty
+			if int(pd.fertilizer_bags[id]) <= 0:
+				pd.fertilizer_bags.erase(id)
 		"ttool":
 			var tth := int(pd.tiered_tools.get(id, 0))
 			if tth < qty:
@@ -221,21 +221,21 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 	var id: String = parts[1]
 	match cat:
 		"gem":
-			pd.gemstones[id] = get_gem_count(id) + qty
+			pd.gemstones[id] = pd.get_gem_count(id) + qty
 		"resource", "fruit":
 			pd.fruits[id] = pd.fruits.get(id, 0) + qty
 		"crop":
-			crops[id] = crops.get(id, 0) + qty
+			pd.crops[id] = pd.crops.get(id, 0) + qty
 		"item":
 			## Food pd.recipes -> pd.recipes store; jewelry -> jewelry dict (diamond_ring
 			## keeps its legacy counter).
-			if is_recipe_id(id):
+			if pd.is_recipe_id(id):
 				pd.recipes[id] = int(pd.recipes.get(id, 0)) + qty
-			elif is_jewelry_id(id):
+			elif pd.is_jewelry_id(id):
 				if id == "diamond_ring":
 					pd.diamond_ring_count += qty
 				else:
-					jewelry[id] = int(jewelry.get(id, 0)) + qty
+					pd.jewelry[id] = int(pd.jewelry.get(id, 0)) + qty
 			else:
 				return false
 		"tile":
@@ -261,7 +261,7 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 				return false
 			## Buying/claiming a present variant adds it directly — this does NOT
 			## touch present_variant (that's only your Conifer's produced type).
-			var pid := present_id(int(id))
+			var pid: String = pd.present_id(int(id))
 			pd.fruits[pid] = int(pd.fruits.get(pid, 0)) + qty
 			## Achievement: holding all 8 present variants at once.
 			if pd.get_node_or_null("/root/Achievements") != null:
@@ -283,7 +283,7 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 		"fertilizer":
 			if not FertilizerData.is_valid_id(id):
 				return false
-			fertilizer_bags[id] = pd.get_fertilizer_count(id) + qty
+			pd.fertilizer_bags[id] = pd.get_fertilizer_count(id) + qty
 		"ttool":
 			if not TieredTools.is_valid_id(id):
 				return false
@@ -313,7 +313,7 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 static func _market_remove_tiles(pd: Node, piece_type: int, count: int) -> void:
 	var new_inventory: Array = []
 	var removed := 0
-	for item in inventory:
+	for item in pd.inventory:
 		if removed < count and int(item.get("type", -1)) == int(piece_type):
 			removed += 1
 			continue
@@ -355,5 +355,3 @@ static func _tree_type_from_key_id(pd: Node, tree_id: String) -> int:
 		if str(Orchard.TREE_DEFS[i].get("id", "")) == tree_id:
 			return i
 	return -1
-
-

@@ -78,8 +78,8 @@ static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_piece
 	## Determine whether prospectors are eligible for this chest.
 	var prospectors_eligible := false
 	if pd.level >= 20:
-		for gdef in PROSPECTOR_GEM_ORDER:
-			if get_prospector_count(str(gdef["gem_type"])) > 0:
+		for gdef in pd.PROSPECTOR_GEM_ORDER:
+			if pd.get_prospector_count(str(gdef["gem_type"])) > 0:
 				prospectors_eligible = true
 				break
 
@@ -138,7 +138,7 @@ static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_piece
 	## Prospectors (only if unlocked at pd.level 20+ and owned)
 	var pr: Array = s["pr"]; var pr_n := randi_range(int(pr[0]), int(pr[1]))
 	if pr_n > 0 and prospectors_eligible:
-		var pt: String = str(PROSPECTOR_GEM_ORDER[randi() % PROSPECTOR_GEM_ORDER.size()]["gem_type"])
+		var pt: String = str(pd.PROSPECTOR_GEM_ORDER[randi() % pd.PROSPECTOR_GEM_ORDER.size()]["gem_type"])
 		rewards.append({"type": "prospector", "gem_type": pt, "quantity": pr_n})
 
 	## WonderStone: the top (Lv.10, index 9) chest has a 50% chance to include
@@ -163,7 +163,7 @@ static func _chest_extras(pd: Node, chest_level: int) -> Array:
 
 	## Recipes: 1–3 random food recipes.
 	if randf() < chance:
-		var rids := recipe_ids()
+		var rids: Array = pd.recipe_ids()
 		if not rids.is_empty():
 			for i in randi_range(1, 3):
 				out.append({"type": "item", "key": ItemKeyRegistry.item_key(rids[randi() % rids.size()]), "quantity": 1})
@@ -213,7 +213,7 @@ static func _cap_prospector_rewards(pd: Node, rewards: Array) -> Array:
 
 ## Chest reward multiplier: (pd.level + peak_level) / 2, never below 1.
 static func get_chest_reward_multiplier(pd: Node) -> float:
-	return maxf(1.0, (float(pd.level) + float(maxi(peak_level, pd.level))) / 2.0)
+	return maxf(1.0, (float(pd.level) + float(maxi(pd.peak_level, pd.level))) / 2.0)
 
 
 ## Flat bonus added to a chest's prospector quantity (NOT multiplied): +1 per
@@ -224,7 +224,7 @@ const CHEST_PROSPECTOR_BONUS_LEVEL_STEP := 20
 const CHEST_PROSPECTOR_BONUS_MAX := 5
 
 static func get_chest_prospector_bonus(pd: Node) -> int:
-	var lvl: int = maxi(peak_level, pd.level)
+	var lvl: int = maxi(pd.peak_level, pd.level)
 	return clampi(lvl / CHEST_PROSPECTOR_BONUS_LEVEL_STEP, 0, CHEST_PROSPECTOR_BONUS_MAX)
 
 
@@ -241,7 +241,7 @@ static func _scale_amount(pd: Node, amount: int, mult: float) -> int:
 ## Total prestige levels bought across every upgrade track.
 static func total_prestige_levels(pd: Node) -> int:
 	var n := 0
-	for id in prestige_levels:
+	for id in pd.prestige_levels:
 		n += maxi(0, int(pd.prestige_levels[id]))
 	return n
 
@@ -300,13 +300,13 @@ static func _generate_legacy_budget_rewards(pd: Node, budget: int) -> Array:
 			else:
 				var affordable: Array = []
 				for pt in eligible:
-					if get_piece_price(pt) <= budget:
+					if pd.get_piece_price(pt) <= budget:
 						affordable.append(pt)
 				if affordable.is_empty():
 					break
 				var chosen: Piece.Type = affordable[randi() % affordable.size()] as Piece.Type
 				rewards.append(chosen)
-				budget -= get_piece_price(chosen)
+				budget -= pd.get_piece_price(chosen)
 				pieces_awarded += 1
 				continue
 		if roll < 75:
@@ -376,30 +376,30 @@ static func _add_reward_pieces(pd: Node, rewards: Array) -> void:
 			continue
 		if reward is Dictionary and reward.get("type", "") == "prospector":
 			## Prospector reward (top-tier chest bonus) — granted for free.
-			add_prospectors(str(reward["gem_type"]), int(reward.get("quantity", 1)))
+			pd.add_prospectors(str(reward["gem_type"]), int(reward.get("quantity", 1)))
 			continue
 		if reward is Dictionary and reward.get("type", "") == "material":
 			## Rare material (WonderStone) reward.
 			if str(reward.get("item_id", "")) == "wonderstone":
-				add_wonderstone(int(reward.get("quantity", 1)), true)
+				pd.add_wonderstone(int(reward.get("quantity", 1)), true)
 			continue
 		if reward is Dictionary and reward.get("type", "") == "resource":
 			## Resource item reward (wood/ore/bar...).
-			add_item(str(reward.get("item_id", "")), int(reward.get("quantity", 1)), true)
+			pd.add_item(str(reward.get("item_id", "")), int(reward.get("quantity", 1)), true)
 			continue
 		if reward is Dictionary and reward.get("type", "") == "item":
 			## Item-key reward: recipe (item:), fertilizer bag, WonderVessel.
-			market_add_owned(str(reward.get("key", "")), int(reward.get("quantity", 1)))
+			pd.market_add_owned(str(reward.get("key", "")), int(reward.get("quantity", 1)))
 			continue
 		if reward is Dictionary and reward.has("gem_type"):
 			## Gemstone reward — route through add_gemstones so MissionBoard is notified
-			add_gemstones(str(reward["gem_type"]), maxi(1, int(reward.get("quantity", 1))))
+			pd.add_gemstones(str(reward["gem_type"]), maxi(1, int(reward.get("quantity", 1))))
 			continue
 		## Piece reward (raw Piece.Type enum value)
 		var piece_type = reward
-		if pd.inventory.size() >= MAX_INVENTORY:
+		if pd.inventory.size() >= pd.MAX_INVENTORY:
 			## Convert to pd.coins at sell value (half buy price)
-			overflow_coins += get_piece_price(piece_type as Piece.Type) / 2
+			overflow_coins += pd.get_piece_price(piece_type as Piece.Type) / 2
 			continue
 		var def := PieceRegistry.get_def(piece_type as Piece.Type)
 		var dir := int(PieceDefinition.Direction.NONE)
@@ -408,5 +408,5 @@ static func _add_reward_pieces(pd: Node, rewards: Array) -> void:
 		pd.inventory.append({"type": int(piece_type), "direction": dir})
 	if overflow_coins > 0:
 		pd.coins += overflow_coins
-	save_data()
+	pd.save_data()
 

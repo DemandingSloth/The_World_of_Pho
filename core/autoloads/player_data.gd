@@ -52,7 +52,10 @@ var MAX_INVENTORY: int:
 const AUTOSAVE_INTERVAL := 30.0
 
 signal data_changed
+signal boosts_changed
 signal save_corrupted
+
+var active_boosts: Dictionary = {}
 
 var _batch_depth: int = 0
 var _batch_dirty: bool = false
@@ -1801,7 +1804,7 @@ func use_recipe(item_id: String, qty: int = 1) -> Dictionary:
 	return TimedBoostsAndLimits.use_recipe(self, item_id, qty)
 
 func use_recipe_checked(item_id: String, qty: int = 1) -> Dictionary:
-	return TimedBoostsAndLimits.use_recipe_checked(self, item_id, qty)
+	return await TimedBoostsAndLimits.use_recipe_checked(self, item_id, qty)
 
 ## ── WonderStone helpers ─────────────────────────────────────────
 
