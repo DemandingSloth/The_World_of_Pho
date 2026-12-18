@@ -246,7 +246,6 @@ func _run() -> void:
 		_assert(not mg_http.get("ok", true), "MoneyGun(%s).claim returns ok=false on HTTP 500" % label)
 		_assert(_subsystem_entries("MoneyGun").is_empty(), "MoneyGun(%s).claim does NOT duplicate HTTP 500 error" % label)
 
-	mg_root.queue_free()
 	mg_sub.queue_free()
 
 	## Restore globals
