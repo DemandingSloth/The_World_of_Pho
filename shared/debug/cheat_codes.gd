@@ -41,18 +41,18 @@ static func build_registry(pd) -> Dictionary:
 	var reg: Dictionary = {}
 
 	_register(reg, "SlothXpRollback", "qa", "Removes 10T XP (Steady Learner fix)", false, func(): pd._rollback_xp(10_000_000_000_000))
-	_register(reg, "SlothsFreshStart", "qa", "Resets redeemed cheat codes", false, func(): pd.sloths_fresh_start())
+	_register(reg, "SlothsFreshStart", "qa", "Resets redeemed cheat codes", false, func(): CheatCodeActions.sloths_fresh_start(pd))
 
 	# Money Gun alpha cheats (server-authoritative; repeatable)
 	_register(reg, "SlothPrintsMoney", "debug", "Grants the Money Gun", true, func(): pd._cheat_grant_money_gun())
 	_register(reg, "SlothMakeItRain", "debug", "Grants 10 Benjamins", true, func(): pd._cheat_grant_benjamins(10))
 
 	# Debug / QA utilities (repeatable)
-	_register(reg, "SlothPingMarket", "debug", "Pings Supabase marketplace backend", true, func(): pd._debug_ping_marketplace())
-	_register(reg, "SlothRegisterMarket", "debug", "Registers/fetches marketplace account", true, func(): pd._debug_register_marketplace())
-	_register(reg, "SlothListTest", "debug", "Lists 1 Iron Bar at 100 tokens", true, func(): pd._debug_list_test())
-	_register(reg, "FreeNameChange", "qa", "Next online name change is free", true, func(): pd._grant_free_name_change())
-	_register(reg, "SlothValentine", "qa", "Shows a random Valentine's Valor banner", true, func(): pd._debug_valentine_message())
+	_register(reg, "SlothPingMarket", "debug", "Pings Supabase marketplace backend", true, func(): CheatCodeActions.debug_ping_marketplace(pd))
+	_register(reg, "SlothRegisterMarket", "debug", "Registers/fetches marketplace account", true, func(): CheatCodeActions.debug_register_marketplace(pd))
+	_register(reg, "SlothListTest", "debug", "Lists 1 Iron Bar at 100 tokens", true, func(): CheatCodeActions.debug_list_test(pd))
+	_register(reg, "FreeNameChange", "qa", "Next online name change is free", true, func(): CheatCodeActions.grant_free_name_change(pd))
+	_register(reg, "SlothValentine", "qa", "Shows a random Valentine's Valor banner", true, func(): CheatCodeActions.debug_valentine_message(pd))
 	_register(reg, "SlothsAgedOrchard", "qa", "Replaces orchard with ~6-month-old trees", true, func(): pd._cheat_generate_aged_orchard())
 	_register(reg, "SlothsXp14to25", "qa", "Grants XP from level 14 to 25", true, func(): pd._cheat_grant_level_span_xp(14, 25))
 	_register(reg, "SlothsPlayTokens", "qa", "Grants +5 Lucky Play Tokens (admin)", true, func(): pd._cheat_grant_play_tokens(5))
