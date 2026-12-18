@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c8onrb1c2p2cc"]
 
 [ext_resource type="Script" uid="uid://mjujafl7e2y7" path="res://scripts/multiplayer/piece_selection_ui.gd" id="1"]
-[ext_resource type="PackedScene" uid="uid://cu1af78s5fkg0" path="res://scenes/multiplayer/multiplayer_battle.tscn" id="2_72eqb"]
+[ext_resource type="PackedScene" path="res://scenes/multiplayer/connection_indicator.tscn" id="2_72eqb"]
 
 [node name="PieceSelection" type="MarginContainer" unique_id=2131271097]
 anchors_preset = 15
