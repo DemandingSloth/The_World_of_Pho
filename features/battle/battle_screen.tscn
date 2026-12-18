@@ -1,0 +1,115 @@
+[gd_scene format=3 uid="uid://csecyw00nxnr2"]
+
+[ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="1_ewy83"]
+[ext_resource type="Script" uid="uid://du5ww0dpx17me" path="res://features/battle/battle_screen.gd" id="2_ibkt1"]
+[ext_resource type="Script" uid="uid://2hbhg5p4td15" path="res://core/autoloads/game_manager.gd" id="3_55x7t"]
+
+[node name="BattleScreen" type="Control" unique_id=1379201716]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_ewy83")
+script = ExtResource("2_ibkt1")
+
+[node name="GameManager" type="Node" parent="." unique_id=1814150409]
+script = ExtResource("3_55x7t")
+
+[node name="VBox" type="VBoxContainer" parent="." unique_id=884839107]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="BoardSection" type="VBoxContainer" parent="VBox" unique_id=895922280]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.6
+theme_override_constants/separation = 2
+
+[node name="BattleHeader" type="Label" parent="VBox/BoardSection" unique_id=841523381]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+
+[node name="BoardLabel" type="Label" parent="VBox/BoardSection" unique_id=1765262910]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "The Game of Pho"
+horizontal_alignment = 1
+
+[node name="BoardGrid" type="GridContainer" parent="VBox/BoardSection" unique_id=1078568133]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 3
+columns = 8
+
+[node name="SouthLabel" type="Label" parent="VBox/BoardSection" unique_id=1421403697]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+
+[node name="BattlePanel" type="VBoxContainer" parent="VBox" unique_id=2464490]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.4
+theme_override_constants/separation = 4
+
+[node name="StatusLabel" type="Label" parent="VBox/BattlePanel" unique_id=1609313983]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="TerrainActiveLabel" type="Label" parent="VBox/BattlePanel" unique_id=816268397]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="VBox/BattlePanel" unique_id=1202183043]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+
+[node name="HandLabel" type="Label" parent="VBox/BattlePanel" unique_id=1981692854]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Your Hand:"
+
+[node name="HandGrid" type="GridContainer" parent="VBox/BattlePanel" unique_id=1699078245]
+layout_mode = 2
+size_flags_horizontal = 4
+columns = 3
+
+[node name="FinishPlacementBtn" type="Button" parent="VBox/BattlePanel" unique_id=1664441647]
+custom_minimum_size = Vector2(200, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 14
+text = "Done Placing"
+
+[node name="PassTurnBtn" type="Button" parent="VBox/BattlePanel" unique_id=661257744]
+visible = false
+custom_minimum_size = Vector2(200, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 14
+text = "Pass Turn"
+
+[node name="LogScroll" type="ScrollContainer" parent="VBox/BattlePanel" unique_id=1723605082]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Log" type="RichTextLabel" parent="VBox/BattlePanel/LogScroll" unique_id=1986804242]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 10
+bbcode_enabled = true
+fit_content = true
