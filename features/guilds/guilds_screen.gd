@@ -45,9 +45,6 @@ func enter(params: Dictionary = {}) -> void:
 		_get_navigator().navigate_to("guild_detail")
 		return
 
-	if not Guilds.manager.guild_data_changed.is_connected(_refresh_ui):
-		Guilds.manager.guild_data_changed.connect(_refresh_ui)
-
 	_back_btn.pressed.connect(_on_back_pressed)
 	_open_guild_btn.pressed.connect(_on_open_guild_pressed)
 	## Leave/Disband moved to the guild_detail Roster panel (this lobby's
@@ -81,6 +78,8 @@ func enter(params: Dictionary = {}) -> void:
 		_get_navigator().navigate_to("guild_detail")
 		return
 
+	if not Guilds.manager.guild_data_changed.is_connected(_refresh_ui):
+		Guilds.manager.guild_data_changed.connect(_refresh_ui)
 	_show_loading(false)
 	_refresh_ui()
 	print("[GuildsScreen] enter: UI refreshed (not in guild)")
@@ -213,6 +212,9 @@ func _record_warn(op: String, msg: String, data: Dictionary = {}) -> void:
 # ── Handlers ────────────────────────────────────────────────────
 
 func _on_back_pressed() -> void:
+	if _browse_all:
+		_get_navigator().navigate_to("guild_detail")
+		return
 	_get_navigator().navigate_back()
 
 
@@ -298,7 +300,7 @@ func _show_recommended_guilds() -> void:
 	_loading_recommendations = false
 
 	# The player may have joined/searched or left the screen during the await.
-	if not is_instance_valid(_results_list) or Guilds.manager.is_in_guild():
+	if not is_instance_valid(_results_list) or (not _browse_all and Guilds.manager.is_in_guild()):
 		return
 	if _search_field.text.strip_edges() != "":
 		return  # a search took over; don't overwrite it
