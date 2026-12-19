@@ -782,6 +782,6 @@ func restore_from_code(recovery_code: String) -> Dictionary:
 	account_ready.emit(username)
 	username_changed.emit(username)
 	## Guild membership belongs to the account — reload it for the restored one.
-	if get_node_or_null("/root/GuildManager") != null and GuildManager.has_method("refresh_all"):
-		GuildManager.refresh_all()
+	if get_node_or_null("/root/Guilds") != null and Guilds.manager.has_method("refresh_all"):
+		Guilds.manager.refresh_all()
 	return {"ok": true, "username": username, "token_balance": token_balance}

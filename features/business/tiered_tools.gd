@@ -237,14 +237,14 @@ static func sell(tool_id: int, tier: int, qty: int) -> int:
 ## ── Forge (exchange) ─────────────────────────────────────────────
 
 static func shop_level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func tier_unlocked(tier: int) -> bool:
 	return tier >= 1 and tier <= MAX_TIER and shop_level() >= UNLOCK_LEVEL[tier]
 
 ## Works while the Miner's Source is slotted, or any time once it's maxed.
 static func forge_usable() -> bool:
-	return BusinessDistrict.is_bonus_active(SHOP_ID)
+	return Business.district.is_bonus_active(SHOP_ID)
 
 ## Exchanges qty × COST[tier] standard tools for qty tiered tools.
 ## Returns { ok, made } or { ok=false, message }.

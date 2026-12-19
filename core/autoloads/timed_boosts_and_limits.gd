@@ -184,8 +184,8 @@ static func _daily_reward_for_day(pd: Node, day: int) -> int:
 	var reward := int(round(min(main, float(pd.DAILY_BONUS_MAX))))
 	## Equipped black_pearl "daily_bonus" jewelry scales the MAIN reward only
 	## (the flat week bonus stays a stable floor). Null-safe.
-	if pd.get_node_or_null("/root/JewelryBonus") != null:
-		reward = int(round(reward * JewelryBonus.daily_bonus_multiplier()))
+	if pd.get_node_or_null("/root/Business") != null:
+		reward = int(round(reward * Business.jewelry_bonus.daily_bonus_multiplier()))
 	## Extra flat bonus for each completed 7-day period of the streak.
 	reward += pd.DAILY_BONUS_WEEK_BONUS * int(day / 7)
 	return reward

@@ -1,3 +1,4 @@
+class_name GuildMineData
 extends Node
 ## Autoload: GuildMine
 ## Client-side cache for the community guild Deep Mine + Warehouse.
@@ -197,8 +198,8 @@ func dig(guild_id: String, row: int, col: int) -> Dictionary:
 	## Pickups ignore it (depth 1). The server clamps this to the guild's
 	## unlocked max_layers.
 	var dig_depth := 1
-	if not picking_up and get_node_or_null("/root/DeepMine") != null:
-		dig_depth = maxi(DeepMine.get_dig_depth_per_action(), 1)
+	if not picking_up and get_node_or_null("/root/World") != null:
+		dig_depth = maxi(World.deep_mine.get_dig_depth_per_action(), 1)
 	## Bronze/Silver/Gold shovels add +1/+2/+3 layers; never past the guild's
 	## unlocked depth (also clamped server-side).
 	if not picking_up:
@@ -248,8 +249,8 @@ func excavate(guild_id: String, start_row: int, row_count: int) -> Dictionary:
 	if guild_id.is_empty():
 		return {"ok": false, "error": "no_guild", "message": "No guild specified."}
 	var dig_depth := 1
-	if get_node_or_null("/root/DeepMine") != null:
-		dig_depth = maxi(DeepMine.get_dig_depth_per_action(), 1)
+	if get_node_or_null("/root/World") != null:
+		dig_depth = maxi(World.deep_mine.get_dig_depth_per_action(), 1)
 
 	var res := await _rpc("excavate_guild_mine", {
 		"p_device_hash": _device_hash(),
@@ -307,8 +308,8 @@ func deposit_warehouse(guild_id: String, item_key: String, amount: int) -> Dicti
 	if res.get("ok", false):
 		mine_updated.emit()
 		## Mission progress bars live on the guild detail screen — refresh them.
-		if GuildManager.is_in_guild():
-			GuildManager.refresh_missions()
+		if Guilds.manager.is_in_guild():
+			Guilds.manager.refresh_missions()
 	else:
 		## Refund the optimistic deduct on failure.
 		warehouse[item_key] = get_warehouse_amount(item_key) + amount

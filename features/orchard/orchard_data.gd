@@ -557,8 +557,8 @@ func get_tree_age_days(row: int, col: int) -> float:
 ## shop is inactive. LOCAL only.
 func _effective_elapsed(cell) -> float:
 	var elapsed: float = TrustedClock.now() - float(cell.get("plant_time", 0.0))
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		var mult := BusinessDistrict.orchard_growth_multiplier() ## <=1 means faster
+	if get_node_or_null("/root/Business") != null:
+		var mult: float = Business.district.orchard_growth_multiplier() ## <=1 means faster
 		if mult > 0.0:
 			elapsed = elapsed / mult
 	return elapsed * _fert_speed_factor(cell)

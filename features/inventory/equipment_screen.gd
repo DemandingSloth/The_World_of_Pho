@@ -261,8 +261,8 @@ func _make_slot_row(slot: String) -> Control:
 	else:
 		var def := PlayerData.get_jewelry_def(equipped_id)
 		var held := PlayerData.get_jewelry_bonus_count(equipped_id)
-		var lvl := JewelryBonus.level_for_count(held)
-		var pct := int(round(JewelryBonus.pct_for_level(lvl)))
+		var lvl: int = Business.jewelry_bonus.level_for_count(held)
+		var pct := int(round(Business.jewelry_bonus.pct_for_level(lvl)))
 		status.text = "%s — Lv.%d (%s +%d%%)  ·  held: %s" % [
 			str(def.get("name", equipped_id)), lvl,
 			_bonus_label_for_item(equipped_id, str(def.get("bonus", ""))), pct,

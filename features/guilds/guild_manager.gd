@@ -1,3 +1,4 @@
+class_name GuildManagerData
 extends Node
 
 ## Autoload: GuildManager
@@ -187,21 +188,21 @@ func prospector_cost_perk_mult() -> float:
 ## Returns { ok, error }.
 func refresh_all() -> Dictionary:
 	if not _check_configured():
-		print("[GuildManager] refresh_all: aborted (_check_configured() == false)")
+		print("[Guilds.manager] refresh_all: aborted (_check_configured() == false)")
 		if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
 			_record_error("refresh_all", "SupabaseClient not configured.", {}, "warn")
 		return {"ok": false, "error": "Online account required."}
 	is_loading = true
 	guild_data_changed.emit()
 
-	print("[GuildManager] refresh_all: calling get_player_guild_summary...")
+	print("[Guilds.manager] refresh_all: calling get_player_guild_summary...")
 	var res := await _rpc("get_player_guild_summary", {
 		"p_device_hash": _device_hash(),
 	})
 	is_loading = false
 
 	if not res.get("ok", false):
-		print("[GuildManager] refresh_all: get_player_guild_summary failed: %s" % res.get("error", ""))
+		print("[Guilds.manager] refresh_all: get_player_guild_summary failed: %s" % res.get("error", ""))
 		guild_data_changed.emit()
 		return res
 
@@ -228,7 +229,7 @@ func refresh_all() -> Dictionary:
 
 	## Grant XP for any guild-mission token rewards received since last check (fire-and-forget).
 	claim_guild_reward_xp()
-	print("[GuildManager] refresh_all: complete")
+	print("[Guilds.manager] refresh_all: complete")
 	return {"ok": true}
 
 
@@ -1019,22 +1020,22 @@ func _record_error(op: String, err: String, data: Dictionary = {}, severity: Str
 
 func _rpc(fn: String, body: Variant = null) -> Dictionary:
 	if get_node_or_null("/root/SupabaseClient") == null or not SupabaseClient.is_configured():
-		print("[GuildManager] _rpc(%s): SupabaseClient not configured" % fn)
+		print("[Guilds.manager] _rpc(%s): SupabaseClient not configured" % fn)
 		_record_error(fn, "Marketplace not configured.", {}, "warn")
 		return {"ok": false, "error": "Marketplace not configured."}
-	print("[GuildManager] _rpc(%s): sending request..." % fn)
+	print("[Guilds.manager] _rpc(%s): sending request..." % fn)
 	var res := await SupabaseClient.request_json(
 		"POST", "/rest/v1/rpc/%s" % fn, body)
 	if not res.get("ok", false):
-		print("[GuildManager] _rpc(%s): HTTP/request error: %s" % [fn, res.get("error", "")])
+		print("[Guilds.manager] _rpc(%s): HTTP/request error: %s" % [fn, res.get("error", "")])
 		return res
 	var data = res.get("data", null)
 	if data is Dictionary and data.has("error"):
 		var err_code := str(data["error"])
-		print("[GuildManager] _rpc(%s): RPC error: %s" % [fn, err_code])
+		print("[Guilds.manager] _rpc(%s): RPC error: %s" % [fn, err_code])
 		_record_error(fn, err_code, {"code": err_code}, "error")
 		return {"ok": false, "error": err_code}
-	print("[GuildManager] _rpc(%s): ok" % fn)
+	print("[Guilds.manager] _rpc(%s): ok" % fn)
 	return {"ok": true, "data": data}
 
 

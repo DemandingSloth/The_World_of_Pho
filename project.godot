@@ -29,13 +29,10 @@ PieceRegistry="*res://core/board/piece_registry.gd"
 TerrainSprites="*res://core/board/terrain_sprites.gd"
 MissionBoard="*res://core/progression/mission_board.gd"
 PlayerData="*res://core/autoloads/player_data.gd"
-JewelryBonus="*res://features/business/jewelry_bonus.gd"
+Business="*res://features/business/business_hub.gd"
 NetworkManager="*res://features/multiplayer/network_manager.gd"
 Achievements="*res://core/progression/achievement_manager.gd"
-Garden="*res://features/garden/garden_data.gd"
-Orchard="*res://features/orchard/orchard_data.gd"
-DeepMine="*res://features/mining/deep_mine_data.gd"
-Workshop="*res://features/town/workshop/workshop_data.gd"
+World="*res://features/world/world_hub.gd"
 PerformanceManager="*res://shared/mobile/performance_manager.gd"
 ResponsiveLayoutManager="*res://shared/mobile/responsive_layout_manager.gd"
 TouchInputManager="*res://shared/mobile/touch_input_manager.gd"
@@ -48,23 +45,14 @@ LocalNotificationManager="*res://shared/mobile/local_notification_manager.gd"
 SupabaseClient="*res://features/marketplace/supabase_client.gd"
 MarketplaceAccount="*res://features/marketplace/marketplace_account.gd"
 Luck="*res://core/progression/luck.gd"
-BusinessDistrict="*res://features/business/business_district_data.gd"
-LuckyLoot="*res://features/business/lucky_loot_data.gd"
-BankInvest="*res://features/business/bank_investments_data.gd"
 Population="*res://core/autoloads/population_data.gd"
 TutorialSystem="*res://shared/tutorial/tutorial_system.gd"
-GuildManager="*res://features/guilds/guild_manager.gd"
-GuildGarden="*res://features/guilds/guild_garden_data.gd"
-GuildMine="*res://features/guilds/guild_mine_data.gd"
-GuildStockpile="*res://features/guilds/guild_stockpile_data.gd"
-GuildLeaderboard="*res://features/guilds/guild_leaderboard_data.gd"
-GuildProduction="*res://features/guilds/guild_production_data.gd"
-GuildStore="*res://features/guilds/guild_store_data.gd"
-MoneyGun="*res://features/business/money_gun_data.gd"
-HorseRacing="*res://features/horse_racing/horse_racing_data.gd"
-Profiles="*res://features/profiles/profile_data.gd"
-DiscordBadges="*res://features/profiles/discord_badges.gd"
-Trades="*res://features/profiles/trade_data.gd"
+Guilds="*res://features/guilds/guilds_hub.gd"
+Social="*res://features/profiles/social_hub.gd"
+
+[debug]
+
+settings/gdscript/always_track_call_stacks=true
 
 [display]
 
@@ -90,7 +78,3 @@ pointing/emulate_touch_from_mouse=true
 
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_etc2_astc=true
-
-[debug]
-
-settings/gdscript/always_track_call_stacks=true

@@ -28,14 +28,14 @@ var _saw_qty_dropdown: OptionButton = null
 ## Autofill selection: gem_type -> bool (checked = include in round-robin fill).
 ## Points at Workshop's saved dict (shared reference), so ticks persist after
 ## leaving the page and across restarts.
-var _saw_autofill: Dictionary = Workshop.saw_ticked
+var _saw_autofill: Dictionary = World.workshop.saw_ticked
 var _saw_autofill_btn: Button = null
 ## Whether the saw autofill ticker is currently running.
 var _saw_autofill_active := false
 ## Which index in the rotation the ticker is currently on (cycles through pool).
 var _saw_autofill_idx := 0
 ## Autofill selection for the foundry: raw_id -> bool (saved in Workshop too).
-var _foundry_autofill: Dictionary = Workshop.foundry_ticked
+var _foundry_autofill: Dictionary = World.workshop.foundry_ticked
 var _foundry_autofill_btn: Button = null
 ## Whether the foundry autofill ticker is currently running.
 var _foundry_autofill_active := false
@@ -79,8 +79,8 @@ func show_top_bar() -> bool:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	if get_node_or_null("/root/Workshop") != null:
-		Workshop.workshop_updated.connect(_on_workshop_updated)
+	if get_node_or_null("/root/World") != null:
+		World.workshop.workshop_updated.connect(_on_workshop_updated)
 	else:
 		_log_error("enter", "Workshop autoload missing", {}, "error")
 	if get_node_or_null("/root/PlayerData") != null:
@@ -98,8 +98,8 @@ func enter(_params: Dictionary = {}) -> void:
 func exit() -> void:
 	_saw_autofill_active = false
 	_foundry_autofill_active = false
-	if get_node_or_null("/root/Workshop") != null and Workshop.workshop_updated.is_connected(_on_workshop_updated):
-		Workshop.workshop_updated.disconnect(_on_workshop_updated)
+	if get_node_or_null("/root/World") != null and World.workshop.workshop_updated.is_connected(_on_workshop_updated):
+		World.workshop.workshop_updated.disconnect(_on_workshop_updated)
 	if PlayerData.data_changed.is_connected(_on_data_changed):
 		PlayerData.data_changed.disconnect(_on_data_changed)
 	for child in get_children():
@@ -227,7 +227,7 @@ func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
 	_saw_sprite.custom_minimum_size = Vector2(96, 96)
 	_saw_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_saw_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_saw_sprite.texture = Workshop.get_saw_frame(0) ## initial frame
+	_saw_sprite.texture = World.workshop.get_saw_frame(0) ## initial frame
 	saw_center.add_child(_saw_sprite)
 
 	## Queue list: one row per stone type currently in the saw, with Remove.
@@ -264,10 +264,10 @@ func _build_saw_section(root: VBoxContainer, dark: Color) -> void:
 
 	## Shared quantity selector for the saw "Add" buttons (1 / 10 / 25 / Max).
 	## Restores the player's last choice and persists changes.
-	_saw_qty_dropdown = _make_qty_dropdown(Workshop.last_saw_qty)
+	_saw_qty_dropdown = _make_qty_dropdown(World.workshop.last_saw_qty)
 	_saw_qty_dropdown.item_selected.connect(func(_i):
-		Workshop.last_saw_qty = _selected_qty(_saw_qty_dropdown)
-		Workshop.save_data())
+		World.workshop.last_saw_qty = _selected_qty(_saw_qty_dropdown)
+		World.workshop.save_data())
 	_saw_priority_cb = CheckBox.new()
 	var saw_qty_row := _make_qty_row("Add qty:", _saw_qty_dropdown, dark, _saw_priority_cb)
 	root.add_child(saw_qty_row)
@@ -316,7 +316,7 @@ func _build_gem_rows(dark: Color) -> void:
 		cb.toggled.connect(func(on: bool):
 			cb.icon = cb.get_theme_icon("checked" if on else "unchecked", "CheckBox")
 			_saw_autofill[gem_type] = on
-			Workshop.save_data())
+			World.workshop.save_data())
 		row.add_child(cb)
 
 		var icon := TextureRect.new()
@@ -366,7 +366,7 @@ func _build_foundry_section(root: VBoxContainer, dark: Color) -> void:
 	_foundry_sprite.custom_minimum_size = Vector2(96, 96)
 	_foundry_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_foundry_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_foundry_sprite.texture = Workshop.get_foundry_frame(0)
+	_foundry_sprite.texture = World.workshop.get_foundry_frame(0)
 	f_center.add_child(_foundry_sprite)
 
 	_foundry_queue_rows = VBoxContainer.new()
@@ -400,10 +400,10 @@ func _build_foundry_section(root: VBoxContainer, dark: Color) -> void:
 
 	## Shared quantity selector for the foundry "Add" buttons (1 / 10 / 25 / Max).
 	## Restores the player's last choice and persists changes.
-	_foundry_qty_dropdown = _make_qty_dropdown(Workshop.last_foundry_qty)
+	_foundry_qty_dropdown = _make_qty_dropdown(World.workshop.last_foundry_qty)
 	_foundry_qty_dropdown.item_selected.connect(func(_i):
-		Workshop.last_foundry_qty = _selected_qty(_foundry_qty_dropdown)
-		Workshop.save_data())
+		World.workshop.last_foundry_qty = _selected_qty(_foundry_qty_dropdown)
+		World.workshop.save_data())
 	_foundry_priority_cb = CheckBox.new()
 	var foundry_qty_row := _make_qty_row("Add qty:", _foundry_qty_dropdown, dark, _foundry_priority_cb)
 	root.add_child(foundry_qty_row)
@@ -452,7 +452,7 @@ func _build_ore_rows(dark: Color) -> void:
 		cb.toggled.connect(func(on: bool):
 			cb.icon = cb.get_theme_icon("checked" if on else "unchecked", "CheckBox")
 			_foundry_autofill[raw_id] = on
-			Workshop.save_data())
+			World.workshop.save_data())
 		row.add_child(cb)
 
 		var icon := TextureRect.new()
@@ -518,7 +518,7 @@ func _build_hourglass_section(root: VBoxContainer, dark: Color) -> void:
 	_hourglass_btn.custom_minimum_size = Vector2(96, 96)
 	_hourglass_btn.flat = true
 	_hourglass_btn.pressed.connect(_on_hourglass_pressed)
-	var hg_tex := Workshop.get_hourglass_texture()
+	var hg_tex: Texture2D = World.workshop.get_hourglass_texture()
 	if hg_tex:
 		var hg_sprite := TextureRect.new()
 		hg_sprite.texture = hg_tex
@@ -557,7 +557,7 @@ func _refresh_saw_queue_rows() -> void:
 		return
 	for child in _saw_queue_rows.get_children():
 		child.queue_free()
-	var groups := Workshop.saw_queue_groups()
+	var groups: Array = World.workshop.saw_queue_groups()
 	if groups.is_empty():
 		var empty := Label.new()
 		empty.text = "Saw queue empty."
@@ -580,7 +580,7 @@ func _refresh_foundry_queue_rows() -> void:
 		return
 	for child in _foundry_queue_rows.get_children():
 		child.queue_free()
-	var groups := Workshop.foundry_queue_groups()
+	var groups: Array = World.workshop.foundry_queue_groups()
 	if groups.is_empty():
 		var empty := Label.new()
 		empty.text = "Foundry queue empty."
@@ -630,29 +630,29 @@ func _make_queue_row(icon_tex: Texture2D, text: String, on_remove: Callable) -> 
 func _refresh_foundry_status() -> void:
 	if _foundry_status == null:
 		return
-	var load_count := Workshop.get_foundry_load()
-	var cap := Workshop.get_foundry_capacity()
-	var per := Workshop.get_foundry_parallelism()
-	var ready := Workshop.get_foundry_ready_count()
-	if Workshop.is_foundry_empty():
+	var load_count: int = World.workshop.get_foundry_load()
+	var cap: int = World.workshop.get_foundry_capacity()
+	var per: int = World.workshop.get_foundry_parallelism()
+	var ready: int = World.workshop.get_foundry_ready_count()
+	if World.workshop.is_foundry_empty():
 		_foundry_status.text = "Foundry idle — %d/%d slots  (smelts %d at a time)" % [load_count, cap, per]
 	elif ready >= load_count:
 		_foundry_status.text = "%d bar(s) ready to collect!  (%d/%d slots)" % [ready, load_count, cap]
 	else:
-		var secs := Workshop.foundry_next_ready_seconds()
+		var secs: float = World.workshop.foundry_next_ready_seconds()
 		var msg := "Smelting %d ore(s), %d at a time… next in %s" % [load_count - ready, per, FormatUtils.format_duration(secs)]
 		if ready > 0:
 			msg += "  (%d ready)" % ready
 		msg += "  (%d/%d slots)" % [load_count, cap]
 		_foundry_status.text = msg
 	if _foundry_collect_btn:
-		_foundry_collect_btn.disabled = not Workshop.has_ready_bars()
+		_foundry_collect_btn.disabled = not World.workshop.has_ready_bars()
 
 
 func _refresh_ore_rows() -> void:
 	if _ore_rows == null:
 		return
-	var space := Workshop.get_foundry_space()
+	var space: int = World.workshop.get_foundry_space()
 	var idx := 0
 	for raw_id in FOUNDRY_RAWS:
 		if idx >= _ore_rows.get_child_count():
@@ -673,29 +673,29 @@ func _refresh_ore_rows() -> void:
 func _refresh_saw_status() -> void:
 	if _saw_status == null:
 		return
-	var load_count := Workshop.get_saw_load()
-	var cap := Workshop.get_saw_capacity()
-	var per := Workshop.get_saw_parallelism()
-	var ready := Workshop.get_ready_count()
-	if Workshop.is_saw_empty():
+	var load_count: int = World.workshop.get_saw_load()
+	var cap: int = World.workshop.get_saw_capacity()
+	var per: int = World.workshop.get_saw_parallelism()
+	var ready: int = World.workshop.get_ready_count()
+	if World.workshop.is_saw_empty():
 		_saw_status.text = "Saw idle — %d/%d slots  (cuts %d at a time)" % [load_count, cap, per]
 	elif ready >= load_count:
 		_saw_status.text = "%d polished gem(s) ready to collect!  (%d/%d slots)" % [ready, load_count, cap]
 	else:
-		var secs := Workshop.next_ready_seconds()
+		var secs: float = World.workshop.next_ready_seconds()
 		var msg := "Cutting %d gem(s), %d at a time… next in %s" % [load_count - ready, per, FormatUtils.format_duration(secs)]
 		if ready > 0:
 			msg += "  (%d ready)" % ready
 		msg += "  (%d/%d slots)" % [load_count, cap]
 		_saw_status.text = msg
 	if _collect_btn:
-		_collect_btn.disabled = not Workshop.has_ready_gems()
+		_collect_btn.disabled = not World.workshop.has_ready_gems()
 
 
 func _refresh_gem_rows() -> void:
 	if _gem_rows == null:
 		return
-	var space := Workshop.get_saw_space()
+	var space: int = World.workshop.get_saw_space()
 	var idx := 0
 	for gem_type in PlayerData.POLISHABLE_GEMS:
 		if idx >= _gem_rows.get_child_count():
@@ -717,8 +717,8 @@ func _refresh_gem_rows() -> void:
 func _refresh_hourglass() -> void:
 	if _hourglass_label == null:
 		return
-	var remaining := Workshop.get_hourglass_remaining()
-	var limit := Workshop.get_hourglass_limit()
+	var remaining: int = World.workshop.get_hourglass_remaining()
+	var limit: int = World.workshop.get_hourglass_limit()
 	_hourglass_label.text = "Uses left today: %d / %d" % [remaining, limit]
 	if _hourglass_btn:
 		_hourglass_btn.disabled = remaining <= 0
@@ -787,11 +787,11 @@ func _log_error(op: String, msg: String, data: Dictionary = {}, severity: String
 func _on_add_gem(gem_type: String) -> void:
 	var qty := _selected_qty(_saw_qty_dropdown)
 	var priority := _saw_priority_cb != null and _saw_priority_cb.button_pressed
-	var added := Workshop.add_to_saw(gem_type, qty, priority)
+	var added: int = World.workshop.add_to_saw(gem_type, qty, priority)
 	if added <= 0:
-		if Workshop.get_saw_space() <= 0:
-			_status_label.text = "Saw is full (%d slots)." % Workshop.get_saw_capacity()
-			_log_error("add_gem", "Saw is full", {"gem_type": gem_type, "qty": qty, "capacity": Workshop.get_saw_capacity()}, "warn")
+		if World.workshop.get_saw_space() <= 0:
+			_status_label.text = "Saw is full (%d slots)." % World.workshop.get_saw_capacity()
+			_log_error("add_gem", "Saw is full", {"gem_type": gem_type, "qty": qty, "capacity": World.workshop.get_saw_capacity()}, "warn")
 		else:
 			_status_label.text = "No %s to add." % str(gem_type).replace("_", " ").capitalize()
 			_log_error("add_gem", "No gem available to add", {"gem_type": gem_type, "qty": qty}, "warn")
@@ -802,7 +802,7 @@ func _on_add_gem(gem_type: String) -> void:
 
 
 func _on_remove_saw_group(gem_type: String) -> void:
-	var removed := Workshop.remove_saw_group(gem_type)
+	var removed: int = World.workshop.remove_saw_group(gem_type)
 	var name_txt := str(gem_type).replace("_", " ").capitalize()
 	if removed <= 0:
 		_status_label.text = "No %s in the saw." % name_txt
@@ -813,7 +813,7 @@ func _on_remove_saw_group(gem_type: String) -> void:
 
 
 func _on_remove_foundry_group(raw_id: String) -> void:
-	var removed := Workshop.remove_foundry_group(raw_id)
+	var removed: int = World.workshop.remove_foundry_group(raw_id)
 	var name_txt := _raw_display_name(raw_id)
 	if removed <= 0:
 		_status_label.text = "No %s in the foundry." % name_txt
@@ -824,7 +824,7 @@ func _on_remove_foundry_group(raw_id: String) -> void:
 
 
 func _on_collect_pressed() -> void:
-	var collected := Workshop.collect_ready()
+	var collected: Dictionary = World.workshop.collect_ready()
 	if collected.is_empty():
 		_status_label.text = "Nothing ready yet."
 		_log_error("collect_saw", "Nothing ready to collect from saw", {}, "warn")
@@ -839,11 +839,11 @@ func _on_collect_pressed() -> void:
 func _on_add_ore(raw_id: String) -> void:
 	var qty := _selected_qty(_foundry_qty_dropdown)
 	var priority := _foundry_priority_cb != null and _foundry_priority_cb.button_pressed
-	var added := Workshop.add_to_foundry(raw_id, qty, priority)
+	var added: int = World.workshop.add_to_foundry(raw_id, qty, priority)
 	if added <= 0:
-		if Workshop.get_foundry_space() <= 0:
-			_status_label.text = "Foundry is full (%d slots)." % Workshop.get_foundry_capacity()
-			_log_error("add_ore", "Foundry is full", {"raw_id": raw_id, "qty": qty, "capacity": Workshop.get_foundry_capacity()}, "warn")
+		if World.workshop.get_foundry_space() <= 0:
+			_status_label.text = "Foundry is full (%d slots)." % World.workshop.get_foundry_capacity()
+			_log_error("add_ore", "Foundry is full", {"raw_id": raw_id, "qty": qty, "capacity": World.workshop.get_foundry_capacity()}, "warn")
 		else:
 			_status_label.text = "No %s to add." % _raw_display_name(raw_id)
 			_log_error("add_ore", "No ore available to add", {"raw_id": raw_id, "qty": qty}, "warn")
@@ -854,7 +854,7 @@ func _on_add_ore(raw_id: String) -> void:
 
 
 func _on_foundry_collect_pressed() -> void:
-	var collected := Workshop.collect_foundry_ready()
+	var collected: Dictionary = World.workshop.collect_foundry_ready()
 	if collected.is_empty():
 		_status_label.text = "Nothing smelted yet."
 		_log_error("collect_foundry", "Nothing ready to collect from foundry", {}, "warn")
@@ -867,7 +867,7 @@ func _on_foundry_collect_pressed() -> void:
 
 
 func _on_hourglass_pressed() -> void:
-	if not Workshop.use_hourglass():
+	if not World.workshop.use_hourglass():
 		_status_label.text = "No hourglass uses left today."
 		_log_error("use_hourglass", "No hourglass uses left today", {}, "warn")
 		return
@@ -895,29 +895,29 @@ func _on_tick() -> void:
 func _process(delta: float) -> void:
 	if _saw_sprite == null:
 		return
-	if get_node_or_null("/root/Workshop") == null:
+	if get_node_or_null("/root/World") == null:
 		return
-	var still_cutting := Workshop.get_saw_load() - Workshop.get_ready_count() > 0
+	var still_cutting: bool = World.workshop.get_saw_load() - World.workshop.get_ready_count() > 0
 	if still_cutting:
 		_anim_time += delta
-		var frames := Workshop.get_saw_frame_count()
+		var frames: int = World.workshop.get_saw_frame_count()
 		if frames > 0:
 			var frame := int(_anim_time * SAW_ANIM_FPS) % frames
-			_saw_sprite.texture = Workshop.get_saw_frame(frame)
+			_saw_sprite.texture = World.workshop.get_saw_frame(frame)
 	else:
-		_saw_sprite.texture = Workshop.get_saw_frame(0)
+		_saw_sprite.texture = World.workshop.get_saw_frame(0)
 
 	## Foundry animates the same way while ores are actively smelting.
 	if _foundry_sprite != null:
-		var still_smelting := Workshop.get_foundry_load() - Workshop.get_foundry_ready_count() > 0
+		var still_smelting: bool = World.workshop.get_foundry_load() - World.workshop.get_foundry_ready_count() > 0
 		if still_smelting:
 			_foundry_anim_time += delta
-			var f_frames := Workshop.get_foundry_frame_count()
+			var f_frames: int = World.workshop.get_foundry_frame_count()
 			if f_frames > 0:
 				var f_frame := int(_foundry_anim_time * SAW_ANIM_FPS) % f_frames
-				_foundry_sprite.texture = Workshop.get_foundry_frame(f_frame)
+				_foundry_sprite.texture = World.workshop.get_foundry_frame(f_frame)
 		else:
-			_foundry_sprite.texture = Workshop.get_foundry_frame(0)
+			_foundry_sprite.texture = World.workshop.get_foundry_frame(0)
 
 
 func _on_workshop_updated() -> void:
@@ -938,14 +938,14 @@ func _on_saw_autofill_pressed() -> void:
 	if pool.is_empty():
 		_status_label.text = "Tick the gems you want, then tap Fill Even."
 		return
-	if Workshop.get_saw_space() <= 0:
+	if World.workshop.get_saw_space() <= 0:
 		_status_label.text = "The saw is full."
 		return
-	var before := Workshop.get_saw_load()
+	var before: int = World.workshop.get_saw_load()
 	_saw_autofill_active = true
 	_tick_saw_autofill()
 	_saw_autofill_active = false
-	var added := Workshop.get_saw_load() - before
+	var added: int = World.workshop.get_saw_load() - before
 	if added > 0:
 		_status_label.text = "Added %d gem%s to the saw (%s)." % [
 			added, "" if added == 1 else "s", ", ".join(pool)]
@@ -959,14 +959,14 @@ func _on_foundry_autofill_pressed() -> void:
 	if pool.is_empty():
 		_status_label.text = "Tick the ores you want, then tap Fill Even."
 		return
-	if Workshop.get_foundry_space() <= 0:
+	if World.workshop.get_foundry_space() <= 0:
 		_status_label.text = "The foundry is full."
 		return
-	var before := Workshop.get_foundry_load()
+	var before: int = World.workshop.get_foundry_load()
 	_foundry_autofill_active = true
 	_tick_foundry_autofill()
 	_foundry_autofill_active = false
-	var added := Workshop.get_foundry_load() - before
+	var added: int = World.workshop.get_foundry_load() - before
 	if added > 0:
 		_status_label.text = "Added %d to the foundry (%s)." % [added, ", ".join(pool)]
 	else:
@@ -996,14 +996,14 @@ func _tick_saw_autofill() -> void:
 	var owned: Dictionary = {}
 	for gem_type in pool:
 		owned[gem_type] = PlayerData.get_gem_count(gem_type)
-	var plan := _plan_round_robin(pool, owned, Workshop.get_saw_space(), _saw_autofill_idx)
+	var plan := _plan_round_robin(pool, owned, World.workshop.get_saw_space(), _saw_autofill_idx)
 	_saw_autofill_idx = int(plan["next_idx"])
 	var alloc: Dictionary = plan["alloc"]
 	if alloc.is_empty():
 		return
 	_autofill_ticking = true
 	for gem_type in alloc:
-		Workshop.add_to_saw(gem_type, int(alloc[gem_type]), false)
+		World.workshop.add_to_saw(gem_type, int(alloc[gem_type]), false)
 	_autofill_ticking = false
 
 
@@ -1020,15 +1020,15 @@ func _tick_foundry_autofill() -> void:
 		return
 	var owned: Dictionary = {}
 	for raw_id in pool:
-		owned[raw_id] = Workshop._owned_raw(raw_id)
-	var plan := _plan_round_robin(pool, owned, Workshop.get_foundry_space(), _foundry_autofill_idx)
+		owned[raw_id] = World.workshop._owned_raw(raw_id)
+	var plan := _plan_round_robin(pool, owned, World.workshop.get_foundry_space(), _foundry_autofill_idx)
 	_foundry_autofill_idx = int(plan["next_idx"])
 	var alloc: Dictionary = plan["alloc"]
 	if alloc.is_empty():
 		return
 	_autofill_ticking = true
 	for raw_id in alloc:
-		Workshop.add_to_foundry(raw_id, int(alloc[raw_id]), false)
+		World.workshop.add_to_foundry(raw_id, int(alloc[raw_id]), false)
 	_autofill_ticking = false
 
 

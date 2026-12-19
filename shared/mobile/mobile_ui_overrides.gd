@@ -40,6 +40,9 @@ func _ready() -> void:
 	if OS.get_name() == "Android" or OS.get_name() == "iOS":
 		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
 
+	# Disable button hover styles once on the shared theme instead of per-node.
+	_disable_hover_on_theme()
+
 	# Connect to tree changes for scroll container touch settings only
 	get_tree().node_added.connect(_on_node_added_minimal)
 
@@ -227,16 +230,31 @@ func _enforce_min_font_size_on_control(ctrl: Control) -> void:
 		ctrl.add_theme_font_size_override("font_size", min_font_px)
 
 
-## Disable hover style on a button by making hover look like normal.
-func _disable_hover_style(btn: Button) -> void:
-	# Get the normal stylebox (could be override or theme default)
-	var normal_style := btn.get_theme_stylebox("normal")
+## Disable hover style on the shared Button theme once instead of per-button.
+func _disable_hover_on_theme() -> void:
+	var t: Theme = ThemeDB.get_project_theme()
+	if t == null:
+		t = ThemeDB.get_default_theme()
+	if t == null:
+		return
+	var normal_style: StyleBox = t.get_stylebox("normal", "Button")
 	if normal_style != null:
-		btn.add_theme_stylebox_override("hover", normal_style)
+		t.set_stylebox("hover", "Button", normal_style)
+	var normal_color: Color = t.get_color("font_color", "Button")
+	t.set_color("font_hover_color", "Button", normal_color)
 
-	# Also remove hover font color distinction
-	var normal_color := btn.get_theme_color("font_color")
-	btn.add_theme_color_override("font_hover_color", normal_color)
+
+## Disable hover style on a button by making hover look like normal.
+## Skips buttons that inherit the shared theme (already handled by _disable_hover_on_theme).
+func _disable_hover_style(btn: Button) -> void:
+	if btn.has_theme_stylebox_override("normal"):
+		var normal_style := btn.get_theme_stylebox("normal")
+		if normal_style != null:
+			btn.add_theme_stylebox_override("hover", normal_style)
+
+	if btn.has_theme_color_override("font_color"):
+		var normal_color := btn.get_theme_color("font_color")
+		btn.add_theme_color_override("font_hover_color", normal_color)
 
 
 ## Check if a button is a confirmation/action button by its text.

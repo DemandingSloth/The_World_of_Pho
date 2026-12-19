@@ -138,15 +138,15 @@ func _ready() -> void:
 	vbox.add_child(_field)
 
 	var bg_tex: Texture2D = null
-	if ResourceLoader.exists(HorseRacing.TRAINING_BG_PATH):
-		bg_tex = load(HorseRacing.TRAINING_BG_PATH) as Texture2D
+	if ResourceLoader.exists(World.horse_racing.TRAINING_BG_PATH):
+		bg_tex = load(World.horse_racing.TRAINING_BG_PATH) as Texture2D
 	_bg_a = _make_bg(bg_tex)
 	_bg_b = _make_bg(bg_tex)
 	_field.add_child(_bg_a)
 	_field.add_child(_bg_b)
 
-	if ResourceLoader.exists(HorseRacing.HURDLE_PATH):
-		_hurdle_tex = load(HorseRacing.HURDLE_PATH) as Texture2D
+	if ResourceLoader.exists(World.horse_racing.HURDLE_PATH):
+		_hurdle_tex = load(World.horse_racing.HURDLE_PATH) as Texture2D
 
 	_horse = TextureRect.new()
 	_horse.custom_minimum_size = Vector2(HORSE_SIZE, HORSE_SIZE)
@@ -158,7 +158,7 @@ func _ready() -> void:
 	## horizontally. Pivot at the centre keeps the flip in place.
 	_horse.pivot_offset = Vector2(HORSE_SIZE / 2.0, HORSE_SIZE / 2.0)
 	_horse.scale = Vector2(-1, 1)
-	_horse.texture = HorseRacing.breed_run_frame(_breed, 0)
+	_horse.texture = World.horse_racing.breed_run_frame(_breed, 0)
 	_field.add_child(_horse)
 
 	_jump_btn = Button.new()
@@ -263,7 +263,7 @@ func _process(delta: float) -> void:
 	if _on_ground:
 		_run_t += delta * RUN_FPS
 		if _horse != null:
-			_horse.texture = HorseRacing.breed_run_frame(_breed, int(_run_t))
+			_horse.texture = World.horse_racing.breed_run_frame(_breed, int(_run_t))
 
 	## Jump physics.
 	if not _on_ground:

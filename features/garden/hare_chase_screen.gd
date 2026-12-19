@@ -29,7 +29,7 @@ func allows_edge_swipe_back() -> bool:
 
 
 func enter(_params: Dictionary = {}) -> void:
-	if not Garden.has_pending_heist():
+	if not World.garden.has_pending_heist():
 		## Nothing to chase (already resolved) — go straight back to the garden.
 		_get_navigator().navigate_to("garden")
 		return
@@ -174,7 +174,7 @@ func _show_intro() -> void:
 		+ "Draw lines from edge to edge to wall off sections. The side without " \
 		+ "the crate gets closed, so don't trap the hare outside! Herd it into " \
 		+ "the crate through its left or right side to get your crops back."
-	_show_modal("Thief!", text % Garden.heist_summary_text(), [
+	_show_modal("Thief!", text % World.garden.heist_summary_text(), [
 		{"text": "Chase!", "action": _on_chase_pressed},
 		{"text": "Abandon crops", "action": _on_abandon_pressed},
 	])
@@ -192,7 +192,7 @@ func _on_chase_pressed() -> void:
 func _on_abandon_pressed() -> void:
 	if _finished:
 		return
-	var text: String = "You'll lose the stolen crops for good:\n%s" % Garden.heist_summary_text()
+	var text: String = "You'll lose the stolen crops for good:\n%s" % World.garden.heist_summary_text()
 	_show_modal("Abandon crops?", text, [
 		{"text": "Yes, abandon them", "action": _confirm_abandon},
 		{"text": "Keep chasing", "action": _cancel_abandon},
@@ -211,7 +211,7 @@ func _confirm_abandon() -> void:
 	if _finished:
 		return
 	_finished = true
-	Garden.resolve_heist_loss()
+	World.garden.resolve_heist_loss()
 	_close_modal()
 	_get_navigator().navigate_to("garden")
 
@@ -220,12 +220,12 @@ func _on_caught() -> void:
 	if _finished:
 		return
 	_finished = true
-	var returned: Dictionary = Garden.resolve_heist_win()
+	var returned: Dictionary = World.garden.resolve_heist_win()
 	var parts: PackedStringArray = []
 	var keys: Array = returned.keys()
 	keys.sort()
 	for pt in keys:
-		var def: Dictionary = Garden.get_plant_def(int(pt))
+		var def: Dictionary = World.garden.get_plant_def(int(pt))
 		parts.append("%d %s" % [int(returned[pt]), str(def.get("name", "crop"))])
 	_show_modal("Caught the hare!",
 		"Your crops were returned to your inventory:\n%s" % ", ".join(parts), [
@@ -237,8 +237,8 @@ func _on_trapped() -> void:
 	if _finished:
 		return
 	_finished = true
-	var lost: String = Garden.heist_summary_text()
-	Garden.resolve_heist_loss()
+	var lost: String = World.garden.heist_summary_text()
+	World.garden.resolve_heist_loss()
 	_show_modal("The hare is gone",
 		"It got walled off and your crops are lost:\n%s" % lost, [
 			{"text": "Back to garden", "action": _go_to_garden},

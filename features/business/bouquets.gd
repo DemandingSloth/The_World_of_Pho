@@ -165,21 +165,21 @@ static func requirements(code: String) -> Dictionary:
 	return need
 
 static func shop_level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func unlocked() -> bool:
 	return shop_level() >= 1
 
 ## Making bouquets works while the Flower Shop is slotted, or any time once maxed.
 static func can_make_now() -> bool:
-	return unlocked() and BusinessDistrict.is_bonus_active(SHOP_ID)
+	return unlocked() and Business.district.is_bonus_active(SHOP_ID)
 
 ## Uses the flowers + one vase and adds the bouquet. Returns { ok, id } or
 ## { ok=false, message }.
 static func make(vase: int, code: String) -> Dictionary:
 	if not unlocked():
 		return {"ok": false, "message": "Bouquets unlock at Flower Shop Level 1."}
-	if not BusinessDistrict.is_bonus_active(SHOP_ID):
+	if not Business.district.is_bonus_active(SHOP_ID):
 		return {"ok": false, "message": "Put the Flower Shop in a district slot (or max it) to make bouquets."}
 	if vase < 1 or vase > MAX_VASE or vase_count(vase) <= 0:
 		return {"ok": false, "message": "You need a %s. Buy one at the Marketplace." % VASE_NAMES[clampi(vase, 1, MAX_VASE)]}

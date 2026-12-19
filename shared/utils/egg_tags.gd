@@ -53,8 +53,8 @@ static func neighbor_radius() -> int:
 	var r := 0
 	r += Smoothies.egg_tag_neighbor_radius()
 	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null and tree.root.get_node_or_null("DiscordBadges") != null:
-		r += int(tree.root.get_node("DiscordBadges").egg_tag_neighbor_radius())
+	if tree != null and tree.root.get_node_or_null("Social") != null:
+		r += int(Social.discord_badges.egg_tag_neighbor_radius())
 	return maxi(0, r)
 
 

@@ -56,9 +56,9 @@ static func debug_valentine_message(pd: Node) -> void:
 	if pd.get_node_or_null("/root/GameNotification") == null:
 		return
 	var msg: String = "You are exactly where you belong, moving through life with a grace all your own."
-	if pd.get_node_or_null("/root/BusinessDistrict") != null \
-			and not BusinessDistrict.VALENTINE_MESSAGES.is_empty():
-		var pool: Array = BusinessDistrict.VALENTINE_MESSAGES
+	if pd.get_node_or_null("/root/Business") != null \
+			and not Business.district.VALENTINE_MESSAGES.is_empty():
+		var pool: Array = Business.district.VALENTINE_MESSAGES
 		msg = str(pool[randi() % pool.size()])
 	GameNotification.show_message("💚 The Valentine's Valor", msg)
 

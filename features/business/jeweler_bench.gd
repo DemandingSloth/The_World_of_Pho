@@ -35,13 +35,13 @@ const UNLOCK_LEVEL := {
 ## ── Level perks ─────────────────────────────────────────────────
 
 static func level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func unlocked() -> bool:
 	return level() >= 1
 
 static func can_start_now() -> bool:
-	return unlocked() and BusinessDistrict.is_bonus_active(SHOP_ID)
+	return unlocked() and Business.district.is_bonus_active(SHOP_ID)
 
 static func slots(lvl: int = -1) -> int:
 	if lvl < 0: lvl = level()
@@ -153,7 +153,7 @@ static func ready_total() -> int:
 static func start_job(id: String, qty: int) -> Dictionary:
 	if not unlocked():
 		return {"ok": false, "message": "The Jeweler's Bench opens at Jewelers Level 1."}
-	if not BusinessDistrict.is_bonus_active(SHOP_ID):
+	if not Business.district.is_bonus_active(SHOP_ID):
 		return {"ok": false, "message": "Put the Jewelers in a district slot (or max it) to start crafting."}
 	if def(id).is_empty():
 		return {"ok": false, "message": "Pick a piece."}

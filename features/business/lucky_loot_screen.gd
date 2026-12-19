@@ -34,23 +34,23 @@ func enter(_params: Dictionary = {}) -> void:
 	## _rebuild() shows it if unlocked, otherwise the first unlocked machine.
 	_current = str(_params.get("machine", ""))
 	_build_ui()
-	LuckyLoot.tokens_changed.connect(_on_tokens_changed)
-	LuckyLoot.admin_changed.connect(_on_admin_changed)
-	BusinessDistrict.business_updated.connect(_on_business_updated)
+	Business.lucky_loot.tokens_changed.connect(_on_tokens_changed)
+	Business.lucky_loot.admin_changed.connect(_on_admin_changed)
+	Business.district.business_updated.connect(_on_business_updated)
 	_rebuild()
 	## Refresh server state (balance, any unclaimed wins, admin flag).
-	LuckyLoot.sync_tokens()
-	LuckyLoot.claim_pending()
-	LuckyLoot.refresh_admin()
+	Business.lucky_loot.sync_tokens()
+	Business.lucky_loot.claim_pending()
+	Business.lucky_loot.refresh_admin()
 
 
 func exit() -> void:
-	if LuckyLoot.tokens_changed.is_connected(_on_tokens_changed):
-		LuckyLoot.tokens_changed.disconnect(_on_tokens_changed)
-	if LuckyLoot.admin_changed.is_connected(_on_admin_changed):
-		LuckyLoot.admin_changed.disconnect(_on_admin_changed)
-	if BusinessDistrict.business_updated.is_connected(_on_business_updated):
-		BusinessDistrict.business_updated.disconnect(_on_business_updated)
+	if Business.lucky_loot.tokens_changed.is_connected(_on_tokens_changed):
+		Business.lucky_loot.tokens_changed.disconnect(_on_tokens_changed)
+	if Business.lucky_loot.admin_changed.is_connected(_on_admin_changed):
+		Business.lucky_loot.admin_changed.disconnect(_on_admin_changed)
+	if Business.district.business_updated.is_connected(_on_business_updated):
+		Business.district.business_updated.disconnect(_on_business_updated)
 	for child in get_children():
 		child.queue_free()
 
@@ -96,7 +96,7 @@ func _build_ui() -> void:
 	_admin_btn.text = "🔧"
 	_admin_btn.tooltip_text = "Prize Manager"
 	_admin_btn.custom_minimum_size = Vector2(44, 44)
-	_admin_btn.visible = LuckyLoot.is_admin
+	_admin_btn.visible = Business.lucky_loot.is_admin
 	_admin_btn.pressed.connect(_open_admin)
 	top.add_child(_admin_btn)
 	_content.add_child(top)
@@ -146,11 +146,11 @@ func _build_ui() -> void:
 
 func _rebuild() -> void:
 	_refresh_tokens()
-	var lvl := BusinessDistrict.get_level("lucky")
-	var usable := BusinessDistrict.lucky_machines_usable()
+	var lvl: int = Business.district.get_level("lucky")
+	var usable: bool = Business.district.lucky_machines_usable()
 	if lvl < 1:
 		_info_lbl.text = "Deposit polished emeralds into Lucky's Lucky Loot to reach Level 1 and unlock your first prize machine."
-	elif not BusinessDistrict.is_bonus_active("lucky"):
+	elif not Business.district.is_bonus_active("lucky"):
 		_info_lbl.text = "Your machines stay unlocked. Put Lucky's Lucky Loot back in a district slot (or max it) to keep earning Play Tokens."
 	elif not usable:
 		_info_lbl.text = "Choose your first prize machine below."
@@ -162,13 +162,13 @@ func _rebuild() -> void:
 	## Machine tabs.
 	for c in _tabs.get_children():
 		c.queue_free()
-	var unlocked := BusinessDistrict.lucky_unlocked_features()
+	var unlocked: Array[String] = Business.district.lucky_unlocked_features()
 	if unlocked.is_empty():
 		_show_machine("")
 		return
 	for f in unlocked:
 		var b := Button.new()
-		b.text = "%s %s" % [LuckyLoot.MACHINE_ICONS[f], LuckyLoot.MACHINE_NAMES[f]]
+		b.text = "%s %s" % [Business.lucky_loot.MACHINE_ICONS[f], Business.lucky_loot.MACHINE_NAMES[f]]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 40)
 		b.add_theme_font_size_override("font_size", 11)
@@ -186,7 +186,7 @@ func _rebuild() -> void:
 func _rebuild_picks() -> void:
 	for c in _pick_box.get_children():
 		c.queue_free()
-	if not BusinessDistrict.can_pick_lucky_feature():
+	if not Business.district.can_pick_lucky_feature():
 		return
 	var hdr := Label.new()
 	hdr.text = "🎁 Choose a prize machine (this choice is permanent):"
@@ -195,11 +195,11 @@ func _rebuild_picks() -> void:
 	hdr.add_theme_font_size_override("font_size", 12)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 	_pick_box.add_child(hdr)
-	for f in BusinessDistrict.LUCKY_FEATURES:
-		if BusinessDistrict.has_lucky_feature(f):
+	for f in Business.district.LUCKY_FEATURES:
+		if Business.district.has_lucky_feature(f):
 			continue
 		var b := Button.new()
-		b.text = "%s %s" % [LuckyLoot.MACHINE_ICONS[f], LuckyLoot.MACHINE_NAMES[f]]
+		b.text = "%s %s" % [Business.lucky_loot.MACHINE_ICONS[f], Business.lucky_loot.MACHINE_NAMES[f]]
 		b.custom_minimum_size = Vector2(0, 42)
 		b.pressed.connect(func(): _confirm_pick(f))
 		_pick_box.add_child(b)
@@ -207,13 +207,13 @@ func _rebuild_picks() -> void:
 
 func _confirm_pick(feature: String) -> void:
 	var dlg := ConfirmationDialog.new()
-	dlg.title = "Choose %s?" % LuckyLoot.MACHINE_NAMES[feature]
+	dlg.title = "Choose %s?" % Business.lucky_loot.MACHINE_NAMES[feature]
 	dlg.dialog_text = "Unlock the %s? Picks are permanent — you get another at Level 5, and the last one unlocks at Level 10." \
-		% LuckyLoot.MACHINE_NAMES[feature]
+		% Business.lucky_loot.MACHINE_NAMES[feature]
 	dlg.dialog_autowrap = true
 	dlg.min_size = Vector2i(300, 0)
 	dlg.confirmed.connect(func():
-		if BusinessDistrict.pick_lucky_feature(feature):
+		if Business.district.pick_lucky_feature(feature):
 			_current = feature
 		dlg.queue_free())
 	dlg.canceled.connect(func(): dlg.queue_free())
@@ -228,7 +228,7 @@ func _show_machine(feature: String) -> void:
 	for child in _tabs.get_children():
 		var tab := child as Button
 		if tab != null:
-			tab.button_pressed = tab.text.ends_with(str(LuckyLoot.MACHINE_NAMES.get(feature, "")))
+			tab.button_pressed = tab.text.ends_with(str(Business.lucky_loot.MACHINE_NAMES.get(feature, "")))
 	_status.text = ""
 	if feature == "":
 		return
@@ -249,9 +249,9 @@ func _show_machine(feature: String) -> void:
 
 
 func _refresh_tokens() -> void:
-	var rate := LuckyLoot.tokens_per_day()
+	var rate: int = Business.lucky_loot.tokens_per_day()
 	_tokens_lbl.text = "🎟 Play Tokens: %s   (+%d / day)" % [
-		PlayerData.format_number(LuckyLoot.token_balance), rate]
+		PlayerData.format_number(Business.lucky_loot.token_balance), rate]
 
 
 func _set_status(text: String, color: Color) -> void:
@@ -277,7 +277,7 @@ func _on_business_updated() -> void:
 ## ── Admin ────────────────────────────────────────────────────────
 
 func _open_admin() -> void:
-	if not LuckyLoot.is_admin:
+	if not Business.lucky_loot.is_admin:
 		return
 	## Own CanvasLayer so the panel draws above everything (incl. the top bar)
 	## and fills the whole viewport, independent of this screen's layout.
@@ -291,6 +291,6 @@ func _open_admin() -> void:
 	panel.closed.connect(func():
 		## Pick up any prize changes in the open machine.
 		if _current != "":
-			LuckyLoot.refresh_prizes(_current)
+			Business.lucky_loot.refresh_prizes(_current)
 		layer.queue_free())
 	layer.add_child(panel)

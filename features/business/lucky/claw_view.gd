@@ -29,14 +29,14 @@ func _ready() -> void:
 	_drop_btn.pressed.connect(_on_drop)
 	add_child(_drop_btn)
 
-	LuckyLoot.prizes_changed.connect(_on_prizes_changed)
-	LuckyLoot.refresh_prizes("claw")
+	Business.lucky_loot.prizes_changed.connect(_on_prizes_changed)
+	Business.lucky_loot.refresh_prizes("claw")
 	_refresh()
 
 
 func _exit_tree() -> void:
-	if LuckyLoot.prizes_changed.is_connected(_on_prizes_changed):
-		LuckyLoot.prizes_changed.disconnect(_on_prizes_changed)
+	if Business.lucky_loot.prizes_changed.is_connected(_on_prizes_changed):
+		Business.lucky_loot.prizes_changed.disconnect(_on_prizes_changed)
 
 
 func _on_prizes_changed(machine: String) -> void:
@@ -45,7 +45,7 @@ func _on_prizes_changed(machine: String) -> void:
 
 
 func _refresh() -> void:
-	var stocked := LuckyLoot.stocked_prizes("claw")
+	var stocked: Array = Business.lucky_loot.stocked_prizes("claw")
 	_canvas.set_prizes(stocked)
 	if not _busy:
 		_drop_btn.disabled = stocked.is_empty()
@@ -65,13 +65,13 @@ func _on_drop() -> void:
 	if not is_inside_tree():
 		return
 	var hit := not target.is_empty()
-	var res: Dictionary = await LuckyLoot.play("claw", str(target.get("id", "")), hit)
+	var res: Dictionary = await Business.lucky_loot.play("claw", str(target.get("id", "")), hit)
 	if not is_inside_tree():
 		return
 	var won: bool = bool(res.get("ok", false)) and bool(res.get("won", false))
 	## High score: consecutive claw wins (only plays that actually went through).
 	if bool(res.get("ok", false)):
-		Profiles.streak_result("claw_streak", won)
+		Social.profiles.streak_result("claw_streak", won)
 	await _canvas.lift(won)
 	if not is_inside_tree():
 		return
@@ -79,7 +79,7 @@ func _on_drop() -> void:
 	if not res.get("ok", false):
 		status.emit(str(res.get("message", "Something went wrong.")), Color(0.95, 0.45, 0.35))
 	elif won:
-		status.emit("🎉 You grabbed %s!" % LuckyLoot.prize_label(str(res["item_key"]), int(res["qty"])),
+		status.emit("🎉 You grabbed %s!" % Business.lucky_loot.prize_label(str(res["item_key"]), int(res["qty"])),
 			Color(0.5, 1.0, 0.5))
 	elif hit:
 		status.emit("It slipped! Try again.", Color(0.9, 0.8, 0.5))
@@ -124,7 +124,7 @@ class _ClawCanvas extends Control:
 			ic.queue_free()
 		_icons.clear()
 		for p in _prizes:
-			var ic := _make_icon(LuckyLoot.item_texture(str(p.get("item_key", ""))))
+			var ic := _make_icon(Business.lucky_loot.item_texture(str(p.get("item_key", ""))))
 			add_child(ic)
 			_icons.append(ic)
 		if _held_icon == null:
@@ -157,7 +157,7 @@ class _ClawCanvas extends Control:
 		if _held_icon != null:
 			_held_icon.visible = not _held.is_empty()
 			if _held_icon.visible:
-				_held_icon.texture = LuckyLoot.item_texture(str(_held.get("item_key", "")))
+				_held_icon.texture = Business.lucky_loot.item_texture(str(_held.get("item_key", "")))
 				var head := Vector2(_claw_x(), RAIL_Y + 8 + _cable)
 				_held_icon.position = head + Vector2(-ITEM_SIZE / 2.0, 30.0 - ITEM_SIZE / 2.0)
 

@@ -9,11 +9,12 @@ func _process(_delta: float) -> bool:
 
 	print("=== Running Guild Garden Optimistic Planting Test ===")
 
-	var garden = root.get_node_or_null("Garden")
-	var guild_garden = root.get_node_or_null("GuildGarden")
+	var garden = (World.garden if root.get_node_or_null("World") != null else null)
+	var guilds: Node = root.get_node_or_null("Guilds")
+	var guild_garden: Node = guilds.garden if guilds != null else null
 
 	if garden == null or guild_garden == null:
-		printerr("[FAIL] Autoload Garden or GuildGarden not found!")
+		printerr("[FAIL] Autoload Garden or Guilds.garden not found!")
 		quit(1)
 		return true
 

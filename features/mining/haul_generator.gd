@@ -109,7 +109,7 @@ static func _effective_gem_luck() -> int:
 	if root == null:
 		return 1
 	var luck := 1
-	var jb = root.get_node_or_null("JewelryBonus")
+	var jb = root.get_node_or_null("Business").jewelry_bonus if root.get_node_or_null("Business") != null else null
 	if jb != null:
 		luck = int(jb.gem_roll_luck())
 	## Citrus Melon Lemonade recipe boost ("Eagle Eye"): biases the pick toward

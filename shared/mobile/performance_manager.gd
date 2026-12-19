@@ -23,6 +23,7 @@ const MEMORY_CHECK_INTERVAL_SEC := 5.0
 
 var _current_target_fps: int = TARGET_FPS_NORMAL
 var _is_background: bool = false
+var _boot_grace_active: bool = true
 var _battery_check_timer: Timer
 var _memory_check_timer: Timer
 var _scene_transition_timer: Timer
@@ -30,9 +31,12 @@ var _is_transitioning: bool = false
 
 
 func _ready() -> void:
-	# Set initial target FPS
-	Engine.max_fps = TARGET_FPS_NORMAL
+	# Keep frame rate uncapped during initial boot so async coroutine/frame
+	# polling completes immediately without 33ms/frame throttling, then cap
+	# to TARGET_FPS_NORMAL right after startup settles.
+	Engine.max_fps = 0
 	_current_target_fps = TARGET_FPS_NORMAL
+	get_tree().create_timer(1.5).timeout.connect(_end_boot_grace)
 
 	# Disable 3D physics processing since we are 2D only (Req 6.3)
 	PhysicsServer3D.set_active(false)
@@ -61,8 +65,15 @@ func _ready() -> void:
 	# Connect to scene tree changed signal to monitor transitions
 	get_tree().tree_changed.connect(_on_tree_changed)
 
-	# Run initial battery check
-	_check_battery_level()
+	# Run initial battery check asynchronously after boot settles so Android
+	# never spawns a blocking `sh -c cat /sys/class/...` subprocess during splash.
+	get_tree().create_timer(2.0).timeout.connect(_check_battery_level)
+
+
+func _end_boot_grace() -> void:
+	_boot_grace_active = false
+	if not _is_background:
+		Engine.max_fps = _current_target_fps
 
 
 func _notification(what: int) -> void:
@@ -78,7 +89,7 @@ func _notification(what: int) -> void:
 func _process(_delta: float) -> void:
 	# Minimal per-frame work. The heavy checks (battery, memory) are on timers.
 	# This ensures Engine.max_fps stays consistent with our target when not in background.
-	if not _is_background and Engine.max_fps != _current_target_fps:
+	if not _is_background and not _boot_grace_active and Engine.max_fps != _current_target_fps:
 		Engine.max_fps = _current_target_fps
 
 
@@ -117,8 +128,8 @@ func _check_battery_level() -> void:
 	else:
 		_current_target_fps = TARGET_FPS_NORMAL
 
-	# Apply immediately if in foreground
-	if not _is_background:
+	# Apply immediately if in foreground (after boot grace ends)
+	if not _is_background and not _boot_grace_active:
 		Engine.max_fps = _current_target_fps
 
 

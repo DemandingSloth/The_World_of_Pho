@@ -19,13 +19,13 @@ func _process(_delta: float) -> bool:
 	_done = true
 
 	print("\n========================================")
-	print(" MoneyGun Data Layer Unit Tests")
+	print(" Business.money_gun Data Layer Unit Tests")
 	print("========================================\n")
 
-	var mg = root.get_node_or_null("MoneyGun")
+	var mg = root.get_node_or_null("Business").money_gun if root.get_node_or_null("Business") != null else null
 	var pd = root.get_node_or_null("PlayerData")
 	if mg == null or pd == null:
-		printerr("[FAIL] MoneyGun or PlayerData autoload not found!")
+		printerr("[FAIL] Business.money_gun or PlayerData autoload not found!")
 		quit(1)
 		return true
 

@@ -51,10 +51,11 @@ func _process(_delta: float) -> bool:
 	print(" Guild Production Client Tests")
 	print("========================================\n")
 
-	var gp = root.get_node_or_null("GuildProduction")
+	var guilds: Node = root.get_node_or_null("Guilds")
+	var gp: Node = guilds.production if guilds != null else null
 	var pd = root.get_node_or_null("PlayerData")
 	if gp == null or pd == null:
-		printerr("[FAIL] GuildProduction or PlayerData autoload not found!")
+		printerr("[FAIL] Guilds.production or PlayerData autoload not found!")
 		quit(1)
 		return true
 

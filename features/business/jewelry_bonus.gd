@@ -99,8 +99,8 @@ func _on_loving_tick() -> void:
 ## source of warm messages), with a small built-in fallback.
 func _random_loving_message() -> String:
 	var pool: Array = []
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		pool = BusinessDistrict.VALENTINE_MESSAGES
+	if get_node_or_null("/root/Business") != null:
+		pool = Business.district.VALENTINE_MESSAGES
 	if pool.is_empty():
 		pool = [
 			"You're doing better than you think. Keep going.",

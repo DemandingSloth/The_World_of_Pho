@@ -16,6 +16,7 @@ extends Node
 ## Results are plain Dictionaries: { ok: bool, status: int, data: Variant, error: String }
 
 const REQUEST_TIMEOUT := 15.0  ## seconds per request
+const MAX_CONCURRENT_REQUESTS := 4
 
 ## Emitted after any request completes, reflecting reachability. UI can gate the
 ## online tab on this. true = last request reached the server; false = offline.
@@ -25,11 +26,23 @@ var _url: String = ""
 var _anon_key: String = ""
 var _http: HTTPRequest = null
 
-## Serial queue: only one in-flight request at a time (Supabase calls are cheap
-## and this keeps ordering + error handling simple). Each entry is a Dictionary
-## describing the request plus a resume Callable.
+## Worker pool so slow RPCs (e.g. guild summary) don't block fast startup calls
+## (server clock, account sync, trades). Slot 0 aliases `_http` / `_active` for
+## backwards-compatible test harnesses.
+var _http_pool: Array[HTTPRequest] = []
+var _slot_entries: Array[Dictionary] = []
+var _slot_busy: Array[bool] = []
+var _web_req_seq: int = 0
+
 var _queue: Array = []
-var _busy := false
+var _busy: bool:
+	get:
+		return not _slot_busy.is_empty() and _slot_busy[0]
+var _active: Dictionary:
+	get:
+		if not _slot_entries.is_empty():
+			return _slot_entries[0]
+		return {}
 
 ## Cached reachability from the most recent completed request. null = unknown yet.
 var _online: Variant = null
@@ -37,12 +50,18 @@ var _online: Variant = null
 
 func _ready() -> void:
 	_load_config()
-	_http = HTTPRequest.new()
-	_http.timeout = REQUEST_TIMEOUT
-	if OS.get_name() == "Web":
-		_http.accept_gzip = false
-	_http.request_completed.connect(_on_request_completed)
-	add_child(_http)
+	var pool_size := 1 if OS.get_name() == "Web" else MAX_CONCURRENT_REQUESTS
+	for i in range(pool_size):
+		var http := HTTPRequest.new()
+		http.timeout = REQUEST_TIMEOUT
+		if OS.get_name() == "Web":
+			http.accept_gzip = false
+		http.request_completed.connect(_on_slot_request_completed.bind(i))
+		add_child(http)
+		_http_pool.append(http)
+		_slot_entries.append({})
+		_slot_busy.append(false)
+	_http = _http_pool[0]
 
 
 ## ── Config ──────────────────────────────────────────────────────
@@ -139,49 +158,62 @@ func call_rpc(subsystem: String, fn: String, body: Variant = null) -> Dictionary
 
 ## ── Internal request pump ───────────────────────────────────────
 
-var _active: Dictionary = {}
+func _find_free_slot() -> int:
+	for i in range(_slot_busy.size()):
+		if not _slot_busy[i]:
+			return i
+	return -1
+
 
 func _pump() -> void:
-	if _busy or _queue.is_empty():
-		return
-	_busy = true
-	_active = _queue.pop_front()
+	while not _queue.is_empty():
+		var slot := _find_free_slot()
+		if slot < 0:
+			return
+		var entry: Dictionary = _queue.pop_front()
+		_slot_busy[slot] = true
+		_slot_entries[slot] = entry
 
-	var headers := PackedStringArray([
-		"apikey: %s" % _anon_key,
-		"Authorization: Bearer %s" % _anon_key,
-		"Content-Type: application/json",
-		"Accept: application/json",
-	])
-	for h in _active.get("extra_headers", []):
-		headers.append(str(h))
+		var headers := PackedStringArray([
+			"apikey: %s" % _anon_key,
+			"Authorization: Bearer %s" % _anon_key,
+			"Content-Type: application/json",
+			"Accept: application/json",
+		])
+		for h in entry.get("extra_headers", []):
+			headers.append(str(h))
 
-	var method_enum := _method_enum(str(_active["method"]))
-	var body_str := ""
-	if _active.get("body") != null:
-		body_str = JSON.stringify(_active["body"])
+		var method_enum := _method_enum(str(entry["method"]))
+		var body_str := ""
+		if entry.get("body") != null:
+			body_str = JSON.stringify(entry["body"])
 
-	var full_url: String = _url + str(_active["path"])
-	if OS.get_name() == "Web":
-		_web_fetch(full_url, str(_active["method"]), headers, body_str)
-		return
+		var full_url: String = _url + str(entry["path"])
+		if OS.get_name() == "Web":
+			_web_fetch(slot, full_url, str(entry["method"]), headers, body_str)
+			continue
 
-	var err := _http.request(full_url, headers, method_enum, body_str)
-	if err != OK:
-		## Couldn't even start the request (bad URL, busy, etc.).
-		_finish_active({
-			"ok": false, "status": 0, "data": null,
-			"error": "Request could not be started (err %d)." % err,
-		}, false)
+		var err := _http_pool[slot].request(full_url, headers, method_enum, body_str)
+		if err != OK:
+			## Couldn't even start the request (bad URL, busy, etc.).
+			_finish_slot(slot, {
+				"ok": false, "status": 0, "data": null,
+				"error": "Request could not be started (err %d)." % err,
+			}, false)
 
 
-func _on_request_completed(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if _active.is_empty():
+## Backwards-compatible entry point (resolves slot 0).
+func _on_request_completed(result: int, status: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	_on_slot_request_completed(result, status, headers, body, 0)
+
+
+func _on_slot_request_completed(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray, slot: int) -> void:
+	if slot < 0 or slot >= _slot_entries.size() or _slot_entries[slot].is_empty():
 		return
 
 	## Transport-level failure (no connection, timeout, DNS, etc.).
 	if result != HTTPRequest.RESULT_SUCCESS:
-		_finish_active({
+		_finish_slot(slot, {
 			"ok": false, "status": 0, "data": null,
 			"error": "Network error (result %d). Check your connection." % result,
 		}, false)
@@ -196,7 +228,7 @@ func _on_request_completed(result: int, status: int, _headers: PackedStringArray
 			parsed = json.data
 		else:
 			## Reached the server but got non-JSON — still "online".
-			_finish_active({
+			_finish_slot(slot, {
 				"ok": false, "status": status, "data": text,
 				"error": "Server returned invalid JSON (status %d)." % status,
 			}, true)
@@ -211,7 +243,7 @@ func _on_request_completed(result: int, status: int, _headers: PackedStringArray
 		else:
 			error_msg = "Request failed (status %d)." % status
 
-	_finish_active({
+	_finish_slot(slot, {
 		"ok": ok, "status": status, "data": parsed, "error": error_msg,
 	}, true)
 
@@ -219,7 +251,7 @@ func _on_request_completed(result: int, status: int, _headers: PackedStringArray
 ## Browser fetch() path for Web exports: avoids Godot's HTTPRequest/StreamPeerGZIP
 ## double-decompression bug (RESULT_BODY_DECOMPRESS_FAILED / result 8) when
 ## the browser automatically decompresses gzip/br responses.
-func _web_fetch(full_url: String, method: String, headers: PackedStringArray, body_str: String) -> void:
+func _web_fetch(slot: int, full_url: String, method: String, headers: PackedStringArray, body_str: String) -> void:
 	var header_dict := {}
 	for h in headers:
 		var idx := h.find(":")
@@ -233,10 +265,12 @@ func _web_fetch(full_url: String, method: String, headers: PackedStringArray, bo
 	if body_str != "" and opts["method"] != "GET" and opts["method"] != "HEAD":
 		opts["body"] = body_str
 
+	_web_req_seq += 1
+	var res_var := "__godot_sb_res_%d" % _web_req_seq
 	var timeout_ms := int(REQUEST_TIMEOUT * 1000.0)
 	var js := """
 	(function() {
-		window.__godot_sb_res = null;
+		window.%s = null;
 		const ctrl = new AbortController();
 		const timer = setTimeout(() => ctrl.abort(), %d);
 		const opts = %s;
@@ -245,28 +279,28 @@ func _web_fetch(full_url: String, method: String, headers: PackedStringArray, bo
 			.then(async (r) => {
 				clearTimeout(timer);
 				const txt = await r.text();
-				window.__godot_sb_res = JSON.stringify({ done: true, transport_ok: true, status: r.status, text: txt });
+				window.%s = JSON.stringify({ done: true, transport_ok: true, status: r.status, text: txt });
 			})
 			.catch((e) => {
 				clearTimeout(timer);
-				window.__godot_sb_res = JSON.stringify({ done: true, transport_ok: false, status: 0, text: String(e) });
+				window.%s = JSON.stringify({ done: true, transport_ok: false, status: 0, text: String(e) });
 			});
 	})();
-	""" % [timeout_ms, JSON.stringify(opts), JSON.stringify(full_url)]
+	""" % [res_var, timeout_ms, JSON.stringify(opts), JSON.stringify(full_url), res_var, res_var]
 
 	JavaScriptBridge.eval(js, true)
 
 	while true:
 		await get_tree().process_frame
-		if _active.is_empty():
+		if slot < 0 or slot >= _slot_entries.size() or _slot_entries[slot].is_empty():
 			return
-		var raw: Variant = JavaScriptBridge.eval("window.__godot_sb_res", true)
+		var raw: Variant = JavaScriptBridge.eval("window.%s" % res_var, true)
 		if raw is String and raw != "":
-			JavaScriptBridge.eval("window.__godot_sb_res = null;", true)
+			JavaScriptBridge.eval("delete window.%s;" % res_var, true)
 			var res: Variant = JSON.parse_string(raw)
 			if not (res is Dictionary) or not bool(res.get("transport_ok", false)):
 				var err_txt := str(res.get("text", "fetch failed")) if res is Dictionary else "fetch failed"
-				_finish_active({
+				_finish_slot(slot, {
 					"ok": false, "status": 0, "data": null,
 					"error": "Network error (%s). Check your connection." % err_txt,
 				}, false)
@@ -274,17 +308,18 @@ func _web_fetch(full_url: String, method: String, headers: PackedStringArray, bo
 
 			var status := int(res.get("status", 0))
 			var text := str(res.get("text", ""))
-			_on_request_completed(HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(), text.to_utf8_buffer())
+			_on_slot_request_completed(HTTPRequest.RESULT_SUCCESS, status, PackedStringArray(), text.to_utf8_buffer(), slot)
 			return
 
 
-## Completes the active request: stores its result, updates online status, frees
-## the pump, and starts the next queued request. `reached_server` updates the
-## online/offline signal.
-func _finish_active(result: Dictionary, reached_server: bool) -> void:
-	var entry := _active
-	_active = {}
-	_busy = false
+## Completes the active request in `slot`: stores its result, updates online status,
+## frees the worker slot, and starts any queued requests.
+func _finish_slot(slot: int, result: Dictionary, reached_server: bool) -> void:
+	var entry: Dictionary = _slot_entries[slot]
+	_slot_entries[slot] = {}
+	_slot_busy[slot] = false
+	if _http_pool[slot].get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_http_pool[slot].cancel_request()
 
 	if not entry.is_empty():
 		entry["result"] = result

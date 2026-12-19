@@ -1,3 +1,4 @@
+class_name GuildProductionData
 extends Node
 ## Autoload: GuildProduction
 ## Client-side cache + RPC wrappers for the Guild Production Facility
@@ -151,8 +152,8 @@ func enqueue(guild_id: String, recipe_id: String, qty: int = 1) -> Dictionary:
 	})
 	if res.get("ok", false):
 		await refresh(guild_id)
-		if get_node_or_null("/root/GuildStockpile") != null:
-			await GuildStockpile.refresh(guild_id)
+		if get_node_or_null("/root/Guilds") != null:
+			await Guilds.stockpile.refresh(guild_id)
 	return _friendly(res)
 
 
@@ -189,9 +190,9 @@ func rush(guild_id: String, queue_id: String, benjamins: int) -> Dictionary:
 		## Reflect the authoritative Benjamin balance locally if MoneyGun exposes
 		## it, then refresh the queue to pull the new finish_at.
 		var data = res.get("data", {})
-		if data is Dictionary and data.has("balance") and get_node_or_null("/root/MoneyGun") != null:
-			MoneyGun.balance = int(data.get("balance", MoneyGun.balance))
-			MoneyGun.money_gun_changed.emit()
+		if data is Dictionary and data.has("balance") and get_node_or_null("/root/Business") != null:
+			Business.money_gun.balance = int(data.get("balance", Business.money_gun.balance))
+			Business.money_gun.money_gun_changed.emit()
 		await refresh(guild_id)
 	return _friendly(res)
 

@@ -480,8 +480,8 @@ func _dig_column(row: int, col: int, _unused: int = 1, gem_chance: float = GEM_D
 		## here — the layers beneath are left untouched for a future dig.
 		## The Black Pearl shop (Business District) raises the find chance.
 		var find_chance := gem_chance
-		if get_node_or_null("/root/BusinessDistrict") != null:
-			find_chance = minf(gem_chance * BusinessDistrict.mine_find_multiplier(), 1.0)
+		if get_node_or_null("/root/Business") != null:
+			find_chance = minf(gem_chance * Business.district.mine_find_multiplier(), 1.0)
 		## Spiced Plum Jam recipe boost ("Deep Prospector"): +value rare-find
 		## chance while active (e.g. 0.15 = +15% relative).
 		if get_node_or_null("/root/PlayerData") != null and PlayerData.boost_active("deep_prospector"):
@@ -600,8 +600,8 @@ func _roll_gem_for_layer(layer: int) -> String:
 	## Equipped ruby "rarer_gems" jewelry biases the pick toward rarer gems via
 	## the Luck autoload. Null-safe: without it, falls back to the plain weights.
 	var idx := -1
-	if get_node_or_null("/root/Luck") != null and get_node_or_null("/root/JewelryBonus") != null:
-		idx = Luck.biased_pick(weights, values, JewelryBonus.gem_roll_luck())
+	if get_node_or_null("/root/Luck") != null and get_node_or_null("/root/Business") != null:
+		idx = Luck.biased_pick(weights, values, Business.jewelry_bonus.gem_roll_luck())
 	else:
 		idx = _plain_weighted_pick(weights)
 	if idx < 0 or idx >= pickable:

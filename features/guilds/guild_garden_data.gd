@@ -1,3 +1,4 @@
+class_name GuildGardenData
 extends Node
 ## Autoload: GuildGarden
 ## Client-side cache for the community guild garden.
@@ -202,12 +203,12 @@ func plant_optimistic(row: int, col: int, plant_type: int) -> bool:
     var pos := Vector2i(row, col)
     if is_occupied(row, col) or is_cell_pending(row, col):
         return false
-    if Garden.get_seed_count(plant_type) <= 0:
+    if World.garden.get_seed_count(plant_type) <= 0:
         return false
 
     ## Deduct seed locally
-    Garden.seeds[plant_type] = Garden.seeds.get(plant_type, 0) - 1
-    Garden.save_data()
+    World.garden.seeds[plant_type] = World.garden.seeds.get(plant_type, 0) - 1
+    World.garden.save_data()
 
     ## Store in grid immediately
     grid[pos] = {
@@ -229,8 +230,8 @@ func commit_plant(guild_id: String, row: int, col: int, plant_type: int) -> Dict
     if guild_id.is_empty():
         _pending_cells.erase(pos)
         grid.erase(pos)
-        Garden.seeds[plant_type] = Garden.seeds.get(plant_type, 0) + 1
-        Garden.save_data()
+        World.garden.seeds[plant_type] = World.garden.seeds.get(plant_type, 0) + 1
+        World.garden.save_data()
         return {"ok": false, "error": "no_guild", "message": "No guild specified."}
 
     var res := await _rpc("plant_guild_garden", {
@@ -248,8 +249,8 @@ func commit_plant(guild_id: String, row: int, col: int, plant_type: int) -> Dict
     else:
         ## Rollback on error
         grid.erase(pos)
-        Garden.seeds[plant_type] = Garden.seeds.get(plant_type, 0) + 1
-        Garden.save_data()
+        World.garden.seeds[plant_type] = World.garden.seeds.get(plant_type, 0) + 1
+        World.garden.save_data()
         return _friendly(res)
 
 
@@ -262,7 +263,7 @@ func plant(guild_id: String, row: int, col: int, plant_type: int) -> Dictionary:
         return {"ok": false, "error": "cell_occupied", "message": "That plot is already planted."}
     if is_cell_pending(row, col):
         return {"ok": false, "error": "cell_busy", "message": "Plot is currently busy."}
-    if Garden.get_seed_count(plant_type) <= 0:
+    if World.garden.get_seed_count(plant_type) <= 0:
         return {"ok": false, "error": "no_seeds", "message": "You don't have that seed."}
 
     var success := plant_optimistic(row, col, plant_type)
@@ -303,8 +304,8 @@ func batch_plant(guild_id: String, cells: Array) -> Dictionary:
             var pt := int(item.get("plant_type", 0))
             grid.erase(pos)
             _pending_cells.erase(pos)
-            Garden.seeds[pt] = Garden.seeds.get(pt, 0) + 1
-        Garden.save_data()
+            World.garden.seeds[pt] = World.garden.seeds.get(pt, 0) + 1
+        World.garden.save_data()
         return {"ok": false, "error": "no_guild"}
 
     ## Build the jsonb-compatible array for the RPC.
@@ -342,11 +343,11 @@ func batch_plant(guild_id: String, cells: Array) -> Dictionary:
         var server_accepted: bool = res.get("ok", false) and planted_set.has(pos)
         if not server_accepted:
             grid.erase(pos)
-            Garden.seeds[pt] = Garden.seeds.get(pt, 0) + 1
+            World.garden.seeds[pt] = World.garden.seeds.get(pt, 0) + 1
             rolled_back += 1
 
     if rolled_back > 0:
-        Garden.save_data()
+        World.garden.save_data()
 
     garden_updated.emit()
     return _friendly(res)
@@ -417,8 +418,8 @@ func deposit_silo(guild_id: String, crop_id: String, amount: int) -> Dictionary:
     if res.get("ok", false):
         garden_updated.emit()
         ## Also refresh missions so progress bars update.
-        if GuildManager.is_in_guild():
-            GuildManager.refresh_missions()
+        if Guilds.manager.is_in_guild():
+            Guilds.manager.refresh_missions()
     else:
         ## Refund on failure.
         silo[crop_id] = silo.get(crop_id, 0) + amount

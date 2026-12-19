@@ -26,18 +26,18 @@ func get_screen_name() -> String:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	if not HorseRacing.races_changed.is_connected(_on_data_changed):
-		HorseRacing.races_changed.connect(_on_data_changed)
-	if not HorseRacing.horses_changed.is_connected(_on_data_changed):
-		HorseRacing.horses_changed.connect(_on_data_changed)
+	if not World.horse_racing.races_changed.is_connected(_on_data_changed):
+		World.horse_racing.races_changed.connect(_on_data_changed)
+	if not World.horse_racing.horses_changed.is_connected(_on_data_changed):
+		World.horse_racing.horses_changed.connect(_on_data_changed)
 	_set_status("Loading races…")
-	await HorseRacing.refresh()        ## need the player's active horses for registering
-	await HorseRacing.refresh_races()
+	await World.horse_racing.refresh()        ## need the player's active horses for registering
+	await World.horse_racing.refresh_races()
 	## Recently-resolved races the player was in (results + replay for 12h).
-	var rec := await HorseRacing.recent_results()
+	var rec: Dictionary = await World.horse_racing.recent_results()
 	_cached_results = rec.get("races", []) if rec.get("ok", false) else []
 	## Credit any unclaimed cup coin prizes on arrival (once each).
-	var cup := await HorseRacing.claim_cup_prizes()
+	var cup: Dictionary = await World.horse_racing.claim_cup_prizes()
 	_cached_prizes = cup.get("prizes", []) if cup.get("ok", false) else []
 	var credited := int(cup.get("credited", 0))
 	_rebuild()
@@ -46,10 +46,10 @@ func enter(_params: Dictionary = {}) -> void:
 
 
 func exit() -> void:
-	if HorseRacing.races_changed.is_connected(_on_data_changed):
-		HorseRacing.races_changed.disconnect(_on_data_changed)
-	if HorseRacing.horses_changed.is_connected(_on_data_changed):
-		HorseRacing.horses_changed.disconnect(_on_data_changed)
+	if World.horse_racing.races_changed.is_connected(_on_data_changed):
+		World.horse_racing.races_changed.disconnect(_on_data_changed)
+	if World.horse_racing.horses_changed.is_connected(_on_data_changed):
+		World.horse_racing.horses_changed.disconnect(_on_data_changed)
 	for child in get_children():
 		child.queue_free()
 	_vbox = null; _status = null; _list = null
@@ -148,21 +148,21 @@ func _switch_tab(tab: String) -> void:
 	_tab = tab
 	if tab == "bets":
 		_set_status("Loading your bets…")
-		var res := await HorseRacing.my_bets()
+		var res: Dictionary = await World.horse_racing.my_bets()
 		_cached_bets = res.get("bets", []) if res.get("ok", false) else []
 		var credited := int(res.get("credited", 0))
 		## Also claim any unclaimed cup coin prizes (credited locally, once each).
-		var cup := await HorseRacing.claim_cup_prizes()
+		var cup: Dictionary = await World.horse_racing.claim_cup_prizes()
 		_cached_prizes = cup.get("prizes", []) if cup.get("ok", false) else []
 		credited += int(cup.get("credited", 0))
 		if credited > 0:
 			_set_status("Winnings credited: %s coins!" % PlayerData.format_number(credited))
 	elif tab == "market":
 		_set_status("Loading horse market…")
-		await HorseRacing.refresh_horse_market()
+		await World.horse_racing.refresh_horse_market()
 	else:
-		await HorseRacing.refresh_races()
-		var rec := await HorseRacing.recent_results()
+		await World.horse_racing.refresh_races()
+		var rec: Dictionary = await World.horse_racing.recent_results()
 		_cached_results = rec.get("races", []) if rec.get("ok", false) else []
 	_rebuild()
 
@@ -198,8 +198,8 @@ func _rebuild() -> void:
 
 
 func _rebuild_races() -> void:
-	var opens := HorseRacing.open_races()
-	var betting := HorseRacing.betting_races()
+	var opens: Array = World.horse_racing.open_races()
+	var betting: Array = World.horse_racing.betting_races()
 	_set_status("%d open · %d accepting bets" % [opens.size(), betting.size()])
 
 	if betting.size() > 0:
@@ -320,7 +320,7 @@ func _make_open_row(r: Dictionary) -> Control:
 	var name_lbl := Label.new()
 	var icon := ""
 	if is_cup:
-		var def := HorseRacing.cup_tier_def(tier)
+		var def: Dictionary = World.horse_racing.cup_tier_def(tier)
 		icon = "%s " % str(def.get("icon", "🏆"))
 	name_lbl.text = "%s%s  (%d/%d entered)" % [
 		icon, str(r.get("name", "Race")), entries.size(), int(r.get("field_size", 8))]
@@ -332,7 +332,7 @@ func _make_open_row(r: Dictionary) -> Control:
 	var closes := str(r.get("closes_at", ""))
 	if closes != "":
 		var lock := Label.new()
-		lock.text = "⏳ Entry closes in %s" % HorseRacing.format_countdown(HorseRacing.seconds_until(closes))
+		lock.text = "⏳ Entry closes in %s" % World.horse_racing.format_countdown(World.horse_racing.seconds_until(closes))
 		lock.add_theme_font_size_override("font_size", 10)
 		lock.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
 		v.add_child(lock)
@@ -346,7 +346,7 @@ func _make_open_row(r: Dictionary) -> Control:
 		## Prizes.
 		var first := int(r.get("first_prize", 0))
 		var breed := str(r.get("prize_breed", ""))
-		var bdef := HorseRacing.breed_def(breed)
+		var bdef: Dictionary = World.horse_racing.breed_def(breed)
 		var breed_name := str(bdef.get("name", breed.capitalize())) if not bdef.is_empty() else breed
 		var prize := Label.new()
 		prize.text = "🥇 %s  🥈 %s  🥉 %s coins  +  winner's %s foal*" % [
@@ -384,7 +384,7 @@ func _make_betting_row(r: Dictionary) -> Control:
 	if bet_closes != "":
 		var race_in := Label.new()
 		race_in.text = "⏱ Race in %s  (betting closes then)" % \
-			HorseRacing.format_countdown(HorseRacing.seconds_until(bet_closes))
+			World.horse_racing.format_countdown(World.horse_racing.seconds_until(bet_closes))
 		race_in.add_theme_font_size_override("font_size", 10)
 		race_in.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
 		v.add_child(race_in)
@@ -396,7 +396,7 @@ func _make_betting_row(r: Dictionary) -> Control:
 	for e in r.get("entries", []):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		var tex := HorseRacing.breed_texture(str(e.get("breed", "")))
+		var tex: Texture2D = World.horse_racing.breed_texture(str(e.get("breed", "")))
 		if tex != null:
 			var frame := TextureRect.new()
 			frame.texture = tex
@@ -525,9 +525,9 @@ func _on_register_pressed(race_id: String, is_cup: bool = false, tier: int = 0) 
 	## eligible when its HIGHEST tier matches this cup's tier (server enforces it;
 	## we grey out the rest so the player sees why).
 	var choices: Array = []
-	for h in HorseRacing.active_horses():
+	for h in World.horse_racing.active_horses():
 		var hid := str(h.get("id", ""))
-		if not HorseRacing.horse_in_any_race(hid):
+		if not World.horse_racing.horse_in_any_race(hid):
 			choices.append(h)
 	if choices.is_empty():
 		_set_status("No eligible horses — all are retired, in a race, or you own none.")
@@ -541,16 +541,16 @@ func _on_register_pressed(race_id: String, is_cup: bool = false, tier: int = 0) 
 	box.custom_minimum_size = Vector2(260, 0)
 	for h in choices:
 		var hid := str(h.get("id", ""))
-		var total := HorseRacing.horse_stat_total(hid)
+		var total: float = World.horse_racing.horse_stat_total(hid)
 		var eligible := true
 		var reason := ""
 		if is_cup:
-			var htier := HorseRacing.horse_cup_tier(hid)
+			var htier: int = World.horse_racing.horse_cup_tier(hid)
 			eligible = htier == tier
 			if htier == 0:
 				reason = "  (needs more training)"
 			elif htier != tier:
-				reason = "  (belongs in %s)" % str(HorseRacing.cup_tier_def(htier).get("name", "another cup"))
+				reason = "  (belongs in %s)" % str(World.horse_racing.cup_tier_def(htier).get("name", "another cup"))
 		var btn := Button.new()
 		btn.text = "%s  (Σ%.2f ⚡%.2f 🏃%.2f ❤%.2f)%s" % [
 			str(h.get("name", "?")), total, float(h.get("speed", 0)),
@@ -572,7 +572,7 @@ func _on_register_pressed(race_id: String, is_cup: bool = false, tier: int = 0) 
 
 func _do_register(race_id: String, horse_id: String, horse_name: String) -> void:
 	_set_status("Entering %s…" % horse_name)
-	var res := await HorseRacing.register(race_id, horse_id)
+	var res: Dictionary = await World.horse_racing.register(race_id, horse_id)
 	if res.get("ok", false):
 		_set_status("%s entered the race (lane %d)!" % [horse_name, int(res.get("lane", 0))])
 	else:
@@ -640,7 +640,7 @@ func _on_bet_pressed(race_id: String, lane: int, horse_name: String, odds: float
 
 func _do_bet(race_id: String, lane: int, currency: String, stake: int, horse_name: String, odds: float) -> void:
 	_set_status("Placing bet…")
-	var res := await HorseRacing.place_bet(race_id, lane, currency, stake)
+	var res: Dictionary = await World.horse_racing.place_bet(race_id, lane, currency, stake)
 	if res.get("ok", false):
 		_set_status("Bet placed: %s on %s @ %.2fx." % [
 			PlayerData.format_number(stake), horse_name, odds])
@@ -652,7 +652,7 @@ func _do_bet(race_id: String, lane: int, currency: String, stake: int, horse_nam
 
 func _on_watch_pressed(race_id: String) -> void:
 	_set_status("Loading replay…")
-	var res := await HorseRacing.race_result(race_id)
+	var res: Dictionary = await World.horse_racing.race_result(race_id)
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "Couldn't load the race.")))
 		return
@@ -686,9 +686,9 @@ func _set_status(t: String) -> void:
 # ── Horse Market tab ──────────────────────────────────────────────
 
 func _rebuild_market() -> void:
-	var listings: Array = HorseRacing.horse_market
+	var listings: Array = World.horse_racing.horse_market
 	_set_status("🎟 %s tokens · %d horse(s) for sale" % [
-		PlayerData.format_number(HorseRacing.horse_market_balance), listings.size()])
+		PlayerData.format_number(World.horse_racing.horse_market_balance), listings.size()])
 	if listings.is_empty():
 		_list.add_child(_muted("No horses for sale right now. List one from the Stable."))
 		return
@@ -703,7 +703,7 @@ func _make_market_row(l: Dictionary) -> Control:
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
-	var tex := HorseRacing.breed_texture(str(l.get("breed", "")))
+	var tex: Texture2D = World.horse_racing.breed_texture(str(l.get("breed", "")))
 	if tex != null:
 		var frame := TextureRect.new()
 		frame.texture = tex
@@ -714,7 +714,7 @@ func _make_market_row(l: Dictionary) -> Control:
 		top.add_child(frame)
 
 	var nm := Label.new()
-	var breed_name := str(HorseRacing.breed_def(str(l.get("breed", ""))).get("name", l.get("breed", "")))
+	var breed_name := str(World.horse_racing.breed_def(str(l.get("breed", ""))).get("name", l.get("breed", "")))
 	nm.text = "%s  (%s)" % [str(l.get("name", "?")), breed_name]
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.clip_text = true
@@ -754,7 +754,7 @@ func _make_market_row(l: Dictionary) -> Control:
 		buy.text = "Buy"
 		buy.add_theme_font_size_override("font_size", 11)
 		buy.custom_minimum_size = Vector2(80, 30)
-		buy.disabled = HorseRacing.horse_market_balance < int(l.get("price", 0))
+		buy.disabled = World.horse_racing.horse_market_balance < int(l.get("price", 0))
 		buy.pressed.connect(_on_buy_market_pressed.bind(
 			str(l.get("listing_id", "")), str(l.get("name", "")), int(l.get("price", 0))))
 		row.add_child(buy)
@@ -764,7 +764,7 @@ func _make_market_row(l: Dictionary) -> Control:
 
 func _on_unlist_pressed(listing_id: String) -> void:
 	_set_status("Unlisting…")
-	var res := await HorseRacing.cancel_horse_listing(listing_id)
+	var res: Dictionary = await World.horse_racing.cancel_horse_listing(listing_id)
 	if res.get("ok", false):
 		_set_status("Horse unlisted.")
 	else:
@@ -790,7 +790,7 @@ func _on_buy_market_pressed(listing_id: String, horse_name: String, price: int) 
 
 func _do_buy_market(listing_id: String, horse_name: String) -> void:
 	_set_status("Buying %s…" % horse_name)
-	var res := await HorseRacing.buy_horse_listing(listing_id)
+	var res: Dictionary = await World.horse_racing.buy_horse_listing(listing_id)
 	if res.get("ok", false):
 		if bool(res.get("in_stable", true)):
 			_set_status("Bought %s! It's in your stable." % horse_name)

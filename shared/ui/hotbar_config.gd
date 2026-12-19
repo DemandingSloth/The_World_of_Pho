@@ -91,7 +91,7 @@ static func lock_reason(id: String) -> String:
 	if PlayerData.level < need:
 		return "🔒 Lv.%d" % need
 	var shop := str(e.get("shop", ""))
-	if shop != "" and BusinessDistrict.get_level(shop) < 1:
+	if shop != "" and Business.district.get_level(shop) < 1:
 		return "🔒 %s Lv.1" % SHOP_NAMES.get(shop, shop)
 	return ""
 

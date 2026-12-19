@@ -222,14 +222,14 @@ static func suggested_tokens(id: String) -> int:
 ## ── Seed Shop gating ─────────────────────────────────────────────
 
 static func shop_level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func kind_unlocked(kind: int) -> bool:
 	return is_valid_kind(kind) and shop_level() >= KIND_UNLOCK_LEVEL[kind]
 
 ## Crafting works only while the Seed Shop is slotted, unless it's maxed.
 static func can_craft_now() -> bool:
-	return BusinessDistrict.is_bonus_active(SHOP_ID) and kind_unlocked(Kind.BASIC)
+	return Business.district.is_bonus_active(SHOP_ID) and kind_unlocked(Kind.BASIC)
 
 
 ## ── Crafting ─────────────────────────────────────────────────────
@@ -242,21 +242,21 @@ static func craft(kind: int, hopper: Dictionary) -> Dictionary:
 	if not kind_unlocked(kind):
 		return {"ok": false, "message": "%s Fertilizer unlocks at Seed Shop Level %d." % [
 			KIND_NAMES[kind], KIND_UNLOCK_LEVEL[kind]]}
-	if not BusinessDistrict.is_bonus_active(SHOP_ID):
+	if not Business.district.is_bonus_active(SHOP_ID):
 		return {"ok": false, "message": "Put the Seed Shop in a district slot (or max it) to make fertilizer."}
 	if hopper_total(hopper) != BAG_SEEDS:
 		return {"ok": false, "message": "The hopper needs exactly %s seeds." % PlayerData.format_number(BAG_SEEDS)}
 	for k in hopper:
 		var q := int(hopper[k])
-		if q < 0 or Garden.get_seed_count(int(k)) < q:
+		if q < 0 or World.garden.get_seed_count(int(k)) < q:
 			return {"ok": false, "message": "You don't have enough of those seeds."}
 	var tier := tier_for(hopper)
 	for k in hopper:
 		var q := int(hopper[k])
 		if q > 0:
-			Garden.add_seeds(int(k), -q, false)
-	Garden.save_data()
-	Garden.garden_updated.emit()
+			World.garden.add_seeds(int(k), -q, false)
+	World.garden.save_data()
+	World.garden.garden_updated.emit()
 	PlayerData.add_fertilizer(bag_id(kind, tier), 1)
 	return {"ok": true, "tier": tier}
 
@@ -266,7 +266,7 @@ static func craft(kind: int, hopper: Dictionary) -> Dictionary:
 static func _owned() -> Dictionary:
 	var out: Dictionary = {}
 	for pt in range(seed_count()):
-		var n := Garden.get_seed_count(pt)
+		var n: int = World.garden.get_seed_count(pt)
 		if n > 0:
 			out[pt] = n
 	return out

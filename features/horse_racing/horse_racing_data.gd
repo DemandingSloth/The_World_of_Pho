@@ -774,8 +774,8 @@ func training_reset_text() -> String:
 ## The equipped-jewelry training multiplier for a kind (>= 1.0), via JewelryBonus.
 func _training_mult(kind: String) -> float:
 	var mult := 1.0
-	if get_node_or_null("/root/JewelryBonus") != null:
-		mult = JewelryBonus.horse_training_multiplier(kind)
+	if get_node_or_null("/root/Business") != null:
+		mult = Business.jewelry_bonus.horse_training_multiplier(kind)
 	## Recipe boosts: Tropical Oat & Fruit Mash ("Equestrian Spark") boosts
 	## Speed/Endurance training (sprint/hurdle); Coconut Water Hydration
 	## ("Grooming Bliss") boosts groom (life/vitality recovery).
@@ -892,8 +892,8 @@ func recent_results() -> Dictionary:
 	var data = res.get("data", {})
 	var parsed := _parse_recent_results(data.get("races", []) if data is Dictionary else [])
 	## Profile high score: race win streak (each of your races counted once).
-	if get_node_or_null("/root/Profiles") != null:
-		Profiles.note_race_results(parsed)
+	if get_node_or_null("/root/Social") != null:
+		Social.profiles.note_race_results(parsed)
 	return {"ok": true, "races": parsed}
 
 
@@ -938,9 +938,9 @@ func register(race_id: String, horse_id: String) -> Dictionary:
 	## emerald = across-the-board, pink = life_cap. Levels resolved client-side.
 	var em_lvl := 0
 	var pk_lvl := 0
-	if get_node_or_null("/root/JewelryBonus") != null:
-		em_lvl = JewelryBonus.horse_stat_level()
-		pk_lvl = JewelryBonus.horse_life_cap_level()
+	if get_node_or_null("/root/Business") != null:
+		em_lvl = Business.jewelry_bonus.horse_stat_level()
+		pk_lvl = Business.jewelry_bonus.horse_life_cap_level()
 	var res := await _rpc("register_horse", {
 		"p_device_hash":     _device_hash(),
 		"p_race_id":         race_id,
@@ -1014,8 +1014,8 @@ func horseshoe_level(hs_type: String) -> int:
 	var n := horseshoe_count(hs_type)
 	if n <= 0:
 		return 0
-	if get_node_or_null("/root/JewelryBonus") != null:
-		return JewelryBonus.level_for_count(n)
+	if get_node_or_null("/root/Business") != null:
+		return Business.jewelry_bonus.level_for_count(n)
 	## Fallback curve (mirror of COUNT_THRESHOLDS) if the autoload isn't present.
 	var thresholds := [1, 10, 100, 1000, 5000, 20000, 75000, 200000, 500000, 1000000]
 	var lvl := 0
@@ -1079,14 +1079,14 @@ func horse_stat_total(horse_id: String) -> float:
 ## snapshot server-side at registration (so races honor the same numbers).
 
 func _emerald_mult() -> float:
-	if get_node_or_null("/root/JewelryBonus") != null:
-		return JewelryBonus.horse_stat_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		return Business.jewelry_bonus.horse_stat_multiplier()
 	return 1.0
 
 
 func _pink_mult() -> float:
-	if get_node_or_null("/root/JewelryBonus") != null:
-		return JewelryBonus.horse_life_cap_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		return Business.jewelry_bonus.horse_life_cap_multiplier()
 	return 1.0
 
 

@@ -114,8 +114,8 @@ func get_saw_capacity() -> int:
 ## further reduced by the Jewelers shop bonus (Business District, multiplicative).
 func get_saw_cut_time() -> float:
 	var mult := 1.0 - PlayerData.get_prestige_level("saw_speed") * 0.05
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		mult *= BusinessDistrict.saw_speed_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		mult *= Business.district.saw_speed_multiplier()
 	## Roasted Cauliflower & Squash Soup recipe boost ("Precision Cutting"):
 	## −value saw time while active (e.g. 0.25 = −25%).
 	if PlayerData.boost_active("precision_cutting"):
@@ -162,8 +162,8 @@ func get_foundry_capacity() -> int:
 func get_foundry_smelt_time() -> float:
 	var mult := 1.0 - PlayerData.get_prestige_level("foundry_speed") * 0.05
 	## Guild "Foundry Speed" perk (−5%/level; lower = faster).
-	if get_node_or_null("/root/GuildManager") != null:
-		mult *= GuildManager.foundry_time_perk_mult()
+	if get_node_or_null("/root/Guilds") != null:
+		mult *= Guilds.manager.foundry_time_perk_mult()
 	## Smoked Apple Glaze recipe boost ("Furnace Fuel"): −value foundry time
 	## while active (e.g. 0.20 = −20%).
 	if PlayerData.boost_active("furnace_fuel"):
@@ -595,11 +595,11 @@ func use_hourglass() -> bool:
 ## the remainder, and the daily bonus is deliberately left untouched.
 func _advance_all(hours: float) -> void:
 	## Garden crop growth.
-	if get_node_or_null("/root/Garden") != null:
-		Garden.advance_time_hours(hours)
+	if get_node_or_null("/root/World") != null:
+		World.garden.advance_time_hours(hours)
 	## Orchard fruit growth (if present) — same timestamp-shift approach.
-	if get_node_or_null("/root/Orchard") != null and Orchard.has_method("advance_time_hours"):
-		Orchard.advance_time_hours(hours)
+	if get_node_or_null("/root/World") != null and World.orchard.has_method("advance_time_hours"):
+		World.orchard.advance_time_hours(hours)
 	## Prospectors + shop/tool restock timers (daily bonus intentionally excluded).
 	PlayerData.advance_time_hours(hours)
 	## Saw: shift the processing clock back so more of the queue completes, but

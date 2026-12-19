@@ -22,9 +22,9 @@ func _process(_delta: float) -> bool:
 	print("========================================\n")
 
 	var pd = root.get_node_or_null("PlayerData")
-	var jb = root.get_node_or_null("JewelryBonus")
+	var jb = root.get_node_or_null("Business").jewelry_bonus if root.get_node_or_null("Business") != null else null
 	if pd == null or jb == null:
-		printerr("[FAIL] PlayerData or JewelryBonus autoload not found!")
+		printerr("[FAIL] PlayerData or Business.jewelry_bonus autoload not found!")
 		quit(1)
 		return true
 

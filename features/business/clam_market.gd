@@ -49,13 +49,13 @@ static func stock_unlocked(stock: String) -> bool:
 
 
 static func shop_level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func unlocked() -> bool:
 	return shop_level() >= 1
 
 static func can_invest_now() -> bool:
-	return unlocked() and BusinessDistrict.is_bonus_active(SHOP_ID)
+	return unlocked() and Business.district.is_bonus_active(SHOP_ID)
 
 static func stock_name(id: String) -> String:
 	return str(STOCK_NAMES.get(id, id))
@@ -69,7 +69,7 @@ static func status() -> Dictionary:
 static func invest(stock: String, amount: int) -> Dictionary:
 	if not unlocked():
 		return {"ok": false, "message": "The Clam Market opens at Black Pearl Level 1."}
-	if not BusinessDistrict.is_bonus_active(SHOP_ID):
+	if not Business.district.is_bonus_active(SHOP_ID):
 		return {"ok": false, "message": "Put The Black Pearl in a district slot (or max it) to invest."}
 	if not stock_unlocked(stock):
 		return {"ok": false, "message": "%s unlocks at Black Pearl Level %d." % [stock_name(stock), int(STOCK_UNLOCK_LEVEL.get(stock, 99))]}

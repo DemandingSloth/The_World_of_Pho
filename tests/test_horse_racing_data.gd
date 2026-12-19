@@ -21,7 +21,7 @@ func _process(_delta: float) -> bool:
 	print(" HorseRacing Data Layer Unit Tests")
 	print("========================================\n")
 
-	var hr = root.get_node_or_null("HorseRacing")
+	var hr = (World.horse_racing if root.get_node_or_null("World") != null else null)
 	if hr == null:
 		printerr("[FAIL] Autoload HorseRacing not found!")
 		quit(1)
@@ -649,9 +649,9 @@ func _test_horseshoes(hr) -> void:
 func _test_jewelry_horse(hr) -> void:
 	print("Jewelry horse effects (effective stats + training mult, no network):")
 	var pd = root.get_node_or_null("PlayerData")
-	var jb = root.get_node_or_null("JewelryBonus")
+	var jb = root.get_node_or_null("Business").jewelry_bonus if root.get_node_or_null("Business") != null else null
 	if pd == null or jb == null:
-		_ok(false, "autoload PlayerData/JewelryBonus not found")
+		_ok(false, "autoload PlayerData/Business.jewelry_bonus not found")
 		return
 
 	## Clean slate: clear equip slots + relevant counts.

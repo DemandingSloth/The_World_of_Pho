@@ -134,7 +134,7 @@ var _breed := ""
 var _breed_tex: Texture2D = null
 func set_breed(breed: String) -> void:
 	_breed = breed
-	_breed_tex = HorseRacing.breed_texture(breed)
+	_breed_tex = World.horse_racing.breed_texture(breed)
 	if _horse != null:
 		_horse.texture = _breed_tex
 
@@ -142,9 +142,9 @@ func set_breed(breed: String) -> void:
 func _make_brush() -> Control:
 	## Prefer the real brush art; otherwise draw a simple placeholder so the game
 	## is playable before brush.png exists.
-	if ResourceLoader.exists(HorseRacing.BRUSH_PATH):
+	if ResourceLoader.exists(World.horse_racing.BRUSH_PATH):
 		var tr := TextureRect.new()
-		tr.texture = load(HorseRacing.BRUSH_PATH) as Texture2D
+		tr.texture = load(World.horse_racing.BRUSH_PATH) as Texture2D
 		tr.custom_minimum_size = Vector2(BRUSH_SIZE, BRUSH_SIZE)
 		tr.size = Vector2(BRUSH_SIZE, BRUSH_SIZE)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

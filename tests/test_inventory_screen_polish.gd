@@ -30,7 +30,7 @@ func _run_tests() -> void:
 	print("========================================\n")
 
 	var pd = root.get_node_or_null("PlayerData")
-	var garden = root.get_node_or_null("Garden")
+	var garden = (World.garden if root.get_node_or_null("World") != null else null)
 	if pd == null or garden == null:
 		printerr("[FAIL] PlayerData or Garden autoload not found!")
 		quit(1)

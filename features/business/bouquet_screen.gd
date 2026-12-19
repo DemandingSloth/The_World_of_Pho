@@ -205,9 +205,9 @@ func _fill_vases() -> void:
 func _flower_available(digit: int) -> bool:
 	if PlayerData.get_crop_count(Bouquets.flower_crop_id(digit)) > 0:
 		return true
-	if get_node_or_null("/root/Garden") == null:
+	if get_node_or_null("/root/World") == null:
 		return digit <= 1
-	return Garden.is_plant_unlocked(Bouquets.flower_plant_type(digit))
+	return World.garden.is_plant_unlocked(Bouquets.flower_plant_type(digit))
 
 
 func _fill_slots() -> void:

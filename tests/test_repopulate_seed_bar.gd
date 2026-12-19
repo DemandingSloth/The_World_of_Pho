@@ -8,7 +8,7 @@ func _process(_delta: float) -> bool:
 	_done = true
 
 	print("=== Running Seed Bar Repopulate Test ===")
-	var garden = root.get_node_or_null("Garden")
+	var garden = (World.garden if root.get_node_or_null("World") != null else null)
 	var garden_ui_script = load("res://scripts/garden/garden_ui.gd")
 	var gui = garden_ui_script.new()
 	root.add_child(gui)

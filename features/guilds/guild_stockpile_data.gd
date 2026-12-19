@@ -1,3 +1,4 @@
+class_name GuildStockpileData
 extends Node
 ## Autoload: GuildStockpile
 ## Client-side cache + RPC wrappers for the dedicated Guild Stockpile (the

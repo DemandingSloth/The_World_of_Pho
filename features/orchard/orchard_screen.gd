@@ -8,15 +8,15 @@ var _orchard_ui: OrchardUI = null
 
 func enter(params: Dictionary = {}) -> void:
 	_build_ui()
-	if get_node_or_null("/root/Orchard") != null:
-		if not Orchard.orchard_updated.is_connected(_on_orchard_updated):
-			Orchard.orchard_updated.connect(_on_orchard_updated)
+	if get_node_or_null("/root/World") != null:
+		if not World.orchard.orchard_updated.is_connected(_on_orchard_updated):
+			World.orchard.orchard_updated.connect(_on_orchard_updated)
 
 
 func exit() -> void:
-	if get_node_or_null("/root/Orchard") != null:
-		if Orchard.orchard_updated.is_connected(_on_orchard_updated):
-			Orchard.orchard_updated.disconnect(_on_orchard_updated)
+	if get_node_or_null("/root/World") != null:
+		if World.orchard.orchard_updated.is_connected(_on_orchard_updated):
+			World.orchard.orchard_updated.disconnect(_on_orchard_updated)
 
 	if _orchard_ui != null:
 		_orchard_ui = null

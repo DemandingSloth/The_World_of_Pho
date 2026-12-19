@@ -283,12 +283,12 @@ static func show_popup(host: Node) -> void:
 		## them across frames so the main thread doesn't stall for seconds.
 		PlayerData.save_data()
 		await host.get_tree().process_frame
-		Garden.save_data()
+		World.garden.save_data()
 		await host.get_tree().process_frame
-		if host.get_node_or_null("/root/Orchard") != null:
-			Orchard.save_data()
-		if host.get_node_or_null("/root/Workshop") != null:
-			Workshop.save_data()
+		if host.get_node_or_null("/root/World") != null:
+			World.orchard.save_data()
+		if host.get_node_or_null("/root/World") != null:
+			World.workshop.save_data()
 		await host.get_tree().process_frame
 		MissionBoard.save_data()
 		Achievements.save_data()
@@ -695,11 +695,11 @@ static func _build_discord_link_section(vbox_settings: VBoxContainer, host: Node
 	var update_status := func() -> void:
 		if not is_instance_valid(status_lbl):
 			return
-		var has_badges_node := host.get_node_or_null("/root/DiscordBadges") != null
-		var known: Array[String] = DiscordBadges.owned_known() if has_badges_node else []
-		if has_badges_node and DiscordBadges.has_badge("pho"):
-			var def := DiscordBadges.badge_def("pho")
-			var tex := DiscordBadges.badge_texture("pho")
+		var has_badges_node := host.get_node_or_null("/root/Social") != null
+		var known: Array[String] = Social.discord_badges.owned_known() if has_badges_node else []
+		if has_badges_node and Social.discord_badges.has_badge("pho"):
+			var def: Dictionary = Social.discord_badges.badge_def("pho")
+			var tex: Texture2D = Social.discord_badges.badge_texture("pho")
 			if tex != null:
 				badge_icon.texture = tex
 				badge_icon.visible = true
@@ -712,8 +712,8 @@ static func _build_discord_link_section(vbox_settings: VBoxContainer, host: Node
 			status_lbl.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
 		elif not known.is_empty():
 			var first_id := known[0]
-			var def := DiscordBadges.badge_def(first_id)
-			var tex := DiscordBadges.badge_texture(first_id)
+			var def: Dictionary = Social.discord_badges.badge_def(first_id)
+			var tex: Texture2D = Social.discord_badges.badge_texture(first_id)
 			if tex != null:
 				badge_icon.texture = tex
 				badge_icon.visible = true
@@ -731,11 +731,11 @@ static func _build_discord_link_section(vbox_settings: VBoxContainer, host: Node
 
 	update_status.call()
 
-	if host.get_node_or_null("/root/DiscordBadges") != null:
-		DiscordBadges.badges_changed.connect(update_status)
+	if host.get_node_or_null("/root/Social") != null:
+		Social.discord_badges.badges_changed.connect(update_status)
 		vbox_settings.tree_exited.connect(func():
-			if DiscordBadges.badges_changed.is_connected(update_status):
-				DiscordBadges.badges_changed.disconnect(update_status)
+			if Social.discord_badges.badges_changed.is_connected(update_status):
+				Social.discord_badges.badges_changed.disconnect(update_status)
 		)
 
 	var code_box := VBoxContainer.new()
@@ -841,12 +841,12 @@ static func _build_discord_link_section(vbox_settings: VBoxContainer, host: Node
 	)
 
 	refresh_btn.pressed.connect(func():
-		if host.get_node_or_null("/root/DiscordBadges") == null:
+		if host.get_node_or_null("/root/Social") == null:
 			return
 		refresh_btn.disabled = true
 		discord_msg.text = "Refreshing Discord status…"
 		discord_msg.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-		await DiscordBadges.refresh()
+		await Social.discord_badges.refresh()
 		if not is_instance_valid(refresh_btn):
 			return
 		refresh_btn.disabled = false

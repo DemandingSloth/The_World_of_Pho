@@ -115,8 +115,8 @@ func _ready() -> void:
 
 	## ── Scrolling background (two tiling copies, loops like the sprint) ──────
 	## Prefer the dedicated race track background; fall back to the training bg.
-	var bg_path := HorseRacing.RACE_BG_PATH if ResourceLoader.exists(HorseRacing.RACE_BG_PATH) \
-				  else (HorseRacing.TRAINING_BG_PATH if ResourceLoader.exists(HorseRacing.TRAINING_BG_PATH) else "")
+	var bg_path: String = World.horse_racing.RACE_BG_PATH if ResourceLoader.exists(World.horse_racing.RACE_BG_PATH) \
+				  else (World.horse_racing.TRAINING_BG_PATH if ResourceLoader.exists(World.horse_racing.TRAINING_BG_PATH) else "")
 	if bg_path != "":
 		var bg_tex := load(bg_path) as Texture2D
 		if bg_tex != null:
@@ -163,7 +163,7 @@ func _ready() -> void:
 		## Sheet faces left; horses run left→right, so mirror.
 		horse.pivot_offset = Vector2(HORSE_H / 2.0, HORSE_H / 2.0)
 		horse.scale = Vector2(-1, 1)
-		horse.texture = HorseRacing.breed_run_frame(breed, 0)
+		horse.texture = World.horse_racing.breed_run_frame(breed, 0)
 		horse.position = Vector2(TRACK_PAD, i * LANE_H + (LANE_H - HORSE_H) / 2.0)
 		_track.add_child(horse)
 
@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 		var x := TRACK_PAD + (dist / _max_dist) * usable
 		n["horse"].position.x = x
 		n["frame_t"] = float(n["frame_t"]) + delta * 10.0
-		n["horse"].texture = HorseRacing.breed_run_frame(n["breed"], int(n["frame_t"]))
+		n["horse"].texture = World.horse_racing.breed_run_frame(n["breed"], int(n["frame_t"]))
 
 	if _t >= _dur:
 		_finish_playback()

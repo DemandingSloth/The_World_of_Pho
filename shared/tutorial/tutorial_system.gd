@@ -288,8 +288,8 @@ func advance_step() -> void:
 
 	# Disconnect previous action signal before moving forward (Task 8.3)
 	_disconnect_action_signal()
-	if Garden.garden_updated.is_connected(_on_garden_planting_updated):
-		Garden.garden_updated.disconnect(_on_garden_planting_updated)
+	if World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+		World.garden.garden_updated.disconnect(_on_garden_planting_updated)
 
 	# Move to next step
 	current_step_index += 1
@@ -312,8 +312,8 @@ func advance_step() -> void:
 ## Mark the tutorial as completed and dismiss the overlay. (Req 4.2, 4.3)
 func skip_tutorial() -> void:
 	_disconnect_action_signal()
-	if Garden.garden_updated.is_connected(_on_garden_planting_updated):
-		Garden.garden_updated.disconnect(_on_garden_planting_updated)
+	if World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+		World.garden.garden_updated.disconnect(_on_garden_planting_updated)
 	if not is_replay:
 		PlayerData.tutorial_completed = true
 		PlayerData.tutorial_step_index = -1
@@ -370,8 +370,8 @@ func mark_action_completed() -> void:
 ## Complete the tutorial after the final step. (Req 3.3)
 func _complete_tutorial() -> void:
 	_disconnect_action_signal()
-	if Garden.garden_updated.is_connected(_on_garden_planting_updated):
-		Garden.garden_updated.disconnect(_on_garden_planting_updated)
+	if World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+		World.garden.garden_updated.disconnect(_on_garden_planting_updated)
 	if not is_replay:
 		PlayerData.tutorial_completed = true
 		PlayerData.tutorial_step_index = -1
@@ -429,8 +429,8 @@ func _show_current_step() -> void:
 
 	# Special handling for planting step: listen to Garden updates
 	if step.get("id") == "garden_plant_beans":
-		if not Garden.garden_updated.is_connected(_on_garden_planting_updated):
-			Garden.garden_updated.connect(_on_garden_planting_updated)
+		if not World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+			World.garden.garden_updated.connect(_on_garden_planting_updated)
 
 	# Special handling for growth tip pause:
 	if step.get("pause_after", false):
@@ -552,8 +552,8 @@ func _on_screen_changed(screen_name: String) -> void:
 			_overlay.show_step(step)
 
 		if step.get("id") == "garden_plant_beans":
-			if not Garden.garden_updated.is_connected(_on_garden_planting_updated):
-				Garden.garden_updated.connect(_on_garden_planting_updated)
+			if not World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+				World.garden.garden_updated.connect(_on_garden_planting_updated)
 
 		if step.get("pause_after", false):
 			_start_pause_timer()
@@ -679,9 +679,9 @@ func _on_action_signal_received() -> void:
 func _on_garden_planting_updated() -> void:
 	var step := get_current_step()
 	if step.get("id") == "garden_plant_beans":
-		if Garden.get_seed_count(0) == 0:
-			if Garden.garden_updated.is_connected(_on_garden_planting_updated):
-				Garden.garden_updated.disconnect(_on_garden_planting_updated)
+		if World.garden.get_seed_count(0) == 0:
+			if World.garden.garden_updated.is_connected(_on_garden_planting_updated):
+				World.garden.garden_updated.disconnect(_on_garden_planting_updated)
 			advance_step()
 
 
@@ -722,7 +722,7 @@ func _evaluate_grant_condition(condition: String) -> bool:
 		var threshold := int(threshold_str)
 		return PlayerData.coins < threshold
 	elif condition == "seeds_empty":
-		return Garden.get_total_seeds() == 0
+		return World.garden.get_total_seeds() == 0
 	return false
 
 
@@ -740,7 +740,7 @@ func _apply_grants(grants: Dictionary) -> void:
 		var seed_type: int = int(seed_info.get("type", 0))
 		var seed_qty: int = int(seed_info.get("qty", 0))
 		if seed_qty > 0:
-			Garden.add_seeds(seed_type, seed_qty)
+			World.garden.add_seeds(seed_type, seed_qty)
 			# Find active garden screen / GardenUI and force immediate repopulation
 			var screen_container := get_tree().root.get_node_or_null("Main/ScreenContainer")
 			if screen_container != null and screen_container.get_child_count() > 0:

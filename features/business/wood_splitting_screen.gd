@@ -34,22 +34,22 @@ func allows_edge_swipe_back() -> bool:
 
 
 func enter(_params: Dictionary = {}) -> void:
-	BusinessDistrict.accrue_carpenter_employees()
+	Business.district.accrue_carpenter_employees()
 	_build_ui()
-	BusinessDistrict.carpenter_updated.connect(_refresh)
+	Business.district.carpenter_updated.connect(_refresh)
 	_refresh()
 	## Report employee output since the last visit, then clear it.
-	var unseen := BusinessDistrict.carpenter_emp_unseen_timber
+	var unseen: int = Business.district.carpenter_emp_unseen_timber
 	if unseen > 0:
 		_set_status("🪓 Your employees split %s Timber while you were away." % PlayerData.format_number(unseen),
 			Color(0.6, 1.0, 0.7))
-		BusinessDistrict.carpenter_emp_unseen_timber = 0
-		BusinessDistrict.save_data()
+		Business.district.carpenter_emp_unseen_timber = 0
+		Business.district.save_data()
 
 
 func exit() -> void:
-	if BusinessDistrict.carpenter_updated.is_connected(_refresh):
-		BusinessDistrict.carpenter_updated.disconnect(_refresh)
+	if Business.district.carpenter_updated.is_connected(_refresh):
+		Business.district.carpenter_updated.disconnect(_refresh)
 	for child in get_children():
 		child.queue_free()
 
@@ -108,7 +108,7 @@ func _build_ui() -> void:
 	_lock_dd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lock_dd.custom_minimum_size = Vector2(0, 40)
 	_lock_dd.item_selected.connect(func(i: int):
-		BusinessDistrict.set_carpenter_lock_level(_lock_dd.get_item_id(i)))
+		Business.district.set_carpenter_lock_level(_lock_dd.get_item_id(i)))
 	lock_row.add_child(_lock_dd)
 	root.add_child(lock_row)
 
@@ -149,14 +149,14 @@ func _build_ui() -> void:
 func _refresh() -> void:
 	if not is_instance_valid(_info):
 		return
-	var lvl := BusinessDistrict.carpenter_level()
-	var usable := BusinessDistrict.carpenter_usable()
+	var lvl: int = Business.district.carpenter_level()
+	var usable: bool = Business.district.carpenter_usable()
 	var lines: Array[String] = []
-	if not BusinessDistrict.carpenter_splitting_unlocked():
+	if not Business.district.carpenter_splitting_unlocked():
 		lines.append("Deposit wood or sticks into the Carpenter's Shop to reach Level 1 and unlock wood splitting.")
 	else:
 		lines.append("Carpenter's Shop Level %d  •  %d Timber per clean split" % [
-			lvl, BusinessDistrict.carpenter_timber_per_wood()])
+			lvl, Business.district.carpenter_timber_per_wood()])
 		if not usable:
 			lines.append("⚠ Put the Carpenter's Shop in a district slot (or max it) to split wood.")
 	_info.text = "\n".join(lines)
@@ -166,16 +166,16 @@ func _refresh() -> void:
 	_lock_dd.add_item("No lock (split all deposited wood)", 0)
 	for l in range(1, lvl + 1):
 		_lock_dd.add_item("Level %d" % l, l)
-	var cur := BusinessDistrict.carpenter_lock_level()
+	var cur: int = Business.district.carpenter_lock_level()
 	for i in range(_lock_dd.item_count):
 		if _lock_dd.get_item_id(i) == cur:
 			_lock_dd.select(i)
 
-	var wood := BusinessDistrict.carpenter_splittable_wood()
+	var wood: int = Business.district.carpenter_splittable_wood()
 	_wood_lbl.text = "🪵 Wood ready to split: %s   •   This session: %s Timber (%s split / %s shattered)" % [
 		PlayerData.format_number(wood), PlayerData.format_number(_session_timber),
 		PlayerData.format_number(_session_splits), PlayerData.format_number(_session_misses)]
-	_canvas.active = usable and BusinessDistrict.carpenter_splitting_unlocked()
+	_canvas.active = usable and Business.district.carpenter_splitting_unlocked()
 	_canvas.speed = 45.0 + 5.0 * float(lvl)   ## conveyor speeds up with level
 	_rebuild_employees()
 
@@ -187,25 +187,25 @@ func _rebuild_employees() -> void:
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", Color(0.55, 0.95, 0.55))
 	_emp_box.add_child(hdr)
-	if not BusinessDistrict.carpenter_employees_unlocked():
+	if not Business.district.carpenter_employees_unlocked():
 		hdr.text = "👷 Employees unlock at Level 5"
 		return
-	var n := BusinessDistrict.carpenter_employees
-	hdr.text = "👷 Employees: %d / %d" % [n, BusinessDistrict.CARPENTER_EMPLOYEE_MAX]
+	var n: int = Business.district.carpenter_employees
+	hdr.text = "👷 Employees: %d / %d" % [n, Business.district.CARPENTER_EMPLOYEE_MAX]
 	var rate := Label.new()
 	rate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rate.add_theme_font_size_override("font_size", 11)
 	rate.text = "Each splits %d wood/hour (never misses, up to 24h while you're away) at %d Timber per wood. Crew total: %s wood/hour." % [
-		int(BusinessDistrict.CARPENTER_EMPLOYEE_WOOD_PER_HOUR), BusinessDistrict.carpenter_timber_per_wood(),
-		PlayerData.format_number(int(n * BusinessDistrict.CARPENTER_EMPLOYEE_WOOD_PER_HOUR))]
+		int(Business.district.CARPENTER_EMPLOYEE_WOOD_PER_HOUR), Business.district.carpenter_timber_per_wood(),
+		PlayerData.format_number(int(n * Business.district.CARPENTER_EMPLOYEE_WOOD_PER_HOUR))]
 	_emp_box.add_child(rate)
-	if n < BusinessDistrict.CARPENTER_EMPLOYEE_MAX:
+	if n < Business.district.CARPENTER_EMPLOYEE_MAX:
 		var hire := Button.new()
-		hire.text = "Hire an employee (%s coins)" % PlayerData.format_number(BusinessDistrict.carpenter_employee_cost())
+		hire.text = "Hire an employee (%s coins)" % PlayerData.format_number(Business.district.carpenter_employee_cost())
 		hire.custom_minimum_size = Vector2(0, 42)
-		hire.disabled = PlayerData.coins < BusinessDistrict.carpenter_employee_cost()
+		hire.disabled = PlayerData.coins < Business.district.carpenter_employee_cost()
 		hire.pressed.connect(func():
-			var res: Dictionary = BusinessDistrict.hire_carpenter_employee()
+			var res: Dictionary = Business.district.hire_carpenter_employee()
 			if res.get("ok", false):
 				_set_status("👷 Hired! They'll start splitting right away.", Color(0.5, 1.0, 0.5))
 			else:
@@ -219,23 +219,23 @@ func _rebuild_employees() -> void:
 ## Called once per swipe that hit a log. Takes 1 wood; a clean split pays timber.
 ## Returns true if wood was available (so the canvas plays the split/shatter).
 func _on_chopped(clean: bool, ok_holder: Array) -> void:
-	var took := BusinessDistrict.carpenter_take_wood(1)
+	var took: int = Business.district.carpenter_take_wood(1)
 	ok_holder[0] = took > 0
 	if took <= 0:
 		_set_status("No more wood above your lock level.", Color(0.9, 0.8, 0.5))
 		_refresh()
 		return
 	if clean:
-		var t := BusinessDistrict.carpenter_timber_per_wood()
+		var t: int = Business.district.carpenter_timber_per_wood()
 		PlayerData.add_item("timber", t)
 		_session_timber += t
 		_session_splits += 1
-		Profiles.record_best("timber_session", _session_timber)
-		Profiles.streak_result("clean_split_streak", true)
+		Social.profiles.record_best("timber_session", _session_timber)
+		Social.profiles.streak_result("clean_split_streak", true)
 		_set_status("🪓 Clean split! +%s Timber" % PlayerData.format_number(t), Color(0.5, 1.0, 0.5))
 	else:
 		_session_misses += 1
-		Profiles.streak_result("clean_split_streak", false)
+		Social.profiles.streak_result("clean_split_streak", false)
 		_set_status("💥 Too crooked — the log shattered.", Color(0.95, 0.55, 0.35))
 	_refresh()
 
@@ -320,7 +320,7 @@ class _SplitCanvas extends Control:
 					continue
 			node.position = Vector2(float(l["x"]) - LOG_W / 2.0, _log_top())
 		## Spawn a new log when there's room and wood to back it.
-		if active and _whole_on_belt() < BusinessDistrict.carpenter_splittable_wood():
+		if active and _whole_on_belt() < Business.district.carpenter_splittable_wood():
 			var leftmost := INF
 			for l in _logs:
 				leftmost = minf(leftmost, float(l["x"]))

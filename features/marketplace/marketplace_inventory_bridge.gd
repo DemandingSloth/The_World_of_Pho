@@ -29,8 +29,8 @@ static func market_count_owned(pd: Node, item_key: String) -> int:
 			return pd.get_tool_count(tid) if tid != -1 else 0
 		"seed":
 			var pt := _plant_type_from_key_id(pd, id)
-			if pt != -1 and pd.get_node_or_null("/root/Garden") != null:
-				return Garden.get_seed_count(pt)
+			if pt != -1 and pd.get_node_or_null("/root/World") != null:
+				return World.garden.get_seed_count(pt)
 			return 0
 		"polished":
 			return pd.get_polished_gem_count(id)
@@ -38,8 +38,8 @@ static func market_count_owned(pd: Node, item_key: String) -> int:
 			return pd.get_present_count(int(id)) if id.is_valid_int() else 0
 		"sapling":
 			var tt := _tree_type_from_key_id(pd, id)
-			if tt != -1 and pd.get_node_or_null("/root/Orchard") != null:
-				return Orchard.get_sapling_count(tt)
+			if tt != -1 and pd.get_node_or_null("/root/World") != null:
+				return World.orchard.get_sapling_count(tt)
 			return 0
 		"material":
 			return pd.wonderstone_count if id == "wonderstone" else 0
@@ -128,10 +128,10 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 				pd.tools.erase(tid)
 		"seed":
 			var pt := _plant_type_from_key_id(pd, id)
-			if pt == -1 or pd.get_node_or_null("/root/Garden") == null:
+			if pt == -1 or pd.get_node_or_null("/root/World") == null:
 				return false
 			## add_seeds with a negative amount removes + clamps + saves.
-			Garden.add_seeds(pt, -qty)
+			World.garden.add_seeds(pt, -qty)
 		"polished":
 			pd.polished_gems[id] = pd.get_polished_gem_count(id) - qty
 			if pd.polished_gems[id] <= 0:
@@ -145,10 +145,10 @@ static func market_remove_owned(pd: Node, item_key: String, qty: int) -> bool:
 				pd.fruits.erase(pid)
 		"sapling":
 			var tt := _tree_type_from_key_id(pd, id)
-			if tt == -1 or pd.get_node_or_null("/root/Orchard") == null:
+			if tt == -1 or pd.get_node_or_null("/root/World") == null:
 				return false
 			## Payout-free removal (coins/XP are NOT credited for listing).
-			Orchard.remove_saplings(tt, qty)
+			World.orchard.remove_saplings(tt, qty)
 		"material":
 			if id != "wonderstone" or pd.wonderstone_count < qty:
 				return false
@@ -251,9 +251,9 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 			pd.tools[tid] = pd.get_tool_count(tid) + qty
 		"seed":
 			var pt := _plant_type_from_key_id(pd, id)
-			if pt == -1 or pd.get_node_or_null("/root/Garden") == null:
+			if pt == -1 or pd.get_node_or_null("/root/World") == null:
 				return false
-			Garden.add_seeds(pt, qty)
+			World.garden.add_seeds(pt, qty)
 		"polished":
 			pd.polished_gems[id] = pd.get_polished_gem_count(id) + qty
 		"present":
@@ -268,9 +268,9 @@ static func market_add_owned(pd: Node, item_key: String, qty: int, defer: bool =
 				Achievements.record_presents_checked()
 		"sapling":
 			var tt := _tree_type_from_key_id(pd, id)
-			if tt == -1 or pd.get_node_or_null("/root/Orchard") == null:
+			if tt == -1 or pd.get_node_or_null("/root/World") == null:
 				return false
-			Orchard.add_saplings(tt, qty)
+			World.orchard.add_saplings(tt, qty)
 		"material":
 			if id != "wonderstone":
 				return false
@@ -338,9 +338,9 @@ static func _tool_id_from_key_id(pd: Node, slug: String) -> int:
 ## Maps a seed key id (GardenData.PlantType name, lowercased) back to the enum
 ## int, or -1. Seeds live in the Garden autoload, not PlayerData.
 static func _plant_type_from_key_id(pd: Node, name: String) -> int:
-	if pd.get_node_or_null("/root/Garden") == null:
+	if pd.get_node_or_null("/root/World") == null:
 		return -1
-	var names = Garden.PlantType.keys()
+	var names = World.garden.PlantType.keys()
 	for i in range(names.size()):
 		if str(names[i]).to_lower() == name:
 			return i
@@ -349,9 +349,9 @@ static func _plant_type_from_key_id(pd: Node, name: String) -> int:
 ## Maps a sapling key id (Orchard TREE_DEFS stable id, e.g. "plum") back to the
 ## TreeType int (index into TREE_DEFS), or -1. Saplings live in Orchard.
 static func _tree_type_from_key_id(pd: Node, tree_id: String) -> int:
-	if pd.get_node_or_null("/root/Orchard") == null:
+	if pd.get_node_or_null("/root/World") == null:
 		return -1
-	for i in range(Orchard.TREE_DEFS.size()):
-		if str(Orchard.TREE_DEFS[i].get("id", "")) == tree_id:
+	for i in range(World.orchard.TREE_DEFS.size()):
+		if str(World.orchard.TREE_DEFS[i].get("id", "")) == tree_id:
 			return i
 	return -1

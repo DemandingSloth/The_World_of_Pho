@@ -46,7 +46,7 @@ func _ready() -> void:
 	style.content_margin_top = 8; style.content_margin_bottom = 8
 	add_theme_stylebox_override("panel", style)
 
-	_all_keys = LuckyLoot.prize_item_keys()
+	_all_keys = Business.lucky_loot.prize_item_keys()
 
 	var scroll := TouchScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -76,10 +76,10 @@ func _ready() -> void:
 	root.add_child(top)
 
 	_machine_dd = OptionButton.new()
-	for m in LuckyLoot.MACHINES:
-		_machine_dd.add_item("%s %s" % [LuckyLoot.MACHINE_ICONS[m], LuckyLoot.MACHINE_NAMES[m]])
+	for m in Business.lucky_loot.MACHINES:
+		_machine_dd.add_item("%s %s" % [Business.lucky_loot.MACHINE_ICONS[m], Business.lucky_loot.MACHINE_NAMES[m]])
 		_machine_dd.set_item_metadata(_machine_dd.item_count - 1, m)
-	_machine_dd.select(LuckyLoot.MACHINES.find(_machine))
+	_machine_dd.select(Business.lucky_loot.MACHINES.find(_machine))
 	_machine_dd.custom_minimum_size = Vector2(0, 40)
 	_machine_dd.item_selected.connect(func(i: int):
 		_machine = str(_machine_dd.get_item_metadata(i))
@@ -154,7 +154,7 @@ func _ready() -> void:
 	slot_lbl.custom_minimum_size = Vector2(130, 0)
 	_slot_row.add_child(slot_lbl)
 	_slot_dd = OptionButton.new()
-	for i in range(LuckyLoot.WHEEL_PRIZE_SLOTS):
+	for i in range(Business.lucky_loot.WHEEL_PRIZE_SLOTS):
 		_slot_dd.add_item("Slot %d" % (i + 1), i)
 	_slot_dd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_slot_dd.custom_minimum_size = Vector2(0, 38)
@@ -179,7 +179,7 @@ func _update_mode_rows() -> void:
 
 func _reload() -> void:
 	_set_status("Loading…", Color(0.8, 0.8, 0.8))
-	var res: Dictionary = await LuckyLoot.refresh_prizes(_machine)
+	var res: Dictionary = await Business.lucky_loot.refresh_prizes(_machine)
 	if not is_inside_tree():
 		return
 	if not res.get("ok", false):
@@ -192,11 +192,11 @@ func _reload() -> void:
 func _rebuild_list() -> void:
 	for c in _list_box.get_children():
 		c.queue_free()
-	var list: Array = LuckyLoot.prizes.get(_machine, [])
+	var list: Array = Business.lucky_loot.prizes.get(_machine, [])
 	if _machine == "wheel":
 		## Show all 6 slots, set or not.
-		for slot in range(LuckyLoot.WHEEL_PRIZE_SLOTS):
-			_list_box.add_child(_make_row(LuckyLoot.wheel_prize_for_slot(slot), slot))
+		for slot in range(Business.lucky_loot.WHEEL_PRIZE_SLOTS):
+			_list_box.add_child(_make_row(Business.lucky_loot.wheel_prize_for_slot(slot), slot))
 		return
 	if list.is_empty():
 		var none := Label.new()
@@ -221,7 +221,7 @@ func _make_row(p: Dictionary, wheel_slot: int) -> Control:
 
 	var key := str(p["item_key"])
 	var icon := TextureRect.new()
-	icon.texture = LuckyLoot.item_texture(key)
+	icon.texture = Business.lucky_loot.item_texture(key)
 	icon.custom_minimum_size = Vector2(28, 28)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -229,7 +229,7 @@ func _make_row(p: Dictionary, wheel_slot: int) -> Control:
 
 	var lbl := Label.new()
 	var prefix := "Slot %d: " % (wheel_slot + 1) if wheel_slot >= 0 else ""
-	lbl.text = prefix + LuckyLoot.prize_label(key, int(p["qty_per_win"]))
+	lbl.text = prefix + Business.lucky_loot.prize_label(key, int(p["qty_per_win"]))
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.clip_text = true
 	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -270,22 +270,22 @@ func _rebuild_results() -> void:
 	var shown := 0
 	for key in _all_keys:
 		var match_ok := false
-		if key == LuckyLoot.COINS_KEY:
+		if key == Business.lucky_loot.COINS_KEY:
 			match_ok = "coins".contains(q) or q.contains("coin")
 		else:
 			match_ok = ItemKeyRegistry.matches_search(key, q)
 		if not match_ok:
 			continue
 		var b := Button.new()
-		b.text = LuckyLoot.item_name(key)
-		b.icon = LuckyLoot.item_texture(key)
+		b.text = Business.lucky_loot.item_name(key)
+		b.icon = Business.lucky_loot.item_texture(key)
 		b.expand_icon = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 34)
 		b.add_theme_constant_override("icon_max_width", 24)
 		b.pressed.connect(func():
 			_picked_key = key
-			_picked_lbl.text = "Picked: %s" % LuckyLoot.item_name(key))
+			_picked_lbl.text = "Picked: %s" % Business.lucky_loot.item_name(key))
 		_results.add_child(b)
 		shown += 1
 		if shown >= MAX_SEARCH_RESULTS:
@@ -315,7 +315,7 @@ func _on_add() -> void:
 
 func _do_upsert(prize_id: String, key: String, qty: int, stock: int, slot: int) -> void:
 	_set_status("Saving…", Color(0.8, 0.8, 0.8))
-	var res: Dictionary = await LuckyLoot.admin_upsert_prize(_machine, prize_id, key, qty, stock, slot)
+	var res: Dictionary = await Business.lucky_loot.admin_upsert_prize(_machine, prize_id, key, qty, stock, slot)
 	if not is_inside_tree():
 		return
 	if res.get("ok", false):
@@ -327,7 +327,7 @@ func _do_upsert(prize_id: String, key: String, qty: int, stock: int, slot: int) 
 
 func _do_remove(prize_id: String) -> void:
 	_set_status("Removing…", Color(0.8, 0.8, 0.8))
-	var res: Dictionary = await LuckyLoot.admin_remove_prize(_machine, prize_id)
+	var res: Dictionary = await Business.lucky_loot.admin_remove_prize(_machine, prize_id)
 	if not is_inside_tree():
 		return
 	if res.get("ok", false):

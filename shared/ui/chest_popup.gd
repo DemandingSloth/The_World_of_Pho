@@ -357,8 +357,8 @@ func _show_rewards() -> void:
 			item.add_theme_constant_override("separation", 2)
 			item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			var atlas: AtlasTexture = null
-			if get_node_or_null("/root/Orchard") != null:
-				atlas = get_node("/root/Orchard").get_fruit_texture(tt)
+			if get_node_or_null("/root/World") != null:
+				atlas = World.orchard.get_fruit_texture(tt)
 			if atlas:
 				var tex_rect := TextureRect.new()
 				tex_rect.texture = atlas
@@ -368,8 +368,8 @@ func _show_rewards() -> void:
 				tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				item.add_child(tex_rect)
 			var tree_name := "Sapling"
-			if get_node_or_null("/root/Orchard") != null:
-				var def: Dictionary = get_node("/root/Orchard").get_tree_def(tt)
+			if get_node_or_null("/root/World") != null:
+				var def: Dictionary = World.orchard.get_tree_def(tt)
 				tree_name = def.get("fruit_name", "Tree") + " Sapling"
 			var name_lbl := Label.new()
 			name_lbl.text = "%s x%s" % [tree_name, PlayerData.format_number(saplings_total[tt])]

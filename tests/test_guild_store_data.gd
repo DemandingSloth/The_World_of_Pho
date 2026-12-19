@@ -19,12 +19,13 @@ func _process(_delta: float) -> bool:
 	_done = true
 
 	print("\n========================================")
-	print(" GuildStore Data Layer Unit Tests")
+	print(" Guilds.store Data Layer Unit Tests")
 	print("========================================\n")
 
-	var gs = root.get_node_or_null("GuildStore")
+	var guilds: Node = root.get_node_or_null("Guilds")
+	var gs: Node = guilds.store if guilds != null else null
 	if gs == null:
-		printerr("[FAIL] Autoload GuildStore not found!")
+		printerr("[FAIL] Autoload Guilds.store not found!")
 		quit(1)
 		return true
 

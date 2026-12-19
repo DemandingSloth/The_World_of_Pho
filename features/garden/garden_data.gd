@@ -94,9 +94,9 @@ func is_plant_unlocked(plant_type: int) -> bool:
 	var need := int(PLANT_UNLOCK_FLOWER_LEVEL.get(plant_type, 0))
 	if need <= 0:
 		return true
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return false
-	return BusinessDistrict.get_level("flower") >= need
+	return Business.district.get_level("flower") >= need
 
 ## Plant types currently available (seed shop / random seed rewards).
 func unlocked_plant_types() -> Array[int]:
@@ -180,12 +180,12 @@ func get_effective_harvest_time(plant_type: int) -> float:
 	var time_mult: float = PlayerData.get_crop_time_multiplier()
 	## (Per-tile fertilizer speed is applied on top in get_cell_harvest_time.)
 	## Guild "Crop Growth Speed" perk (−5%/level; lower = faster).
-	if get_node_or_null("/root/GuildManager") != null:
-		time_mult *= GuildManager.growth_time_perk_mult()
+	if get_node_or_null("/root/Guilds") != null:
+		time_mult *= Guilds.manager.growth_time_perk_mult()
 	## Equipped diamond "growth_speed" jewelry (count-scaled; replaces the old
 	## flat diamond-ring flag). growth_time_multiplier() is <= 1.0 (faster).
-	if get_node_or_null("/root/JewelryBonus") != null:
-		time_mult *= JewelryBonus.growth_time_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		time_mult *= Business.jewelry_bonus.growth_time_multiplier()
 	## Sun-Dried Trail Mix recipe boost: "Fast Sprout" speeds crop growth while
 	## the timed boost is active (value = fraction faster, e.g. 0.15 = −15%).
 	if PlayerData.boost_active("fast_sprout"):
@@ -301,14 +301,14 @@ func set_auto_select_next_seed(enabled: bool) -> void:
 ## (JewelryBonus.double_crop_chance()). LOCAL only.
 func _harvest_qty(plant_type: int, cell = null) -> int:
 	var qty := 1
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		qty += BusinessDistrict.harvest_yield_bonus(plant_type)
+	if get_node_or_null("/root/Business") != null:
+		qty += Business.district.harvest_yield_bonus(plant_type)
 	## Double-crop chance = Blue Stone Necklace + Sparkling Grape Juice recipe
 	## boost + the crop's Premium/Ultra fertilizer (additive chances), one extra
 	## crop on a hit.
 	var dbl_chance := 0.0
-	if get_node_or_null("/root/JewelryBonus") != null:
-		dbl_chance += JewelryBonus.double_crop_chance()
+	if get_node_or_null("/root/Business") != null:
+		dbl_chance += Business.jewelry_bonus.double_crop_chance()
 	dbl_chance += PlayerData.boost_value("double_crop_chance")
 	if cell is Dictionary and cell.has("fert_k"):
 		dbl_chance += FertilizerData.double_chance(int(cell["fert_k"]), int(cell.get("fert_t", 0)))
@@ -355,8 +355,8 @@ func get_total_seeds() -> int:
 ## (MAX_SEED_STORAGE). This is the value that gates buying more of either.
 func get_total_seeds_and_saplings() -> int:
 	var total := get_total_seeds()
-	if get_node_or_null("/root/Orchard") != null and Orchard.has_method("get_total_saplings"):
-		total += Orchard.get_total_saplings()
+	if get_node_or_null("/root/World") != null and World.orchard.has_method("get_total_saplings"):
+		total += World.orchard.get_total_saplings()
 	return total
 
 

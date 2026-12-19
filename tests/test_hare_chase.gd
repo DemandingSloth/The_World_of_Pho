@@ -161,7 +161,7 @@ func _test_field() -> void:
 
 func _test_heist_bookkeeping() -> void:
 	print("Heist bookkeeping:")
-	var garden: Node = root.get_node_or_null("Garden")
+	var garden: Node = (World.garden if root.get_node_or_null("World") != null else null)
 	_ok(garden != null, "Garden autoload present")
 	if garden == null:
 		return

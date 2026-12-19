@@ -158,8 +158,8 @@ func _refresh_games() -> void:
 		_add_game_button("🪙 Gold Panning", "gold_panning")
 
 	if _shop_playable("lucky"):
-		for f in BusinessDistrict.lucky_unlocked_features():
-			_add_game_button("%s %s" % [LuckyLoot.MACHINE_ICONS[f], LuckyLoot.MACHINE_NAMES[f]],
+		for f in Business.district.lucky_unlocked_features():
+			_add_game_button("%s %s" % [Business.lucky_loot.MACHINE_ICONS[f], Business.lucky_loot.MACHINE_NAMES[f]],
 				"lucky_loot", {"machine": f})
 
 	if _shop_playable("carpenter"):
@@ -173,7 +173,7 @@ func _refresh_games() -> void:
 
 ## A business's games show only while the shop is Level 1+ and slotted, or maxed.
 func _shop_playable(shop_id: String) -> bool:
-	return BusinessDistrict.get_level(shop_id) >= 1 and BusinessDistrict.is_bonus_active(shop_id)
+	return Business.district.get_level(shop_id) >= 1 and Business.district.is_bonus_active(shop_id)
 
 
 func _add_game_button(text: String, screen: String, params: Dictionary = {}) -> void:

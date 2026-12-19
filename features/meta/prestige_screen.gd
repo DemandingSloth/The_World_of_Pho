@@ -646,7 +646,7 @@ func _on_checkout_confirmed() -> void:
 	var gun_qty: int = int(_cart.get("money_gun", 0))
 	if gun_qty > 0:
 		for i in range(gun_qty):
-			var res: Dictionary = await MoneyGun.upgrade()
+			var res: Dictionary = await Business.money_gun.upgrade()
 			if not res.get("ok", false):
 				GameNotification.show_message("Upgrade Failed",
 					str(res.get("message", "Could not upgrade the Money Gun.")))

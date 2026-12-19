@@ -53,26 +53,26 @@ func setup(guild_id: String) -> void:
 	_refresh_timer.autostart = true
 	_refresh_timer.timeout.connect(_on_timer_tick)
 	add_child(_refresh_timer)
-	if not GuildMine.mine_updated.is_connected(_on_mine_updated):
-		GuildMine.mine_updated.connect(_on_mine_updated)
+	if not Guilds.mine.mine_updated.is_connected(_on_mine_updated):
+		Guilds.mine.mine_updated.connect(_on_mine_updated)
 	if get_node_or_null("/root/PlayerData") != null \
 			and not PlayerData.data_changed.is_connected(_on_player_data_changed):
 		PlayerData.data_changed.connect(_on_player_data_changed)
 	## Mission progress drives the "→ Mission" button — rebuild when it changes.
-	if get_node_or_null("/root/GuildManager") != null \
-			and not GuildManager.guild_data_changed.is_connected(_on_guild_data_changed):
-		GuildManager.guild_data_changed.connect(_on_guild_data_changed)
+	if get_node_or_null("/root/Guilds") != null \
+			and not Guilds.manager.guild_data_changed.is_connected(_on_guild_data_changed):
+		Guilds.manager.guild_data_changed.connect(_on_guild_data_changed)
 
 
 func teardown() -> void:
-	if GuildMine.mine_updated.is_connected(_on_mine_updated):
-		GuildMine.mine_updated.disconnect(_on_mine_updated)
+	if Guilds.mine.mine_updated.is_connected(_on_mine_updated):
+		Guilds.mine.mine_updated.disconnect(_on_mine_updated)
 	if get_node_or_null("/root/PlayerData") != null \
 			and PlayerData.data_changed.is_connected(_on_player_data_changed):
 		PlayerData.data_changed.disconnect(_on_player_data_changed)
-	if get_node_or_null("/root/GuildManager") != null \
-			and GuildManager.guild_data_changed.is_connected(_on_guild_data_changed):
-		GuildManager.guild_data_changed.disconnect(_on_guild_data_changed)
+	if get_node_or_null("/root/Guilds") != null \
+			and Guilds.manager.guild_data_changed.is_connected(_on_guild_data_changed):
+		Guilds.manager.guild_data_changed.disconnect(_on_guild_data_changed)
 	if is_instance_valid(_refresh_timer):
 		_refresh_timer.stop()
 	_cell_buttons.clear()
@@ -128,7 +128,7 @@ func _build_ui() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.vertical_scroll_mode   = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.scroll_deadzone        = 16   ## finger-scroll without firing taps
-	_scroll.custom_minimum_size    = Vector2(0, mini(GuildMine.grid_rows * CELL_SIZE + 8, 340))
+	_scroll.custom_minimum_size    = Vector2(0, mini(Guilds.mine.grid_rows * CELL_SIZE + 8, 340))
 	_scroll.size_flags_horizontal  = Control.SIZE_EXPAND_FILL
 	add_child(_scroll)
 
@@ -137,7 +137,7 @@ func _build_ui() -> void:
 	_scroll.add_child(center)
 
 	_grid_container = GridContainer.new()
-	_grid_container.columns = GuildMine.grid_cols
+	_grid_container.columns = Guilds.mine.grid_cols
 	_grid_container.add_theme_constant_override("h_separation", 2)
 	_grid_container.add_theme_constant_override("v_separation", 2)
 	center.add_child(_grid_container)
@@ -167,7 +167,7 @@ func _update_shovel_label() -> void:
 		return
 	var shovels := TieredTools.total_count(PlayerData.ToolType.SHOVEL)
 	_shovel_lbl.text = "🪏 Your shovels: %d   |   Depth reach: %d / %d layers" \
-		% [shovels, GuildMine.max_layers, 11]
+		% [shovels, Guilds.mine.max_layers, 11]
 	## Shovel tier picker beside the label (only shows if you own tiered shovels).
 	if _shovel_picker == null or not is_instance_valid(_shovel_picker):
 		var parent := _shovel_lbl.get_parent()
@@ -188,10 +188,10 @@ func _rebuild_grid() -> void:
 	_cell_buttons.clear()
 	for child in _grid_container.get_children():
 		child.queue_free()
-	_grid_container.columns = GuildMine.grid_cols
+	_grid_container.columns = Guilds.mine.grid_cols
 
-	for r in range(GuildMine.grid_rows):
-		for c in range(GuildMine.grid_cols):
+	for r in range(Guilds.mine.grid_rows):
+		for c in range(Guilds.mine.grid_cols):
 			var pos := Vector2i(r, c)
 			var btn := Button.new()
 			btn.custom_minimum_size = Vector2(CELL_SIZE, CELL_SIZE)
@@ -225,8 +225,8 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if btn == null or not is_instance_valid(btn):
 		return
 
-	var depth := GuildMine.get_depth(row, col)
-	var pending := GuildMine.get_pending(row, col)
+	var depth: int = Guilds.mine.get_depth(row, col)
+	var pending: String = Guilds.mine.get_pending(row, col)
 	var sprite := btn.get_node_or_null("TreasureSprite") as TextureRect
 
 	## Tile background: use the solo mine's depth textures so deeper = darker.
@@ -246,17 +246,17 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if not pending.is_empty():
 		var item_id := _item_id(pending)
 		if sprite:
-			sprite.texture = DeepMine.get_gem_texture(item_id)
+			sprite.texture = World.deep_mine.get_gem_texture(item_id)
 			sprite.visible = true
 		btn.tooltip_text = "%s — tap to bank it" % _item_label(pending)
 	else:
 		if sprite:
 			sprite.visible = false
-		if GuildMine.is_fully_dug(row, col):
+		if Guilds.mine.is_fully_dug(row, col):
 			btn.tooltip_text = "Fully dug"
 			btn.modulate = Color(0.6, 0.6, 0.6)
 		else:
-			btn.tooltip_text = "Dig (layer %d/%d)" % [depth + 1, GuildMine.max_layers]
+			btn.tooltip_text = "Dig (layer %d/%d)" % [depth + 1, Guilds.mine.max_layers]
 			btn.modulate = Color.WHITE
 
 
@@ -265,7 +265,7 @@ func _style_for_depth(d: int) -> StyleBox:
 	if _depth_styles.has(d):
 		return _depth_styles[d]
 	var style: StyleBox
-	var tile_tex := DeepMine.get_tile_texture(d)
+	var tile_tex: Texture2D = World.deep_mine.get_tile_texture(d)
 	if tile_tex:
 		var st := StyleBoxTexture.new()
 		st.texture = tile_tex
@@ -284,11 +284,11 @@ func _style_for_depth(d: int) -> StyleBox:
 ## Rebuilds the warehouse list only if its contents (or capacity / mission
 ## needs) changed since the last draw. Pass force=true to always rebuild.
 func _refresh_warehouse_if_changed(force: bool = false) -> void:
-	var keys: Array = GuildMine.warehouse.keys()
+	var keys: Array = Guilds.mine.warehouse.keys()
 	keys.sort()
-	var parts: PackedStringArray = [str(GuildMine.warehouse_capacity)]
+	var parts: PackedStringArray = [str(Guilds.mine.warehouse_capacity)]
 	for k in keys:
-		parts.append("%s=%d/%d" % [k, GuildMine.get_warehouse_amount(k), _mission_need_for_item(k)])
+		parts.append("%s=%d/%d" % [k, Guilds.mine.get_warehouse_amount(k), _mission_need_for_item(k)])
 	var sig := "|".join(parts)
 	if not force and sig == _wh_signature:
 		return
@@ -300,22 +300,22 @@ func _rebuild_warehouse() -> void:
 	for child in _wh_container.get_children():
 		child.queue_free()
 
-	var cap := GuildMine.warehouse_capacity
+	var cap: int = Guilds.mine.warehouse_capacity
 
 	## Stable display order: gems (common→rare) then ores, matching the mine.
 	var order: Array[String] = []
-	for g in DeepMine.GEM_ORDER:
+	for g in World.deep_mine.GEM_ORDER:
 		order.append("gem:" + g)
-	for o in DeepMine.ORE_ORDER:
+	for o in World.deep_mine.ORE_ORDER:
 		order.append("resource:" + o)
 	## Append any keys not in the known order (future-proofing).
-	for k in GuildMine.warehouse.keys():
+	for k in Guilds.mine.warehouse.keys():
 		if not order.has(k):
 			order.append(k)
 
 	var has_stock := false
 	for item_key in order:
-		var amount := GuildMine.get_warehouse_amount(item_key)
+		var amount: int = Guilds.mine.get_warehouse_amount(item_key)
 		if amount <= 0:
 			continue
 		has_stock = true
@@ -324,7 +324,7 @@ func _rebuild_warehouse() -> void:
 		row.add_theme_constant_override("separation", 6)
 		_wh_container.add_child(row)
 
-		var icon_tex := DeepMine.get_gem_texture(_item_id(item_key))
+		var icon_tex: Texture2D = World.deep_mine.get_gem_texture(_item_id(item_key))
 		if icon_tex:
 			var icon := TextureRect.new()
 			icon.texture = icon_tex
@@ -404,7 +404,7 @@ func _mission_need_for_item(item_key: String) -> int:
 	if keys.is_empty():
 		return 0
 	var best := 0
-	for m in GuildManager.guild_missions:
+	for m in Guilds.manager.guild_missions:
 		if not m is Dictionary:
 			continue
 		if str(m.get("status", "")) != "active":
@@ -428,7 +428,7 @@ func _on_mine_updated() -> void:
 func _on_timer_tick() -> void:
 	if _guild_id.is_empty():
 		return
-	GuildMine.refresh(_guild_id)
+	Guilds.mine.refresh(_guild_id)
 
 
 func _on_player_data_changed() -> void:
@@ -445,7 +445,7 @@ func _on_warehouse_deposit_pressed(item_key: String, amount: int, btn: Button) -
 	if is_instance_valid(btn):
 		btn.disabled = true
 		btn.text = "Depositing…"
-	var res := await GuildMine.deposit_warehouse(_guild_id, item_key, amount)
+	var res: Dictionary = await Guilds.mine.deposit_warehouse(_guild_id, item_key, amount)
 	if res.get("ok", false):
 		var dep := int(res.get("deposited", amount))
 		_set_status("Sent %d %s to the mission (guild share). 🤝" \
@@ -464,13 +464,13 @@ func _on_cell_pressed(row: int, col: int) -> void:
 	if _excavator_mode:
 		_excavate_task(row)
 		return
-	if GuildMine.is_cell_pending(row, col):
+	if Guilds.mine.is_cell_pending(row, col):
 		return
 
-	var picking_up := GuildMine.has_pending(row, col)
+	var picking_up: bool = Guilds.mine.has_pending(row, col)
 
 	## Guard: fully dug and nothing to collect.
-	if not picking_up and GuildMine.get_depth(row, col) >= GuildMine.max_layers:
+	if not picking_up and Guilds.mine.get_depth(row, col) >= Guilds.mine.max_layers:
 		var msg := "That tile is fully dug."
 		_set_status(msg, Color(0.8, 0.8, 0.8))
 		_record_warn("mine_dig", msg, {"row": row, "col": col})
@@ -486,7 +486,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 
 
 func _dig_task(row: int, col: int) -> void:
-	var picking_up := GuildMine.has_pending(row, col)
+	var picking_up: bool = Guilds.mine.has_pending(row, col)
 	if picking_up:
 		_set_status("Banking…", Color(0.8, 0.8, 0.8))
 	else:
@@ -494,7 +494,7 @@ func _dig_task(row: int, col: int) -> void:
 
 	## GuildMine.dig emits mine_updated on success, which repaints the tile and
 	## the warehouse (only if it changed) — no second repaint needed here.
-	var res := await GuildMine.dig(_guild_id, row, col)
+	var res: Dictionary = await Guilds.mine.dig(_guild_id, row, col)
 	_update_shovel_label()
 
 	if res.get("ok", false):
@@ -520,12 +520,12 @@ func _dig_task(row: int, col: int) -> void:
 
 ## True if the player owns the (personal) Excavator unlock.
 func _has_excavator() -> bool:
-	return get_node_or_null("/root/DeepMine") != null and DeepMine.has_excavator()
+	return get_node_or_null("/root/World") != null and World.deep_mine.has_excavator()
 
 
 func _excavator_rows() -> int:
-	if get_node_or_null("/root/DeepMine") != null:
-		return maxi(DeepMine.get_excavator_rows(), 1)
+	if get_node_or_null("/root/World") != null:
+		return maxi(World.deep_mine.get_excavator_rows(), 1)
 	return 1
 
 
@@ -554,7 +554,7 @@ func _excavate_task(start_row: int) -> void:
 		return
 	_excavating = true
 	_set_status("🚜 Excavating…", Color(1.0, 0.85, 0.3))
-	var res := await GuildMine.excavate(_guild_id, start_row, _excavator_rows())
+	var res: Dictionary = await Guilds.mine.excavate(_guild_id, start_row, _excavator_rows())
 	_excavating = false
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "Could not excavate.")), Color(0.9, 0.4, 0.3))

@@ -56,13 +56,13 @@ static var _def_cache: Dictionary = {}
 ## ── Level perks ─────────────────────────────────────────────────
 
 static func level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 static func unlocked() -> bool:
 	return level() >= 1
 
 static func can_make_now() -> bool:
-	return unlocked() and BusinessDistrict.is_bonus_active(SHOP_ID)
+	return unlocked() and Business.district.is_bonus_active(SHOP_ID)
 
 static func fruit_unlocked(idx: int) -> bool:
 	return idx >= 1 and idx < FRUITS.size() and level() >= int(FRUITS[idx]["unlock"])
@@ -258,7 +258,7 @@ static func max_affordable(fruits: Array) -> int:
 static func make(fruits: Array, qty: int = 1) -> Dictionary:
 	if not unlocked():
 		return {"ok": false, "message": "The Smoothie Bar opens at Smoothie Shop Level 1."}
-	if not BusinessDistrict.is_bonus_active(SHOP_ID):
+	if not Business.district.is_bonus_active(SHOP_ID):
 		return {"ok": false, "message": "Put the Smoothie Shop in a district slot (or max it) to make smoothies."}
 	var picked: Array[int] = []
 	for x in fruits:

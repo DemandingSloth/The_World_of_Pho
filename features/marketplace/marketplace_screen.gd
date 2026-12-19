@@ -84,20 +84,20 @@ func enter(params: Dictionary = {}) -> void:
 	# Refresh shop pools before display
 	PlayerData._check_shop_pool_refresh()
 	PlayerData._check_tool_shop_refresh()
-	Garden._check_seed_shop_refresh()
-	if get_node_or_null("/root/Orchard") != null:
-		Orchard._check_sapling_shop_refresh()
+	World.garden._check_seed_shop_refresh()
+	if get_node_or_null("/root/World") != null:
+		World.orchard._check_sapling_shop_refresh()
 
 	# Connect to PlayerData for live coin/inventory updates (Req 9.1)
 	PlayerData.data_changed.connect(_on_data_changed)
 	# Live-refresh the seed shop when a restock happens (e.g. Workshop hourglass
 	# wraps the timer and regenerates the pool while this screen is open).
-	if not Garden.garden_updated.is_connected(_on_garden_updated):
-		Garden.garden_updated.connect(_on_garden_updated)
-	if get_node_or_null("/root/Orchard") != null \
-			and Orchard.has_signal("orchard_updated") \
-			and not Orchard.orchard_updated.is_connected(_on_garden_updated):
-		Orchard.orchard_updated.connect(_on_garden_updated)
+	if not World.garden.garden_updated.is_connected(_on_garden_updated):
+		World.garden.garden_updated.connect(_on_garden_updated)
+	if get_node_or_null("/root/World") != null \
+			and World.orchard.has_signal("orchard_updated") \
+			and not World.orchard.orchard_updated.is_connected(_on_garden_updated):
+		World.orchard.orchard_updated.connect(_on_garden_updated)
 
 	# Build the full marketplace UI
 	_build_ui()
@@ -121,12 +121,12 @@ func exit() -> void:
 	# Disconnect signals (Req 1.6)
 	if PlayerData.data_changed.is_connected(_on_data_changed):
 		PlayerData.data_changed.disconnect(_on_data_changed)
-	if Garden.garden_updated.is_connected(_on_garden_updated):
-		Garden.garden_updated.disconnect(_on_garden_updated)
-	if get_node_or_null("/root/Orchard") != null \
-			and Orchard.has_signal("orchard_updated") \
-			and Orchard.orchard_updated.is_connected(_on_garden_updated):
-		Orchard.orchard_updated.disconnect(_on_garden_updated)
+	if World.garden.garden_updated.is_connected(_on_garden_updated):
+		World.garden.garden_updated.disconnect(_on_garden_updated)
+	if get_node_or_null("/root/World") != null \
+			and World.orchard.has_signal("orchard_updated") \
+			and World.orchard.orchard_updated.is_connected(_on_garden_updated):
+		World.orchard.orchard_updated.disconnect(_on_garden_updated)
 	if get_node_or_null("/root/MarketplaceAccount") != null \
 			and MarketplaceAccount.token_balance_changed.is_connected(_on_token_balance_changed):
 		MarketplaceAccount.token_balance_changed.disconnect(_on_token_balance_changed)
@@ -423,7 +423,7 @@ func _build_ui() -> void:
 
 	# Seed storage upgrade button — only when seeds/saplings are capped.
 	# Seeds/saplings are uncapped now, so this is retired (no button shown).
-	if Garden.has_seed_cap():
+	if World.garden.has_seed_cap():
 		var seed_storage_btn := Button.new()
 		seed_storage_btn.name = "SeedStorageBtn"
 		seed_storage_btn.add_theme_font_size_override("font_size", 11)
@@ -958,8 +958,8 @@ func _confirm_sale(key: String, qty: int) -> bool:
 	if not bool(PlayerData.get_market_pref("confirm_sell", true)):
 		return true
 	var coins := -1
-	if get_node_or_null("/root/Profiles") != null:
-		coins = Profiles.sell_value(key) * qty
+	if get_node_or_null("/root/Social") != null:
+		coins = Social.profiles.sell_value(key) * qty
 	return await SellConfirm.ask(self, SellConfirm.text_for(qty, ItemKeyRegistry.display_name(key), coins))
 
 
@@ -975,9 +975,9 @@ func _get_qty() -> int:
 func _rebuild_seed_shop() -> void:
 	_seed_shop_gen += 1
 	var gen := _seed_shop_gen
-	Garden._check_seed_shop_refresh()
-	if get_node_or_null("/root/Orchard") != null:
-		Orchard._check_sapling_shop_refresh()
+	World.garden._check_seed_shop_refresh()
+	if get_node_or_null("/root/World") != null:
+		World.orchard._check_sapling_shop_refresh()
 
 	var shop_grid = _seeds_content.find_child("SeedShopGrid", true, false)
 	if shop_grid == null:
@@ -1000,13 +1000,13 @@ func _rebuild_seed_shop() -> void:
 	## (still listed if you already own some of those seeds, so you can sell them).
 	var seed_indices: Array = []
 	for si in range(GardenData.PLANT_DEFS.size()):
-		if Garden.is_plant_unlocked(si) or Garden.get_seed_count(si) > 0:
+		if World.garden.is_plant_unlocked(si) or World.garden.get_seed_count(si) > 0:
 			seed_indices.append(si)
 	_apply_sort(seed_indices, _sort_mode_seeds,
 		func(idx): return str(GardenData.PLANT_DEFS[idx].get("name", "")),
 		func(idx): return int(GardenData.PLANT_DEFS[idx].get("seed_cost", 0)),
-		func(idx): return Garden.get_seed_shop_stock(idx),
-		func(idx): return Garden.get_seed_count(idx))
+		func(idx): return World.garden.get_seed_shop_stock(idx),
+		func(idx): return World.garden.get_seed_count(idx))
 
 	var _seed_batch := 0
 	for i in seed_indices:
@@ -1017,7 +1017,7 @@ func _rebuild_seed_shop() -> void:
 				staging.queue_free()
 				return  ## a newer rebuild took over
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
-		var stock: int = Garden.get_seed_shop_stock(i)
+		var stock: int = World.garden.get_seed_shop_stock(i)
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -1062,7 +1062,7 @@ func _rebuild_seed_shop() -> void:
 		name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.9))
 		info.add_child(name_lbl)
 		var detail_lbl := Label.new()
-		var effective_secs: float = Garden.get_effective_harvest_time(i)
+		var effective_secs: float = World.garden.get_effective_harvest_time(i)
 		var time_text := FormatUtils.format_duration(effective_secs)
 		## Crops are sold (not auto-harvested) — show the per-crop MARKETPLACE sell
 		## value including the garden-profit prestige, so players see what one
@@ -1096,15 +1096,15 @@ func _rebuild_seed_shop() -> void:
 		var refresh_seed_row := func() -> void:
 			if not is_instance_valid(row):
 				return
-			var cur_stock: int = Garden.get_seed_shop_stock(plant_idx)
-			var cur_owned: int = Garden.get_seed_count(plant_idx)
+			var cur_stock: int = World.garden.get_seed_shop_stock(plant_idx)
+			var cur_owned: int = World.garden.get_seed_count(plant_idx)
 			detail_lbl.text = "%s | Crop:%s | Sellback:%s | Stk:%d | Own:%d" % [
 				time_text, PlayerData.format_coins(sell_value),
 				PlayerData.format_coins(PlayerData.get_seed_sell_value(plant_idx)),
 				cur_stock, cur_owned]
 
 			var sel_qty := _get_seed_qty()
-			var space: int = maxi(Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings(), 0)
+			var space: int = maxi(World.garden.MAX_SEED_STORAGE - World.garden.get_total_seeds_and_saplings(), 0)
 			var display_qty := sel_qty
 			if sel_qty == QTY_MAX:
 				var max_q := mini(int(PlayerData.coins / maxi(seed_cost, 1)), mini(cur_stock, space))
@@ -1124,7 +1124,7 @@ func _rebuild_seed_shop() -> void:
 		staging.add_child(_wrap_row_card(row))
 
 	# Tree Saplings section in Seed Shop
-	if get_node_or_null("/root/Orchard") != null:
+	if get_node_or_null("/root/World") != null:
 		var sep := HSeparator.new()
 		staging.add_child(sep)
 
@@ -1137,17 +1137,17 @@ func _rebuild_seed_shop() -> void:
 
 		## Sort saplings by the same mode as seeds (within their own section).
 		var sapling_indices: Array = []
-		for ti in range(Orchard.TREE_DEFS.size()):
+		for ti in range(World.orchard.TREE_DEFS.size()):
 			sapling_indices.append(ti)
 		_apply_sort(sapling_indices, _sort_mode_seeds,
-			func(idx): return str(Orchard.TREE_DEFS[idx].get("fruit_name", "")),
-			func(idx): return int(Orchard.TREE_DEFS[idx].get("sapling_cost", 0)),
-			func(idx): return Orchard.get_sapling_shop_stock(idx),
-			func(idx): return Orchard.get_sapling_count(idx))
+			func(idx): return str(World.orchard.TREE_DEFS[idx].get("fruit_name", "")),
+			func(idx): return int(World.orchard.TREE_DEFS[idx].get("sapling_cost", 0)),
+			func(idx): return World.orchard.get_sapling_shop_stock(idx),
+			func(idx): return World.orchard.get_sapling_count(idx))
 
 		for t in sapling_indices:
-			var t_def: Dictionary = Orchard.TREE_DEFS[t]
-			var stock: int = Orchard.get_sapling_shop_stock(t)
+			var t_def: Dictionary = World.orchard.TREE_DEFS[t]
+			var stock: int = World.orchard.get_sapling_shop_stock(t)
 			var t_row := HBoxContainer.new()
 			t_row.add_theme_constant_override("separation", 8)
 			t_row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1161,7 +1161,7 @@ func _rebuild_seed_shop() -> void:
 			## Show the stage-0 sapling sprite (first frame in each tree's row),
 			## cropped with a minimum 24px box so small saplings stay legible
 			## without blowing up to fill the frame.
-			var atlas := _crop_atlas_to_used(Orchard.get_tree_texture(t, 0), 24)
+			var atlas := _crop_atlas_to_used(World.orchard.get_tree_texture(t, 0), 24)
 			if atlas:
 				t_icon.icon = atlas
 				t_icon.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1210,15 +1210,15 @@ func _rebuild_seed_shop() -> void:
 			var refresh_sap_row := func() -> void:
 				if not is_instance_valid(t_row):
 					return
-				var cur_stock: int = Orchard.get_sapling_shop_stock(tree_idx)
-				var cur_owned: int = Orchard.get_sapling_count(tree_idx)
+				var cur_stock: int = World.orchard.get_sapling_shop_stock(tree_idx)
+				var cur_owned: int = World.orchard.get_sapling_count(tree_idx)
 				t_detail.text = "Stk:%d | Own:%d | Sellback:%s | %s fruit:%s" % [
 					cur_stock, cur_owned,
-					PlayerData.format_coins(Orchard.get_sapling_sell_value(tree_idx)),
+					PlayerData.format_coins(World.orchard.get_sapling_sell_value(tree_idx)),
 					fruit_name, PlayerData.format_coins(fruit_price)]
 
 				var sel_qty := _get_seed_qty()
-				var space: int = maxi(Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings(), 0)
+				var space: int = maxi(World.garden.MAX_SEED_STORAGE - World.garden.get_total_seeds_and_saplings(), 0)
 				var display_qty := sel_qty
 				if sel_qty == QTY_MAX:
 					var max_q := mini(int(PlayerData.coins / maxi(sap_cost, 1)), mini(cur_stock, space))
@@ -1229,7 +1229,7 @@ func _rebuild_seed_shop() -> void:
 				var can_buy: bool = (not out_of_stock) and PlayerData.coins >= sap_cost and space > 0
 				_style_buy_row(t_icon, t_info, t_buy_btn, can_buy, out_of_stock)
 
-				t_sell_btn.text = _sell_btn_text(_seed_sell_qty(cur_owned), Orchard.get_sapling_sell_value(tree_idx))
+				t_sell_btn.text = _sell_btn_text(_seed_sell_qty(cur_owned), World.orchard.get_sapling_sell_value(tree_idx))
 				t_sell_btn.disabled = cur_owned <= 0
 
 			refresh_sap_row.call()
@@ -1281,11 +1281,11 @@ func _on_buy_seed(plant_type: int) -> void:
 	var def: Dictionary = GardenData.PLANT_DEFS[plant_type]
 	var seed_name: String = str(def["name"])
 	var cost: int = int(def["seed_cost"])
-	var stock := Garden.get_seed_shop_stock(plant_type)
+	var stock: int = World.garden.get_seed_shop_stock(plant_type)
 	if stock <= 0:
 		_show_feedback("%s is out of stock!" % seed_name, true)
 		return
-	var space := Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings()
+	var space: int = World.garden.MAX_SEED_STORAGE - World.garden.get_total_seeds_and_saplings()
 	if space <= 0:
 		_show_feedback("Seed/Sapling storage full!", true)
 		return
@@ -1303,14 +1303,14 @@ func _on_buy_seed(plant_type: int) -> void:
 		_show_feedback("Not enough coins! Need %s" % PlayerData.format_coins(cost), true)
 		return
 	_suppress_signal_refresh = true
-	if not Garden.consume_seed_shop_stock(plant_type, qty):
+	if not World.garden.consume_seed_shop_stock(plant_type, qty):
 		_suppress_signal_refresh = false
 		_show_feedback("%s is out of stock!" % seed_name, true)
 		return
 	PlayerData.coins -= cost * qty
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
-	Garden.add_seeds(plant_type, qty)
+	World.garden.add_seeds(plant_type, qty)
 	_suppress_signal_refresh = false
 	if not _refresh_tab_in_place("seeds"):
 		_rebuild_seed_shop()
@@ -1318,16 +1318,16 @@ func _on_buy_seed(plant_type: int) -> void:
 
 
 func _on_buy_sapling(tree_type: int) -> void:
-	if get_node_or_null("/root/Orchard") == null:
+	if get_node_or_null("/root/World") == null:
 		return
-	var def: Dictionary = Orchard.get_tree_def(tree_type)
+	var def: Dictionary = World.orchard.get_tree_def(tree_type)
 	var sap_name: String = "%s Sapling" % str(def.get("fruit_name", "Tree"))
 	var cost: int = int(def.get("sapling_cost", 0))
-	var stock: int = Orchard.get_sapling_shop_stock(tree_type)
+	var stock: int = World.orchard.get_sapling_shop_stock(tree_type)
 	if stock <= 0:
 		_show_feedback("%s is out of stock!" % sap_name, true)
 		return
-	var space: int = Garden.MAX_SEED_STORAGE - Garden.get_total_seeds_and_saplings()
+	var space: int = World.garden.MAX_SEED_STORAGE - World.garden.get_total_seeds_and_saplings()
 	if space <= 0:
 		_show_feedback("Seed/Sapling storage full!", true)
 		return
@@ -1348,12 +1348,12 @@ func _on_buy_sapling(tree_type: int) -> void:
 		return
 
 	_suppress_signal_refresh = true
-	if not Orchard.consume_sapling_shop_stock(tree_type, qty):
+	if not World.orchard.consume_sapling_shop_stock(tree_type, qty):
 		_suppress_signal_refresh = false
 		_show_feedback("%s is out of stock!" % sap_name, true)
 		return
 	PlayerData.coins -= cost * qty
-	Orchard.add_saplings(tree_type, qty)
+	World.orchard.add_saplings(tree_type, qty)
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
 	_suppress_signal_refresh = false
@@ -1372,7 +1372,7 @@ func _seed_sell_qty(owned: int) -> int:
 
 
 func _on_sell_seed(plant_type: int) -> void:
-	var qty := _seed_sell_qty(Garden.get_seed_count(plant_type))
+	var qty := _seed_sell_qty(World.garden.get_seed_count(plant_type))
 	if qty <= 0 or not await _confirm_sale(ItemKeyRegistry.seed_key(plant_type), qty):
 		return
 	_suppress_signal_refresh = true
@@ -1386,19 +1386,19 @@ func _on_sell_seed(plant_type: int) -> void:
 
 
 func _on_sell_sapling(tree_type: int) -> void:
-	if get_node_or_null("/root/Orchard") == null:
+	if get_node_or_null("/root/World") == null:
 		return
-	var qty := _seed_sell_qty(Orchard.get_sapling_count(tree_type))
-	var skey := ItemKeyRegistry.sapling_key(str(Orchard.get_tree_def(tree_type).get("id", "")))
+	var qty := _seed_sell_qty(World.orchard.get_sapling_count(tree_type))
+	var skey := ItemKeyRegistry.sapling_key(str(World.orchard.get_tree_def(tree_type).get("id", "")))
 	if qty <= 0 or not await _confirm_sale(skey, qty):
 		return
 	_suppress_signal_refresh = true
-	var gained := Orchard.sell_sapling(tree_type, qty)
+	var gained: int = World.orchard.sell_sapling(tree_type, qty)
 	_suppress_signal_refresh = false
 	if gained > 0:
 		if not _refresh_tab_in_place("seeds"):
 			_rebuild_seed_shop()
-		var sap_name := "%s Sapling" % str(Orchard.get_tree_def(tree_type).get("fruit_name", "Tree"))
+		var sap_name := "%s Sapling" % str(World.orchard.get_tree_def(tree_type).get("fruit_name", "Tree"))
 		_show_feedback("Sold %d× %s (+%s)" % [qty, sap_name, PlayerData.format_coins(gained)])
 
 
@@ -1710,9 +1710,9 @@ func _on_sell_tool(tool_id: int) -> void:
 ## Adds the one-time Deep Mine Excavator purchase row (5,000,000c). Only appears
 ## once the Deep Mine is unlocked; shows "Owned" state after purchase.
 func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
-	if get_node_or_null("/root/DeepMine") == null:
+	if get_node_or_null("/root/World") == null:
 		return
-	if not DeepMine.is_unlocked():
+	if not World.deep_mine.is_unlocked():
 		return
 
 	var price := DeepMineData.EXCAVATOR_COST
@@ -1726,7 +1726,7 @@ func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
 	icon_btn.custom_minimum_size = Vector2(40, 40)
 	icon_btn.focus_mode = Control.FOCUS_NONE
 	icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := DeepMine.get_excavator_texture()
+	var tex: Texture2D = World.deep_mine.get_excavator_texture()
 	if tex:
 		var sprite := TextureRect.new()
 		sprite.texture = tex
@@ -1763,7 +1763,7 @@ func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
 	var refresh_excavator := func() -> void:
 		if not is_instance_valid(row):
 			return
-		var is_owned := DeepMine.has_excavator()
+		var is_owned: bool = World.deep_mine.has_excavator()
 		if is_owned:
 			name_lbl.text = "Excavator — ✓ Owned"
 			name_lbl.modulate = Color(0.4, 1.0, 0.4)
@@ -1785,14 +1785,14 @@ func _add_excavator_row(tool_grid: Control, refreshers: Array = []) -> void:
 
 
 func _on_buy_excavator() -> void:
-	if DeepMine.has_excavator():
+	if World.deep_mine.has_excavator():
 		return
 	var price := DeepMineData.EXCAVATOR_COST
 	if PlayerData.coins < price:
 		_show_feedback("Not enough coins! Need %s more" % PlayerData.format_coins(price - PlayerData.coins), true)
 		return
 	_suppress_signal_refresh = true
-	var ok := DeepMine.buy_excavator()
+	var ok: bool = World.deep_mine.buy_excavator()
 	_suppress_signal_refresh = false
 	if ok:
 		if not _refresh_tab_in_place("tools"):
@@ -1976,8 +1976,8 @@ func _render_fruit_section(items_grid: Control) -> bool:
 			icon_btn.focus_mode = Control.FOCUS_NONE
 			icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var fruit_idx: int = f_def.get("fruit_index", 0)
-			if get_node_or_null("/root/Orchard") != null:
-				var atlas = get_node("/root/Orchard").get_fruit_texture(fruit_idx)
+			if get_node_or_null("/root/World") != null:
+				var atlas = World.orchard.get_fruit_texture(fruit_idx)
 				_add_icon_sprite(icon_btn, _crop_atlas_to_used(atlas, 16))
 			var icon_style := StyleBoxFlat.new()
 			icon_style.bg_color = Color(0.18, 0.25, 0.18)
@@ -3075,9 +3075,9 @@ func _on_buy_refresh() -> void:
 	PlayerData.coins -= PlayerData.MARKET_REFRESH_COST
 	PlayerData._generate_shop_pool()
 	PlayerData._generate_tool_shop_pool()
-	Garden._generate_seed_shop_pool()
-	if get_node_or_null("/root/Orchard") != null:
-		Orchard._generate_sapling_shop_pool()
+	World.garden._generate_seed_shop_pool()
+	if get_node_or_null("/root/World") != null:
+		World.orchard._generate_sapling_shop_pool()
 	PlayerData.save_data()
 	PlayerData.data_changed.emit()
 	_show_tab(_current_tab)
@@ -3128,7 +3128,7 @@ func _pulse_storage_btn() -> void:
 
 
 func _on_buy_seed_storage() -> void:
-	var success := Garden.buy_seed_storage()
+	var success: bool = World.garden.buy_seed_storage()
 	if success:
 		_rebuild_seed_shop()
 		_refresh_coins_label()
@@ -3140,14 +3140,14 @@ func _on_buy_seed_storage() -> void:
 
 
 func _update_seed_storage_btn(btn: Button) -> void:
-	btn.disabled = not Garden.can_buy_seed_storage()
-	if Garden.seed_storage_upgrades >= GardenData.MAX_SEED_STORAGE_UPGRADES:
+	btn.disabled = not World.garden.can_buy_seed_storage()
+	if World.garden.seed_storage_upgrades >= GardenData.MAX_SEED_STORAGE_UPGRADES:
 		btn.text = "Seeds/Saplings Storage Maxed (%d/%d)" % [
-			Garden.MAX_SEED_STORAGE, Garden.MAX_SEED_STORAGE]
+			World.garden.MAX_SEED_STORAGE, World.garden.MAX_SEED_STORAGE]
 	else:
-		var cost := Garden.get_seed_storage_cost()
+		var cost: int = World.garden.get_seed_storage_cost()
 		btn.text = "+10 Seeds/Saplings Storage (%s) — %d/%d slots" % [
-			PlayerData.format_number(cost), Garden.MAX_SEED_STORAGE,
+			PlayerData.format_number(cost), World.garden.MAX_SEED_STORAGE,
 			GardenData.BASE_SEED_STORAGE + GardenData.MAX_SEED_STORAGE_UPGRADES * GardenData.SEED_STORAGE_UPGRADE_SLOTS]
 
 
@@ -3194,11 +3194,11 @@ func _refresh_seed_info_label() -> void:
 	var info_label := _seeds_content.get_node_or_null("SeedInfoLabel") as Label
 	if info_label == null:
 		return
-	if Garden.has_seed_cap():
+	if World.garden.has_seed_cap():
 		info_label.text = "Seeds/Saplings: %d/%d" % [
-			Garden.get_total_seeds_and_saplings(), Garden.MAX_SEED_STORAGE]
+			World.garden.get_total_seeds_and_saplings(), World.garden.MAX_SEED_STORAGE]
 	else:
-		info_label.text = "Seeds/Saplings: %d" % Garden.get_total_seeds_and_saplings()
+		info_label.text = "Seeds/Saplings: %d" % World.garden.get_total_seeds_and_saplings()
 
 
 func _refresh_tool_info_label() -> void:

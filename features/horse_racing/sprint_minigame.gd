@@ -124,8 +124,8 @@ func _ready() -> void:
 	vbox.add_child(_field)
 
 	var bg_tex: Texture2D = null
-	if ResourceLoader.exists(HorseRacing.TRAINING_BG_PATH):
-		bg_tex = load(HorseRacing.TRAINING_BG_PATH) as Texture2D
+	if ResourceLoader.exists(World.horse_racing.TRAINING_BG_PATH):
+		bg_tex = load(World.horse_racing.TRAINING_BG_PATH) as Texture2D
 	_bg_a = _make_bg(bg_tex)
 	_bg_b = _make_bg(bg_tex)
 	_field.add_child(_bg_a)
@@ -140,7 +140,7 @@ func _ready() -> void:
 	## Sheet faces left; horse runs left->right, so mirror horizontally.
 	_horse.pivot_offset = Vector2(HORSE_SIZE / 2.0, HORSE_SIZE / 2.0)
 	_horse.scale = Vector2(-1, 1)
-	_horse.texture = HorseRacing.breed_run_frame(_breed, 0)
+	_horse.texture = World.horse_racing.breed_run_frame(_breed, 0)
 	_field.add_child(_horse)
 
 	## Traffic-light lamp — a big coloured dot in the top-right of the field.
@@ -289,7 +289,7 @@ func _process(delta: float) -> void:
 	## Animate the gait faster the quicker the horse is moving.
 	_run_t += delta * (RUN_FPS_BASE + _speed * RUN_FPS_PER_SPEED)
 	if _horse != null:
-		_horse.texture = HorseRacing.breed_run_frame(_breed, int(_run_t))
+		_horse.texture = World.horse_racing.breed_run_frame(_breed, int(_run_t))
 
 
 func _on_sprint() -> void:

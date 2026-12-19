@@ -216,7 +216,7 @@ func _refresh_inner() -> void:
 		lines.append("Seed Shop Level %d  •  %s seeds per bag  •  You own %s seeds" % [
 			lvl, PlayerData.format_number(FertilizerData.BAG_SEEDS),
 			PlayerData.format_number(FertilizerData.total_owned_seeds())])
-		if not BusinessDistrict.is_bonus_active(FertilizerData.SHOP_ID):
+		if not Business.district.is_bonus_active(FertilizerData.SHOP_ID):
 			lines.append("⚠ Put the Seed Shop in a district slot (or max it) to make fertilizer.")
 	_info.text = "\n".join(lines)
 
@@ -232,7 +232,7 @@ func _refresh_inner() -> void:
 	var mw := FertilizerData.max_weight()
 	for pt in _spins:
 		var spin: SpinBox = _spins[pt]
-		var owned := Garden.get_seed_count(int(pt))
+		var owned: int = World.garden.get_seed_count(int(pt))
 		var want: int = mini(int(_hopper.get(pt, 0)), owned)
 		if want > 0:
 			_hopper[pt] = want

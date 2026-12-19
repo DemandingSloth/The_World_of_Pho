@@ -24,17 +24,17 @@ func enter(params: Dictionary = {}) -> void:
 	if _account_id == "" or _account_id == MarketplaceAccount.account_id:
 		_account_id = ""
 		_set_status("Loading your profile…")
-		if get_node_or_null("/root/HorseRacing") != null and MarketplaceAccount.has_account():
-			await HorseRacing.refresh()
-		if get_node_or_null("/root/DiscordBadges") != null:
-			await DiscordBadges.refresh()
+		if get_node_or_null("/root/World") != null and MarketplaceAccount.has_account():
+			await World.horse_racing.refresh()
+		if get_node_or_null("/root/Social") != null:
+			await Social.discord_badges.refresh()
 		if not is_instance_valid(_content):
 			return
-		_render(Profiles.build_local_profile(), true)
-		Profiles.publish()
+		_render(Social.profiles.build_local_profile(), true)
+		Social.profiles.publish()
 	else:
 		_set_status("Loading profile…")
-		var res: Dictionary = await Profiles.get_crowd_profile(_account_id)
+		var res: Dictionary = await Social.profiles.get_crowd_profile(_account_id)
 		if not is_instance_valid(_content):
 			return
 		if not res.get("ok", false):
@@ -149,7 +149,7 @@ func _render(p: Dictionary, own: bool) -> void:
 		trade_btn.pressed.connect(func():
 			trade_btn.disabled = true
 			_set_status("Opening trade…")
-			var res: Dictionary = await Trades.open_with(pid)
+			var res: Dictionary = await Social.trades.open_with(pid)
 			if not is_instance_valid(trade_btn):
 				return
 			trade_btn.disabled = false
@@ -283,7 +283,7 @@ func _render(p: Dictionary, own: bool) -> void:
 func _render_badges(ids: Array, own: bool) -> void:
 	var known: Array[String] = []
 	for b in ids:
-		if DiscordBadges.is_known(str(b)) and not known.has(str(b)):
+		if Social.discord_badges.is_known(str(b)) and not known.has(str(b)):
 			known.append(str(b))
 	if known.is_empty():
 		if own:
@@ -300,7 +300,7 @@ func _render_badges(ids: Array, own: bool) -> void:
 
 
 func _badge_card(id: String) -> Control:
-	var def := DiscordBadges.badge_def(id)
+	var def: Dictionary = Social.discord_badges.badge_def(id)
 	var card := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.20, 0.22, 0.38, 0.55)
@@ -313,7 +313,7 @@ func _badge_card(id: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	card.add_child(row)
-	var tex := DiscordBadges.badge_texture(id)
+	var tex: Texture2D = Social.discord_badges.badge_texture(id)
 	if tex != null:
 		var icon := TextureRect.new()
 		icon.texture = tex
@@ -353,8 +353,8 @@ func _section(id: String, title: String, own: bool) -> void:
 		var cb := CheckBox.new()
 		cb.text = "Show to crowd"
 		cb.add_theme_font_size_override("font_size", 11)
-		cb.button_pressed = Profiles.is_section_visible(id)
-		cb.toggled.connect(func(on: bool): Profiles.set_section_visible(id, on))
+		cb.button_pressed = Social.profiles.is_section_visible(id)
+		cb.toggled.connect(func(on: bool): Social.profiles.set_section_visible(id, on))
 		row.add_child(cb)
 	_content.add_child(row)
 
@@ -383,8 +383,8 @@ func _horse_row(h: Dictionary) -> Control:
 	icon.custom_minimum_size = Vector2(56, 56)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if get_node_or_null("/root/HorseRacing") != null:
-		icon.texture = HorseRacing.breed_texture(str(h.get("breed", "")))
+	if get_node_or_null("/root/World") != null:
+		icon.texture = World.horse_racing.breed_texture(str(h.get("breed", "")))
 	row.add_child(icon)
 	var info := Label.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -537,8 +537,8 @@ func _open_gallery_add() -> void:
 func _rerender_own() -> void:
 	if _account_id != "":
 		return
-	_render(Profiles.build_local_profile(), true)
-	Profiles.publish(true)
+	_render(Social.profiles.build_local_profile(), true)
+	Social.profiles.publish(true)
 
 
 ## A centred modal on its own CanvasLayer. The content VBox is in meta "box".
@@ -599,7 +599,7 @@ func _open_horse_picker() -> void:
 	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
 	var t := Label.new()
-	t.text = "Pick up to %d horses for your profile" % Profiles.MAX_STABLE_HORSES
+	t.text = "Pick up to %d horses for your profile" % Social.profiles.MAX_STABLE_HORSES
 	t.add_theme_font_size_override("font_size", 14)
 	t.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	box.add_child(t)
@@ -607,7 +607,7 @@ func _open_horse_picker() -> void:
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg.add_theme_font_size_override("font_size", 11)
 	msg.add_theme_color_override("font_color", Color(0.95, 0.6, 0.45))
-	var horses: Array = HorseRacing.horses if get_node_or_null("/root/HorseRacing") != null else []
+	var horses: Array = World.horse_racing.horses if get_node_or_null("/root/World") != null else []
 	if horses.is_empty():
 		var none := Label.new()
 		none.text = "You don't own any horses yet (or they couldn't be loaded)."
@@ -620,11 +620,11 @@ func _open_horse_picker() -> void:
 			"  — pastured" if str(h.get("status", "")) != "active" else ""]
 		cb.add_theme_font_size_override("font_size", 12)
 		cb.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
-		cb.button_pressed = Profiles.is_on_stable(id)
+		cb.button_pressed = Social.profiles.is_on_stable(id)
 		cb.toggled.connect(func(on: bool):
-			if on == Profiles.is_on_stable(id):
+			if on == Social.profiles.is_on_stable(id):
 				return
-			var err := Profiles.toggle_stable_horse(id)
+			var err: String = Social.profiles.toggle_stable_horse(id)
 			if err != "":
 				msg.text = err
 				cb.set_pressed_no_signal(false)
@@ -637,8 +637,8 @@ func _open_horse_picker() -> void:
 	done.custom_minimum_size = Vector2(0, 44)
 	done.pressed.connect(func():
 		layer.queue_free()
-		_render(Profiles.build_local_profile(), true)
-		Profiles.publish(true))
+		_render(Social.profiles.build_local_profile(), true)
+		Social.profiles.publish(true))
 	box.add_child(done)
 
 

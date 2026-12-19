@@ -68,10 +68,10 @@ func set_section_visible(id: String, on: bool) -> void:
 ## Horses currently picked for the profile stable that the player still owns.
 func stable_horses() -> Array:
 	var out: Array = []
-	if get_node_or_null("/root/HorseRacing") == null:
+	if get_node_or_null("/root/World") == null:
 		return out
 	for id in stable_horse_ids:
-		var h: Dictionary = HorseRacing.horse_by_id(id)
+		var h: Dictionary = World.horse_racing.horse_by_id(id)
 		if not h.is_empty():
 			out.append(h)
 	return out
@@ -94,11 +94,11 @@ func toggle_stable_horse(horse_id: String) -> String:
 	return ""
 
 func _prune_stable() -> void:
-	if get_node_or_null("/root/HorseRacing") == null or HorseRacing.horses.is_empty():
+	if get_node_or_null("/root/World") == null or World.horse_racing.horses.is_empty():
 		return  ## horses not loaded yet: keep the picks
 	var keep: Array[String] = []
 	for id in stable_horse_ids:
-		if not HorseRacing.horse_by_id(id).is_empty():
+		if not World.horse_racing.horse_by_id(id).is_empty():
 			keep.append(id)
 	stable_horse_ids = keep
 
@@ -146,8 +146,8 @@ func base_value(key: String) -> int:
 			return PlayerData.PRESENT_SELL_VALUE
 		"sapling":
 			var tt: int = MarketplaceInventoryBridge._tree_type_from_key_id(PlayerData, id)
-			if tt != -1 and get_node_or_null("/root/Orchard") != null:
-				return Orchard.get_sapling_sell_value(tt)
+			if tt != -1 and get_node_or_null("/root/World") != null:
+				return World.orchard.get_sapling_sell_value(tt)
 		"material":
 			return PlayerData.WONDERSTONE_COIN_VALUE if id == "wonderstone" else 0
 		"vessel":
@@ -201,7 +201,7 @@ func sell_value(key: String) -> int:
 
 ## Sell-back value of a horse (stat total × 50,000).
 func horse_value(h: Dictionary) -> int:
-	return HorseRacing.sell_price_for(float(h.get("life", 0)), float(h.get("speed", 0)),
+	return World.horse_racing.sell_price_for(float(h.get("life", 0)), float(h.get("speed", 0)),
 		float(h.get("endurance", 0)))
 
 ## Coins + every owned item at YOUR sell price (bonuses included) + horses
@@ -216,8 +216,8 @@ func net_worth() -> int:
 	## Display gallery pieces aren't in the normal stores, so add them here.
 	for key in PlayerData.gallery:
 		total += PlayerData.gallery_count(str(key)) * sell_value(str(key))
-	if get_node_or_null("/root/HorseRacing") != null:
-		for h in HorseRacing.horses:
+	if get_node_or_null("/root/World") != null:
+		for h in World.horse_racing.horses:
 			total += horse_value(h)
 	return total
 
@@ -282,8 +282,8 @@ func note_race_results(races: Array) -> void:
 ## Total race wins across the horses you own now (from the server's horse data).
 func total_race_wins() -> int:
 	var n := 0
-	if get_node_or_null("/root/HorseRacing") != null:
-		for h in HorseRacing.horses:
+	if get_node_or_null("/root/World") != null:
+		for h in World.horse_racing.horses:
 			n += int(h.get("wins", 0))
 	return n
 
@@ -360,7 +360,7 @@ func build_local_profile() -> Dictionary:
 		"net_worth": net_worth(),
 		"tokens": MarketplaceAccount.token_balance,
 		## Badges come from the server (granted by the Discord bot); never uploaded.
-		"badges": DiscordBadges.owned.duplicate() if get_node_or_null("/root/DiscordBadges") != null else [],
+		"badges": Social.discord_badges.owned.duplicate() if get_node_or_null("/root/Social") != null else [],
 		"data": {
 			"stable": horses,
 			"gallery": gallery_snapshot(),

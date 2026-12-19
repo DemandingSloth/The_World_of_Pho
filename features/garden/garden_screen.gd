@@ -13,7 +13,7 @@ func enter(params: Dictionary = {}) -> void:
 	# Hare heist: each ready crop rolls a small chance of being stolen. If a heist
 	# is pending (new, or left unresolved last visit), send the player to the
 	# chase mini game instead of building the garden.
-	if Garden.roll_hare_heist():
+	if World.garden.roll_hare_heist():
 		_get_navigator().navigate_to("hare_chase")
 		return
 
@@ -21,14 +21,14 @@ func enter(params: Dictionary = {}) -> void:
 	_build_ui()
 
 	# Connect to Garden autoload signal for live updates (Req 9.1, 9.4)
-	if not Garden.garden_updated.is_connected(_on_garden_updated):
-		Garden.garden_updated.connect(_on_garden_updated)
+	if not World.garden.garden_updated.is_connected(_on_garden_updated):
+		World.garden.garden_updated.connect(_on_garden_updated)
 
 
 func exit() -> void:
 	# Disconnect Garden signals (Req 1.6)
-	if Garden.garden_updated.is_connected(_on_garden_updated):
-		Garden.garden_updated.disconnect(_on_garden_updated)
+	if World.garden.garden_updated.is_connected(_on_garden_updated):
+		World.garden.garden_updated.disconnect(_on_garden_updated)
 
 	# Clean up GardenUI reference
 	if _garden_ui != null:

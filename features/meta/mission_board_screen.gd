@@ -629,7 +629,7 @@ func _gem_mission_destination() -> String:
 	if lvl >= 3:
 		return "gold_panning"
 	## No Gold Panning yet — send them to whatever mine feature is open.
-	if get_node_or_null("/root/DeepMine") != null and DeepMine.is_unlocked():
+	if get_node_or_null("/root/World") != null and World.deep_mine.is_unlocked():
 		return "deep_mine"
 	if lvl >= 10:
 		return "prospectors"

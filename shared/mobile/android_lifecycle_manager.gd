@@ -187,15 +187,15 @@ func save_quick_state() -> void:
 		stack_data.append(item)
 	config.set_value("navigation", "navigation_stack", stack_data)
 
-	## Battle state — serialize if a GameManager is active in the scene tree
+	## Battle state — serialize if a GameManager is active in the scene tree (0 = Phase.CAMPAIGN_SETUP)
 	var game_manager := _find_game_manager()
-	if game_manager != null and game_manager.current_phase != GameManager.Phase.CAMPAIGN_SETUP:
+	if game_manager != null and int(game_manager.get("current_phase")) != 0:
 		var battle_data := serialize_battle_state(game_manager)
 		config.set_value("battle", "state", battle_data)
 
 	## Mining state — serialize if a MiningGame is active
 	var mining_game := _find_mining_game()
-	if mining_game != null and mining_game.is_game_active():
+	if mining_game != null and mining_game.has_method("is_game_active") and bool(mining_game.call("is_game_active")):
 		var mining_data := _serialize_mining_state(mining_game)
 		config.set_value("mining", "state", mining_data)
 
@@ -246,7 +246,7 @@ func restore_quick_state() -> Dictionary:
 
 
 ## Serializes the full battle state from a GameManager instance.
-func serialize_battle_state(game_manager: GameManager) -> Dictionary:
+func serialize_battle_state(game_manager: Node) -> Dictionary:
 	var data: Dictionary = {}
 
 	## Phase
@@ -291,9 +291,11 @@ func serialize_battle_state(game_manager: GameManager) -> Dictionary:
 		movement_data["phase_complete"] = game_manager.movement.phase_complete
 		## Serialize moved_pieces as board positions (since piece refs won't persist)
 		var moved_positions: Array = []
-		if game_manager.board != null:
-			for piece_ref in game_manager.movement.moved_pieces:
-				var pos := game_manager.board.find_piece(piece_ref)
+		var board_obj: Variant = game_manager.get("board")
+		var movement_obj: Variant = game_manager.get("movement")
+		if board_obj != null and movement_obj != null:
+			for piece_ref in movement_obj.moved_pieces:
+				var pos: Array = board_obj.find_piece(piece_ref)
 				if pos[0] != -1:
 					moved_positions.append(pos)
 		movement_data["moved_pieces"] = moved_positions
@@ -316,12 +318,12 @@ func serialize_battle_state(game_manager: GameManager) -> Dictionary:
 
 
 ## Deserializes battle state and restores it into a GameManager instance.
-func deserialize_battle_state(data: Dictionary, game_manager: GameManager) -> void:
+func deserialize_battle_state(data: Dictionary, game_manager: Node) -> void:
 	if data.is_empty():
 		return
 
 	## Restore phase
-	game_manager.current_phase = data.get("phase", 0) as GameManager.Phase
+	game_manager.set("current_phase", int(data.get("phase", 0)))
 
 	## Restore terrain
 	var campaign_data: Dictionary = data.get("campaign_state", {})
@@ -368,40 +370,46 @@ func deserialize_battle_state(data: Dictionary, game_manager: GameManager) -> vo
 		var moved_positions: Array = movement_data.get("moved_pieces", [])
 		for pos in moved_positions:
 			if pos is Array and pos.size() >= 2:
-				var piece := game_manager.board.get_piece(pos[0], pos[1])
+				var piece: Piece = game_manager.board.get_piece(pos[0], pos[1])
 				if piece != null:
 					game_manager.movement.moved_pieces[piece] = true
 
 	## Restore campaign state
 	if not campaign_data.is_empty():
-		game_manager.campaign = CampaignManager.new()
-		game_manager.campaign.current_battle = campaign_data.get("current_battle", 0)
-		game_manager.campaign.wins = campaign_data.get("wins", 0)
-		game_manager.campaign.is_active = campaign_data.get("is_active", false)
+		var campaign_script: GDScript = load("uid://bp1t70sw1qm22") as GDScript
+		var camp: RefCounted = campaign_script.new()
+		camp.set("current_battle", int(campaign_data.get("current_battle", 0)))
+		camp.set("wins", int(campaign_data.get("wins", 0)))
+		camp.set("is_active", bool(campaign_data.get("is_active", false)))
 		var enemy_seq: Array = campaign_data.get("enemy_sequence", [])
-		game_manager.campaign.enemy_sequence.clear()
+		var seq_arr: Array = camp.get("enemy_sequence")
+		seq_arr.clear()
 		for et in enemy_seq:
-			game_manager.campaign.enemy_sequence.append(int(et))
+			seq_arr.append(int(et))
+		game_manager.set("campaign", camp)
 
 
 ## ── Mining State Serialization ──────────────────────────────────────
 
 
-func _serialize_mining_state(mining_game: MiningGame) -> Dictionary:
+func _serialize_mining_state(mining_game: Node) -> Dictionary:
 	var data: Dictionary = {}
-	data["grid_width"] = mining_game.grid_width
-	data["grid_height"] = mining_game.grid_height
-	data["mine_count"] = mining_game.mine_count
-	data["flags_placed"] = mining_game._flags_placed
-	data["cells_revealed"] = mining_game._cells_revealed
-	data["player_digs"] = mining_game._player_digs
+	var gw: int = int(mining_game.get("grid_width"))
+	var gh: int = int(mining_game.get("grid_height"))
+	data["grid_width"] = gw
+	data["grid_height"] = gh
+	data["mine_count"] = int(mining_game.get("mine_count"))
+	data["flags_placed"] = int(mining_game.get("_flags_placed"))
+	data["cells_revealed"] = int(mining_game.get("_cells_revealed"))
+	data["player_digs"] = int(mining_game.get("_player_digs"))
 
 	## Serialize cells as 2D array of cell state dictionaries
 	var cells: Array = []
-	for r in range(mining_game.grid_height):
+	var src_cells: Array = mining_game.get("_cells")
+	for r in range(gh):
 		var row_data: Array = []
-		for c in range(mining_game.grid_width):
-			var cell: Dictionary = mining_game._cells[r][c]
+		for c in range(gw):
+			var cell: Dictionary = src_cells[r][c]
 			row_data.append({
 				"is_mine": cell["is_mine"],
 				"adjacent_count": cell["adjacent_count"],
@@ -440,8 +448,8 @@ func _deserialize_piece(data) -> Piece:
 ## Persist all autoload data to user:// storage (Req 4.6, 7.2)
 func _persist_all_data() -> void:
 	PlayerData.save_data()
-	if Garden:
-		Garden.save_data()
+	if World != null and World.is_garden_loaded():
+		World.garden.save_data()
 	if Achievements:
 		Achievements.save_data()
 	if MissionBoard:
@@ -474,20 +482,20 @@ func _show_corruption_notification() -> void:
 ## ── Scene Tree Helpers ──────────────────────────────────────────────
 
 
-func _find_game_manager() -> GameManager:
+func _find_game_manager() -> Node:
 	## Search the scene tree for a GameManager node
 	var root := get_tree().current_scene
 	if root == null:
 		return null
-	return _find_node_of_type(root, "GameManager") as GameManager
+	return _find_node_of_type(root, "GameManager")
 
 
-func _find_mining_game() -> MiningGame:
+func _find_mining_game() -> Node:
 	## Search the scene tree for a MiningGame node
 	var root := get_tree().current_scene
 	if root == null:
 		return null
-	return _find_node_of_type(root, "MiningGame") as MiningGame
+	return _find_node_of_type(root, "MiningGame")
 
 
 func _find_node_of_type(node: Node, type_name: String) -> Node:

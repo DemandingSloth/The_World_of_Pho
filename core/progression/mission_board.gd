@@ -250,12 +250,20 @@ func _ready() -> void:
 
 
 func _connect_signals() -> void:
-	if Garden != null and not Garden.garden_updated.is_connected(_on_garden_updated):
-		Garden.garden_updated.connect(_on_garden_updated)
+	if World != null:
+		if World.is_garden_loaded():
+			_connect_garden_signal(World.garden)
+		elif World.has_signal("garden_ready") and not World.garden_ready.is_connected(_connect_garden_signal):
+			World.garden_ready.connect(_connect_garden_signal)
 	if Achievements != null and not Achievements.achievement_unlocked.is_connected(
 			_on_achievement_unlocked
 		):
 		Achievements.achievement_unlocked.connect(_on_achievement_unlocked)
+
+
+func _connect_garden_signal(garden_node: Node) -> void:
+	if garden_node != null and not garden_node.garden_updated.is_connected(_on_garden_updated):
+		garden_node.garden_updated.connect(_on_garden_updated)
 
 
 func _notification(what: int) -> void:
@@ -288,14 +296,14 @@ func _add_progress(slot: int, amount: int = 1) -> void:
 ## guild_mission_contributions row — no existing logic is changed.
 ## `mission_type` is a MissionType enum int; `amount` is the progress increment.
 func _record_guild_contribution(mission_type: int, amount: int = 1) -> void:
-	if get_node_or_null("/root/GuildManager") == null:
+	if get_node_or_null("/root/Guilds") == null:
 		return
-	if not GuildManager.is_in_guild() or not GuildManager.perks_active():
+	if not Guilds.manager.is_in_guild() or not Guilds.manager.perks_active():
 		return
-	var base_key := GuildManager.mission_type_to_base_key(mission_type)
+	var base_key: String = Guilds.manager.mission_type_to_base_key(mission_type)
 	if base_key == "":
 		return
-	GuildManager.record_contribution(base_key, amount)
+	Guilds.manager.record_contribution(base_key, amount)
 
 
 ## Call when a gem is collected (from gold panning or mining).
@@ -757,10 +765,13 @@ func _replace_mission(slot: int) -> void:
 
 
 func _ensure_all_slots_filled() -> void:
+	var changed := false
 	for i in range(3):
 		if missions[i] == null or bool(missions[i].get("claimed", false)):
 			missions[i] = _generate_mission(i as Difficulty)
-	save_data()
+			changed = true
+	if changed:
+		save_data()
 
 
 ## Weighted random pick: returns an element of `items` chosen by parallel

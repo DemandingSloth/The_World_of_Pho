@@ -3,11 +3,18 @@ extends Node
 signal resource_ready(path: String, resource: Resource)
 signal resource_failed(path: String)
 
+const INITIAL_HOME_SCENE := "res://features/home/home_screen.tscn"
+
 var _cache: Dictionary[String, Resource] = {}
 var _inflight: Dictionary[String, bool] = {}
 var _deferred_queue: Array[Dictionary] = []
 var _initialized_keys: Dictionary[String, bool] = {}
 var _processing_deferred := false
+
+func _ready() -> void:
+	## Start loading the Home screen on a background worker thread immediately
+	## so it finishes while later autoloads are still initializing.
+	prefetch(INITIAL_HOME_SCENE)
 
 ## Returns a cached resource immediately, or loads it asynchronously
 ## without freezing the main thread.

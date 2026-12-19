@@ -59,7 +59,7 @@ func side_value(items: Array) -> int:
 	var total := 0
 	for e in items:
 		if e is Dictionary:
-			total += int(e.get("qty", 0)) * Profiles.base_value(str(e.get("key", "")))
+			total += int(e.get("qty", 0)) * Social.profiles.base_value(str(e.get("key", "")))
 	return total
 
 

@@ -18,7 +18,7 @@ const GOLDEN_WORTH := 5
 
 
 static func level() -> int:
-	return BusinessDistrict.get_level(SHOP_ID)
+	return Business.district.get_level(SHOP_ID)
 
 ## Lemons (and watermelons) needed per recipe at a level.
 static func per_recipe(lvl: int = -1) -> int:
@@ -81,10 +81,10 @@ func exit() -> void:
 
 
 static func unlocked() -> bool:
-	return BusinessDistrict.get_level(SHOP_ID) >= 1
+	return Business.district.get_level(SHOP_ID) >= 1
 
 static func playable() -> bool:
-	return unlocked() and BusinessDistrict.is_bonus_active(SHOP_ID)
+	return unlocked() and Business.district.is_bonus_active(SHOP_ID)
 
 
 func _build_ui() -> void:
@@ -156,7 +156,7 @@ func _build_ui() -> void:
 
 
 func _show_ready() -> void:
-	var lines: Array[String] = ["Lemonaid Stand Level %d" % BusinessDistrict.get_level(SHOP_ID)]
+	var lines: Array[String] = ["Lemonaid Stand Level %d" % Business.district.get_level(SHOP_ID)]
 	if not unlocked():
 		lines.append("Deposit lemons into the Lemonaid Stand to reach Level 1 and unlock Fruit Catch.")
 	elif not playable():
@@ -203,8 +203,8 @@ func _on_game_over() -> void:
 	var l := _canvas.lemons
 	var w := _canvas.melons
 	var n := _recipes_for(l, w)
-	if get_node_or_null("/root/Profiles") != null:
-		Profiles.record_best("fruit_catch", l + w)
+	if get_node_or_null("/root/Social") != null:
+		Social.profiles.record_best("fruit_catch", l + w)
 	if n > 0:
 		PlayerData.add_recipe(RECIPE_ID, n)
 		_status.text = "🍹 Game over! You caught %s lemons and %s watermelons%s: +%d Citrus Melon Lemonade recipe%s." % [

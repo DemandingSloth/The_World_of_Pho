@@ -206,7 +206,7 @@ func _add_prestige_section() -> void:
 
 func _add_business_section() -> void:
 	_add_source_header("🏪 Business District")
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		_add_note("Business District unavailable.")
 		return
 
@@ -215,36 +215,36 @@ func _add_business_section() -> void:
 	## Sell / reward multipliers — show when the backing shop is active.
 	## [shop_id, label, value-string]
 	var mult_rows := [
-		["flower",    "🌻 Flower Shop — Flower sell",      _pct(BusinessDistrict.crop_sell_multiplier("sunflower"))],
-		["farmer",    "🥦 Farmer's Stand — Veg sell",      _pct(BusinessDistrict.crop_sell_multiplier("beans"))],
-		["smoothie",  "🍹 Smoothie Shop — Fruit sell",     _pct(BusinessDistrict.fruit_sell_multiplier("apple"))],
-		["lemonaid",  "🍋 Lemonaid Stand — Lemon sell",    _pct(BusinessDistrict.fruit_sell_multiplier("lemon"))],
-		["bank",      "🏦 Bank of Pho — Coin rewards",     _pct(BusinessDistrict.coin_reward_multiplier())],
-		["blackpearl","⚫ Black Pearl — Mine find rate",   _pct(BusinessDistrict.mine_find_multiplier())],
-		["carl",      "🏗️ Carl's — Market restock",        _pct(BusinessDistrict.market_stock_multiplier())],
-		["jewelers",  "💍 Jewelers — Saw speed",           _pct(BusinessDistrict.saw_speed_multiplier())],
-		["carpenter", "🪚 Carpenter's — Orchard grow time", _pct(BusinessDistrict.orchard_growth_multiplier())],
-		["miners",    "⛏️ Miners Source — Tool price",      _pct(BusinessDistrict.tool_price_multiplier(0))],
+		["flower",    "🌻 Flower Shop — Flower sell",      _pct(Business.district.crop_sell_multiplier("sunflower"))],
+		["farmer",    "🥦 Farmer's Stand — Veg sell",      _pct(Business.district.crop_sell_multiplier("beans"))],
+		["smoothie",  "🍹 Smoothie Shop — Fruit sell",     _pct(Business.district.fruit_sell_multiplier("apple"))],
+		["lemonaid",  "🍋 Lemonaid Stand — Lemon sell",    _pct(Business.district.fruit_sell_multiplier("lemon"))],
+		["bank",      "🏦 Bank of Pho — Coin rewards",     _pct(Business.district.coin_reward_multiplier())],
+		["blackpearl","⚫ Black Pearl — Mine find rate",   _pct(Business.district.mine_find_multiplier())],
+		["carl",      "🏗️ Carl's — Market restock",        _pct(Business.district.market_stock_multiplier())],
+		["jewelers",  "💍 Jewelers — Saw speed",           _pct(Business.district.saw_speed_multiplier())],
+		["carpenter", "🪚 Carpenter's — Orchard grow time", _pct(Business.district.orchard_growth_multiplier())],
+		["miners",    "⛏️ Miners Source — Tool price",      _pct(Business.district.tool_price_multiplier(0))],
 	]
 	for r in mult_rows:
 		var shop_id: String = str(r[0])
-		var active := BusinessDistrict.is_bonus_active(shop_id)
-		var lvl := BusinessDistrict.get_level(shop_id) if active else 0
+		var active: bool = Business.district.is_bonus_active(shop_id)
+		var lvl: int = Business.district.get_level(shop_id) if active else 0
 		if active:
 			any = true
 		_add_row("%s  (Lv.%d)" % [r[1], lvl], str(r[2]), active)
 
 	## Seed Shop — extra harvest units (additive integer, not a multiplier).
-	if BusinessDistrict.is_bonus_active("seed"):
-		var extra := BusinessDistrict.harvest_yield_bonus()
+	if Business.district.is_bonus_active("seed"):
+		var extra: int = Business.district.harvest_yield_bonus()
 		if extra > 0:
 			any = true
-			_add_row("🌰 Seed Shop — Extra harvest  (Lv.%d)" % BusinessDistrict.get_level("seed"), "+%d/harvest" % extra)
+			_add_row("🌰 Seed Shop — Extra harvest  (Lv.%d)" % Business.district.get_level("seed"), "+%d/harvest" % extra)
 
 	## Luck (Lucky's Lucky Loot) — informational, not a yield multiplier.
-	if BusinessDistrict.is_bonus_active("lucky"):
+	if Business.district.is_bonus_active("lucky"):
 		any = true
-		_add_row("🍀 Lucky's Lucky Loot — Luck  (Lv.%d)" % BusinessDistrict.get_level("lucky"), "%d" % BusinessDistrict.current_luck())
+		_add_row("🍀 Lucky's Lucky Loot — Luck  (Lv.%d)" % Business.district.get_level("lucky"), "%d" % Business.district.current_luck())
 
 	if not any:
 		_add_note("No active shop bonuses. Assign shops to slots in the Business District.")
@@ -265,18 +265,18 @@ const GUILD_PERK_ROWS := [
 
 func _add_guild_section() -> void:
 	_add_source_header("⚔️ Guild")
-	if get_node_or_null("/root/GuildManager") == null or not GuildManager.is_in_guild():
+	if get_node_or_null("/root/Guilds") == null or not Guilds.manager.is_in_guild():
 		_add_note("Not in a guild. Join or create one to earn guild perks.")
 		return
 
 	## During the join probation window, perks are earned but not yet applied.
-	if not GuildManager.perks_active():
+	if not Guilds.manager.perks_active():
 		_add_note("⏳ Guild perks are on join cooldown — shown here but not applied yet.")
 
 	var any := false
 	for r in GUILD_PERK_ROWS:
 		var key: String = str(r[0])
-		var lvl: int = int(GuildManager.guild_upgrades.get(key, 0))
+		var lvl: int = int(Guilds.manager.guild_upgrades.get(key, 0))
 		if lvl <= 0:
 			continue
 		any = true
@@ -296,7 +296,7 @@ func _add_other_section() -> void:
 	var any := false
 
 	## List each equipped jewelry slot's bonus + level (count-scaled).
-	if get_node_or_null("/root/JewelryBonus") != null:
+	if get_node_or_null("/root/Business") != null:
 		var equipped: Dictionary = PlayerData.equipped_jewelry()
 		for slot in ["ring", "necklace", "misc"]:
 			var jid := str(equipped[slot])
@@ -304,11 +304,11 @@ func _add_other_section() -> void:
 				continue
 			var def := PlayerData.get_jewelry_def(jid)
 			var bonus := str(def.get("bonus", ""))
-			var lvl := JewelryBonus.level_for_count(PlayerData.get_jewelry_bonus_count(jid))
+			var lvl: int = Business.jewelry_bonus.level_for_count(PlayerData.get_jewelry_bonus_count(jid))
 			if lvl <= 0:
 				continue
 			any = true
-			var pct := JewelryBonus.pct_for_level(lvl)
+			var pct: float = Business.jewelry_bonus.pct_for_level(lvl)
 			_add_row("💍 %s (Lv.%d)" % [str(def.get("name", jid)), lvl],
 				"%s +%d%%" % [_bonus_label(bonus), int(round(pct))])
 
@@ -346,10 +346,10 @@ func _add_totals_section() -> void:
 
 	## Use the SAME guild perk getters the gameplay now applies, so these totals
 	## match real payouts (and honor probation + linked-guild scaling).
-	var has_guild := get_node_or_null("/root/GuildManager") != null
-	var guild_crop := GuildManager.crop_sell_perk_mult() if has_guild else 1.0
-	var guild_gem := GuildManager.gem_sell_perk_mult() if has_guild else 1.0
-	var guild_growth := GuildManager.growth_time_perk_mult() if has_guild else 1.0
+	var has_guild := get_node_or_null("/root/Guilds") != null
+	var guild_crop: float = Guilds.manager.crop_sell_perk_mult() if has_guild else 1.0
+	var guild_gem: float = Guilds.manager.gem_sell_perk_mult() if has_guild else 1.0
+	var guild_growth: float = Guilds.manager.growth_time_perk_mult() if has_guild else 1.0
 
 	var bd_crop_sun := _bd_mult_crop("sunflower")
 	var bd_crop_veg := _bd_mult_crop("beans")
@@ -381,26 +381,26 @@ func _add_totals_section() -> void:
 	_add_total_row("💰 Coin Rewards", _bd_mult("coin_reward"))
 
 	## Crop grow time: prestige × equipped-diamond growth × guild (lower=faster).
-	var ring := JewelryBonus.growth_time_multiplier() if get_node_or_null("/root/JewelryBonus") else 1.0
+	var ring: float = Business.jewelry_bonus.growth_time_multiplier() if get_node_or_null("/root/Business") else 1.0
 	_add_total_row("🌱 Crop Grow Time",
 		PlayerData.get_crop_time_multiplier() * ring * guild_growth, true)
 
 	## Orchard grow time: business (Carpenter) × equipped-diamond growth.
 	_add_total_row("🌳 Orchard Grow Time",
-		BusinessDistrict.orchard_growth_multiplier() * ring if get_node_or_null("/root/BusinessDistrict") else ring,
+		Business.district.orchard_growth_multiplier() * ring if get_node_or_null("/root/Business") else ring,
 		true)
 
 	## Prospector interval: prestige.
 	_add_total_row("⏱️ Prospector Interval", PlayerData.get_prospector_time_multiplier(), true)
 
 	## Prospector hire cost: prestige × guild (lower is cheaper).
-	var guild_prosp := GuildManager.prospector_cost_perk_mult() if has_guild else 1.0
+	var guild_prosp: float = Guilds.manager.prospector_cost_perk_mult() if has_guild else 1.0
 	_add_total_row("💰 Prospector Cost",
 		PlayerData.get_prospector_cost_multiplier() * guild_prosp, true)
 
 	## Foundry smelt time: prestige (foundry_speed) × guild (lower is faster).
 	var foundry_prestige := maxf(1.0 - PlayerData.get_prestige_level("foundry_speed") * 0.05, 0.5)
-	var guild_foundry := GuildManager.foundry_time_perk_mult() if has_guild else 1.0
+	var guild_foundry: float = Guilds.manager.foundry_time_perk_mult() if has_guild else 1.0
 	_add_total_row("🔥 Foundry Smelt Time", foundry_prestige * guild_foundry, true)
 
 
@@ -436,21 +436,21 @@ func _add_total_row(label: String, mult: float, lower_is_better: bool = false) -
 # ── Live-value helpers ───────────────────────────────────────────
 
 func _bd_mult(effect: String) -> float:
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return 1.0
 	match effect:
-		"coin_reward": return BusinessDistrict.coin_reward_multiplier()
+		"coin_reward": return Business.district.coin_reward_multiplier()
 	return 1.0
 
 func _bd_mult_crop(crop_id: String) -> float:
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return 1.0
-	return BusinessDistrict.crop_sell_multiplier(crop_id)
+	return Business.district.crop_sell_multiplier(crop_id)
 
 func _bd_mult_fruit(fruit_id: String) -> float:
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return 1.0
-	return BusinessDistrict.fruit_sell_multiplier(fruit_id)
+	return Business.district.fruit_sell_multiplier(fruit_id)
 
 
 

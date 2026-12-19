@@ -1,3 +1,4 @@
+class_name GuildStoreData
 extends Node
 ## Autoload: GuildStore
 ## Client-side cache + RPC wrappers for the Guild Store (migrations 057/058): a

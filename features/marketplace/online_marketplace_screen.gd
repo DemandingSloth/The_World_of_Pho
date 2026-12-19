@@ -128,7 +128,7 @@ func _suggested_list_price(key: String) -> int:
 	## Bouquets and vases: same coin→token rule (sell value / vase price ÷ 10 + 1).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_BOUQUET) or key.begins_with("%s:" % ItemKeyRegistry.CAT_VASE) \
 			or key.begins_with("%s:" % ItemKeyRegistry.CAT_HOUSE):
-		return Profiles.base_value(key) / 10 + 1
+		return Social.profiles.base_value(key) / 10 + 1
 	## Fertilizer bags: (kind 1..3) × tier × 50 tokens (Basic T1 = 50, Ultra T10 = 1,500).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_FERTILIZER):
 		return FertilizerData.suggested_tokens(ItemKeyRegistry.id_of(key))
@@ -137,7 +137,7 @@ func _suggested_list_price(key: String) -> int:
 	## Anything not in the table above (saplings, tiles, seeds, tools, WonderStone,
 	## jewelry, and any item added later): same coin→token rule, base coin
 	## value / 10 + 1. Only items with no coin value fall back to the flat default.
-	var coin_value := Profiles.base_value(key)
+	var coin_value: int = Social.profiles.base_value(key)
 	if coin_value > 0:
 		return coin_value / 10 + 1
 	return DEFAULT_LIST_PRICE
@@ -597,12 +597,12 @@ func _render_fronts() -> void:
 			or not SupabaseClient.is_configured():
 		_render_notice("The online market needs an internet connection.")
 		return
-	if get_node_or_null("/root/GuildStore") == null:
+	if get_node_or_null("/root/Guilds") == null:
 		_render_notice("Guild Fronts are unavailable.")
 		return
 
 	_render_notice("Loading guild storefronts…")
-	var res: Dictionary = await GuildStore.refresh_fronts()
+	var res: Dictionary = await Guilds.store.refresh_fronts()
 	## Guard against the tab having changed / screen closed during the await.
 	if not is_instance_valid(_tab_body) or _current_tab != "fronts":
 		return
@@ -624,7 +624,7 @@ func _render_fronts() -> void:
 	intro.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
 	_tab_body.add_child(intro)
 
-	var rows: Array = GuildStore.fronts
+	var rows: Array = Guilds.store.fronts
 	if rows.is_empty():
 		_render_notice("No guilds are selling items right now.")
 		return
@@ -637,9 +637,9 @@ func _render_fronts() -> void:
 ## "🏰 Guilds for Sale" — whole guilds listed by their leaders. Buying makes you
 ## the guild's leader; the tokens go to the seller.
 func _render_guild_sales() -> void:
-	if get_node_or_null("/root/GuildManager") == null:
+	if get_node_or_null("/root/Guilds") == null:
 		return
-	var res: Dictionary = await GuildManager.get_guild_sales()
+	var res: Dictionary = await Guilds.manager.get_guild_sales()
 	if not is_instance_valid(_tab_body) or _current_tab != "fronts":
 		return
 	var items: Array = res.get("items", [])
@@ -723,7 +723,7 @@ func _add_guild_sale_row(g: Dictionary) -> void:
 	if bool(g.get("mine", false)):
 		btn.text = "Yours"
 		btn.disabled = true
-	elif GuildManager.is_in_guild():
+	elif Guilds.manager.is_in_guild():
 		btn.text = "Leave guild first"
 		btn.disabled = true
 	else:
@@ -780,7 +780,7 @@ func _on_buy_guild_pressed(g: Dictionary) -> void:
 
 	yes.pressed.connect(func():
 		yes.disabled = true
-		var res: Dictionary = await GuildManager.buy_guild(str(g.get("listing_id", "")))
+		var res: Dictionary = await Guilds.manager.buy_guild(str(g.get("listing_id", "")))
 		overlay.queue_free()
 		if res.get("ok", false):
 			_refresh_tokens_label()
@@ -962,7 +962,7 @@ func _on_front_buy_pressed(l: Dictionary, qty_box: SpinBox) -> void:
 
 func _do_front_buy(listing_id: String, qty: int = 1) -> void:
 	_status_label.text = "Buying…"
-	var res: Dictionary = await GuildStore.buy_front(listing_id, maxi(1, qty))
+	var res: Dictionary = await Guilds.store.buy_front(listing_id, maxi(1, qty))
 	if not is_instance_valid(_tab_body) or _current_tab != "fronts":
 		return
 	if res.get("ok", false):

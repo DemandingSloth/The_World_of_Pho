@@ -95,9 +95,9 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 
 	## Garden: when the chosen share of planted crops is ready (or 100% if that
 	## share was already reached and crops are still growing).
-	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/Garden") != null:
+	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/World") != null:
 		if get_node_or_null("/root/LazyLoader") != null:
-			LazyLoader.ensure_initialized("Garden", Garden.load_data)
+			LazyLoader.ensure_initialized("Garden", World.garden.load_data)
 		var g_pct: int = PlayerData.get_notification_threshold("garden")
 		var garden_res := _get_garden_next_ready(now, g_pct)
 		var garden_secs := int(garden_res.get("secs", 0))
@@ -112,33 +112,33 @@ func get_upcoming_notifications() -> Array[Dictionary]:
 			})
 
 	## Workshop Saw: when the chosen share (or 100% if already past it) is polished.
-	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/Workshop") != null:
+	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/World") != null:
 		if get_node_or_null("/root/LazyLoader") != null:
-			LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+			LazyLoader.ensure_initialized("Workshop", World.workshop.load_data)
 		var saw_item := _build_workshop_upcoming(
 			now, ID_WORKSHOP_SAW, "🪚 Gems Polished", "saw", "gems",
 			PlayerData.get_notification_threshold("workshop"),
-			Workshop.get_saw_load(), Workshop.get_ready_count(),
-			Workshop.saw_start, Workshop.get_saw_cut_time(), Workshop.get_saw_parallelism())
+			World.workshop.get_saw_load(), World.workshop.get_ready_count(),
+			World.workshop.saw_start, World.workshop.get_saw_cut_time(), World.workshop.get_saw_parallelism())
 		if not saw_item.is_empty():
 			items.append(saw_item)
 
 	## Workshop Foundry: when the chosen share (or 100% if already past it) is smelted.
-	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
+	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/World") != null:
 		if get_node_or_null("/root/LazyLoader") != null:
-			LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+			LazyLoader.ensure_initialized("Workshop", World.workshop.load_data)
 		var foundry_item := _build_workshop_upcoming(
 			now, ID_WORKSHOP_FOUNDRY, "🏭 Bars Ready", "foundry", "bars",
 			PlayerData.get_notification_threshold("foundry"),
-			Workshop.get_foundry_load(), Workshop.get_foundry_ready_count(),
-			Workshop.foundry_start, Workshop.get_foundry_smelt_time(), Workshop.get_foundry_parallelism())
+			World.workshop.get_foundry_load(), World.workshop.get_foundry_ready_count(),
+			World.workshop.foundry_start, World.workshop.get_foundry_smelt_time(), World.workshop.get_foundry_parallelism())
 		if not foundry_item.is_empty():
 			items.append(foundry_item)
 
 	## Orchard: schedule a single reminder when fruit is ready (or will be
 	## ready), respecting the player's 3h/6h/24h cadence since last harvest or
 	## last alert. Skips scheduling if there are no fruit-producing trees.
-	if PlayerData.is_notification_enabled("orchard") and get_node_or_null("/root/Orchard") != null:
+	if PlayerData.is_notification_enabled("orchard") and get_node_or_null("/root/World") != null:
 		var orchard_item := _build_orchard_upcoming(now)
 		if not orchard_item.is_empty():
 			items.append(orchard_item)
@@ -180,9 +180,9 @@ func _schedule_on_background() -> void:
 
 func _log_background_diagnostics(upcoming: Array[Dictionary]) -> void:
 	var g_info := "off"
-	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/Garden") != null:
+	if PlayerData.is_notification_enabled("garden") and get_node_or_null("/root/World") != null:
 		var planted := 0
-		for g in Garden.get_owned_gardens():
+		for g in World.garden.get_owned_gardens():
 			for row_arr in g["grid"]:
 				if row_arr is Array:
 					for cell in row_arr:
@@ -191,16 +191,16 @@ func _log_background_diagnostics(upcoming: Array[Dictionary]) -> void:
 		g_info = "on(planted=%d,pct=%d)" % [planted, PlayerData.get_notification_threshold("garden")]
 
 	var s_info := "off"
-	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/Workshop") != null:
+	if PlayerData.is_notification_enabled("workshop") and get_node_or_null("/root/World") != null:
 		s_info = "on(load=%d,ready=%d,start=%.0f,cut=%.1f,pct=%d)" % [
-			Workshop.get_saw_load(), Workshop.get_ready_count(), Workshop.saw_start,
-			Workshop.get_saw_cut_time(), PlayerData.get_notification_threshold("workshop")]
+			World.workshop.get_saw_load(), World.workshop.get_ready_count(), World.workshop.saw_start,
+			World.workshop.get_saw_cut_time(), PlayerData.get_notification_threshold("workshop")]
 
 	var f_info := "off"
-	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/Workshop") != null:
+	if PlayerData.is_notification_enabled("foundry") and get_node_or_null("/root/World") != null:
 		f_info = "on(load=%d,ready=%d,start=%.0f,smelt=%.1f,pct=%d)" % [
-			Workshop.get_foundry_load(), Workshop.get_foundry_ready_count(), Workshop.foundry_start,
-			Workshop.get_foundry_smelt_time(), PlayerData.get_notification_threshold("foundry")]
+			World.workshop.get_foundry_load(), World.workshop.get_foundry_ready_count(), World.workshop.foundry_start,
+			World.workshop.get_foundry_smelt_time(), PlayerData.get_notification_threshold("foundry")]
 
 	var d_info := "off"
 	if PlayerData.is_notification_enabled("daily_bonus"):
@@ -245,7 +245,7 @@ func _build_workshop_upcoming(now: float, id: int, title: String, machine: Strin
 		item_word: String, pct: int, total: int, ready_now: int, start: float,
 		batch_time: float, per_batch: int) -> Dictionary:
 	if get_node_or_null("/root/LazyLoader") != null:
-		LazyLoader.ensure_initialized("Workshop", Workshop.load_data)
+		LazyLoader.ensure_initialized("Workshop", World.workshop.load_data)
 	if total <= 0 or ready_now >= total:
 		return {}
 	var target := _share_target(total, pct)
@@ -272,7 +272,7 @@ func _build_workshop_upcoming(now: float, id: int, title: String, machine: Strin
 func _get_garden_next_ready(now: float, pct: int) -> Dictionary:
 	var earliest_share: float = INF
 	var earliest_full: float = INF
-	for g in Garden.get_owned_gardens():
+	for g in World.garden.get_owned_gardens():
 		var ready_times: Array[float] = []
 		var cells: Array = g["grid"]
 		for r in range(mini(int(g["rows"]), cells.size())):
@@ -282,7 +282,7 @@ func _get_garden_next_ready(now: float, pct: int) -> Dictionary:
 				var cell = cells[r][c]
 				if not (cell is Dictionary) or not cell.has("plant_type"):
 					continue
-				var grow: float = Garden.get_cell_harvest_time(cell)
+				var grow: float = World.garden.get_cell_harvest_time(cell)
 				if grow <= 0.0:
 					continue
 				ready_times.append(float(cell.get("plant_time", 0.0)) + grow)
@@ -307,20 +307,20 @@ func _get_garden_next_ready(now: float, pct: int) -> Dictionary:
 ## last harvest or last alert. Returns {} if nothing should be scheduled.
 func _build_orchard_upcoming(now: float) -> Dictionary:
 	if get_node_or_null("/root/LazyLoader") != null:
-		LazyLoader.ensure_initialized("Orchard", Orchard.load_data)
+		LazyLoader.ensure_initialized("Orchard", World.orchard.load_data)
 
 	var ready_trees := 0
-	for r in range(mini(Orchard.orchard_rows, Orchard.grid.size())):
-		var row_arr = Orchard.grid[r]
+	for r in range(mini(World.orchard.orchard_rows, World.orchard.grid.size())):
+		var row_arr = World.orchard.grid[r]
 		if not (row_arr is Array):
 			continue
-		for c in range(mini(Orchard.orchard_cols, row_arr.size())):
-			if Orchard.get_available_fruit(r, c) >= 1:
+		for c in range(mini(World.orchard.orchard_cols, row_arr.size())):
+			if World.orchard.get_available_fruit(r, c) >= 1:
 				ready_trees += 1
 
 	var hours: int = maxi(1, PlayerData.get_notification_threshold("orchard"))
 	var interval_secs: float = float(hours) * 3600.0
-	var since: float = maxf(float(Orchard.last_harvest_time), PlayerData.notify_orchard_last_alert)
+	var since: float = maxf(float(World.orchard.last_harvest_time), PlayerData.notify_orchard_last_alert)
 	var cooldown_rem: float = (since + interval_secs - now) if since > 0.0 else 0.0
 
 	if ready_trees > 0:
@@ -349,34 +349,34 @@ func _build_orchard_upcoming(now: float) -> Dictionary:
 
 func _get_orchard_next_ready_seconds() -> int:
 	var shop_mult: float = 1.0
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		var m: float = BusinessDistrict.orchard_growth_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		var m: float = Business.district.orchard_growth_multiplier()
 		if m > 0.0:
 			shop_mult = m
 
 	var earliest: float = INF
-	for r in range(mini(Orchard.orchard_rows, Orchard.grid.size())):
-		var row_arr = Orchard.grid[r]
+	for r in range(mini(World.orchard.orchard_rows, World.orchard.grid.size())):
+		var row_arr = World.orchard.grid[r]
 		if not (row_arr is Array):
 			continue
-		for c in range(mini(Orchard.orchard_cols, row_arr.size())):
-			if Orchard.get_available_fruit(r, c) >= 1:
+		for c in range(mini(World.orchard.orchard_cols, row_arr.size())):
+			if World.orchard.get_available_fruit(r, c) >= 1:
 				return 0
 			var cell = row_arr[c]
 			if not (cell is Dictionary) or cell.get("is_stump", false):
 				continue
-			var stage: int = Orchard.get_growth_stage(r, c)
+			var stage: int = World.orchard.get_growth_stage(r, c)
 			if stage <= 0:
 				continue
-			var rate: float = Orchard.get_stage_daily_rate(stage)
+			var rate: float = World.orchard.get_stage_daily_rate(stage)
 			if rate <= 0.0:
 				continue
-			var def: Dictionary = Orchard.get_tree_def(int(cell.get("tree_type", 0)))
+			var def: Dictionary = World.orchard.get_tree_def(int(cell.get("tree_type", 0)))
 			if bool(def.get("is_conifer", false)):
 				continue
 			var harvested: int = int(cell.get("harvested_count", 0))
-			var days: float = Orchard.get_tree_age_days(r, c)
-			var speed: float = Orchard._fert_speed_factor(cell) / shop_mult
+			var days: float = World.orchard.get_tree_age_days(r, c)
+			var speed: float = World.orchard._fert_speed_factor(cell) / shop_mult
 			var rem: float = ((float(harvested + 1) / rate - days) * 86400.0) / maxf(0.001, speed)
 			if rem > 0.0 and rem < earliest:
 				earliest = rem

@@ -29,32 +29,32 @@ func get_screen_name() -> String:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	if not HorseRacing.horses_changed.is_connected(_on_horses_changed):
-		HorseRacing.horses_changed.connect(_on_horses_changed)
-	if not HorseRacing.training_changed.is_connected(_on_horses_changed):
-		HorseRacing.training_changed.connect(_on_horses_changed)
+	if not World.horse_racing.horses_changed.is_connected(_on_horses_changed):
+		World.horse_racing.horses_changed.connect(_on_horses_changed)
+	if not World.horse_racing.training_changed.is_connected(_on_horses_changed):
+		World.horse_racing.training_changed.connect(_on_horses_changed)
 	if not PlayerData.data_changed.is_connected(_refresh_coins):
 		PlayerData.data_changed.connect(_refresh_coins)
 	## Live-refresh the effective-stat display when jewelry equipment changes.
-	if get_node_or_null("/root/JewelryBonus") != null \
-			and not JewelryBonus.bonuses_changed.is_connected(_on_horses_changed):
-		JewelryBonus.bonuses_changed.connect(_on_horses_changed)
+	if get_node_or_null("/root/Business") != null \
+			and not Business.jewelry_bonus.bonuses_changed.is_connected(_on_horses_changed):
+		Business.jewelry_bonus.bonuses_changed.connect(_on_horses_changed)
 	_set_status("Loading stable…")
-	await HorseRacing.refresh()
-	await HorseRacing.refresh_training()
+	await World.horse_racing.refresh()
+	await World.horse_racing.refresh_training()
 	_rebuild()
 
 
 func exit() -> void:
-	if HorseRacing.horses_changed.is_connected(_on_horses_changed):
-		HorseRacing.horses_changed.disconnect(_on_horses_changed)
-	if HorseRacing.training_changed.is_connected(_on_horses_changed):
-		HorseRacing.training_changed.disconnect(_on_horses_changed)
+	if World.horse_racing.horses_changed.is_connected(_on_horses_changed):
+		World.horse_racing.horses_changed.disconnect(_on_horses_changed)
+	if World.horse_racing.training_changed.is_connected(_on_horses_changed):
+		World.horse_racing.training_changed.disconnect(_on_horses_changed)
 	if PlayerData.data_changed.is_connected(_refresh_coins):
 		PlayerData.data_changed.disconnect(_refresh_coins)
-	if get_node_or_null("/root/JewelryBonus") != null \
-			and JewelryBonus.bonuses_changed.is_connected(_on_horses_changed):
-		JewelryBonus.bonuses_changed.disconnect(_on_horses_changed)
+	if get_node_or_null("/root/Business") != null \
+			and Business.jewelry_bonus.bonuses_changed.is_connected(_on_horses_changed):
+		Business.jewelry_bonus.bonuses_changed.disconnect(_on_horses_changed)
 	for child in get_children():
 		child.queue_free()
 	_vbox = null; _list = null; _status = null; _coins_label = null
@@ -169,8 +169,8 @@ func _build_buy_section() -> void:
 	_breed_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_breed_opt.clip_text = true
 	_breed_opt.add_theme_font_size_override("font_size", 11)
-	for breed in HorseRacing.purchasable_breeds():
-		var d := HorseRacing.breed_def(breed)
+	for breed in World.horse_racing.purchasable_breeds():
+		var d: Dictionary = World.horse_racing.breed_def(breed)
 		var idx := _breed_opt.item_count
 		_breed_opt.add_item(str(d.get("name", breed)), idx)
 		_breed_opt.set_item_metadata(idx, breed)
@@ -227,7 +227,7 @@ func _build_buy_section() -> void:
 
 ## A random curated name to pre-fill / shuffle into the name box.
 func _random_suggestion() -> String:
-	var names := HorseRacing.name_suggestions()
+	var names: Array[String] = World.horse_racing.name_suggestions()
 	if names.is_empty():
 		return ""
 	return str(names[randi() % names.size()])
@@ -240,13 +240,13 @@ func _build_feed_section() -> void:
 	box.add_theme_constant_override("separation", 4)
 
 	var hdr := Label.new()
-	hdr.text = "%s Horse Feed" % HorseRacing.FEED_ICON
+	hdr.text = "%s Horse Feed" % World.horse_racing.FEED_ICON
 	hdr.add_theme_font_size_override("font_size", 13)
 	hdr.add_theme_color_override("font_color", Color(0.9, 0.75, 0.4))
 	box.add_child(hdr)
 
 	var desc := Label.new()
-	desc.text = "Restores %d Life. Feed a horse from its row below." % HorseRacing.FEED_RESTORE
+	desc.text = "Restores %d Life. Feed a horse from its row below." % World.horse_racing.FEED_RESTORE
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 10)
 	desc.add_theme_color_override("font_color", Color(0.8, 0.8, 0.75))
@@ -262,7 +262,7 @@ func _build_feed_section() -> void:
 	row.add_child(_feed_label)
 
 	var buy_feed_btn := Button.new()
-	buy_feed_btn.text = "Buy 1  (%s)" % PlayerData.format_number(HorseRacing.FEED_PRICE)
+	buy_feed_btn.text = "Buy 1  (%s)" % PlayerData.format_number(World.horse_racing.FEED_PRICE)
 	buy_feed_btn.add_theme_font_size_override("font_size", 11)
 	buy_feed_btn.custom_minimum_size = Vector2(0, 34)
 	buy_feed_btn.pressed.connect(_on_buy_feed_pressed)
@@ -274,16 +274,16 @@ func _build_feed_section() -> void:
 
 
 func _on_buy_feed_pressed() -> void:
-	var res := HorseRacing.buy_feed(1)
+	var res: Dictionary = World.horse_racing.buy_feed(1)
 	if res.get("ok", false):
-		_set_status("Bought feed. You have %d." % HorseRacing.feed_count())
+		_set_status("Bought feed. You have %d." % World.horse_racing.feed_count())
 	else:
 		_set_status(str(res.get("message", "Couldn't buy feed.")))
 
 
 func _refresh_feed() -> void:
 	if _feed_label != null:
-		_feed_label.text = "Owned: %s" % PlayerData.format_number(HorseRacing.feed_count())
+		_feed_label.text = "Owned: %s" % PlayerData.format_number(World.horse_racing.feed_count())
 
 
 func _selected_breed() -> String:
@@ -301,10 +301,10 @@ func _update_price() -> void:
 		if _buy_btn != null:
 			_buy_btn.disabled = true
 		return
-	var d := HorseRacing.breed_def(breed)
-	var price := HorseRacing.buy_price(breed)
-	var afford := PlayerData.coins >= price
-	var room := HorseRacing.has_stable_room()
+	var d: Dictionary = World.horse_racing.breed_def(breed)
+	var price: int = World.horse_racing.buy_price(breed)
+	var afford: bool = PlayerData.coins >= price
+	var room: bool = World.horse_racing.has_stable_room()
 	_price_label.text = "Life %d · Speed %d · End %d  —  %s coins" % [
 		int(d.get("life", 0)), int(d.get("speed", 0)), int(d.get("endurance", 0)),
 		PlayerData.format_number(price)]
@@ -328,13 +328,13 @@ func _on_buy_pressed() -> void:
 		return
 	## Curated suggestions are pre-vetted; anything else goes through the full
 	## name validator (profanity/char rules) via buy().
-	var is_suggestion := HorseRacing.name_suggestions().has(typed)
+	var is_suggestion: Array[String] = World.horse_racing.name_suggestions().has(typed)
 
 	_buy_btn.disabled = true
-	var res := await HorseRacing.buy(breed, typed, is_suggestion)
+	var res: Dictionary = await World.horse_racing.buy(breed, typed, is_suggestion)
 	_buy_btn.disabled = false
 	if res.get("ok", false):
-		_set_status("Bought %s the %s!" % [typed, HorseRacing.breed_def(breed).get("name", breed)])
+		_set_status("Bought %s the %s!" % [typed, World.horse_racing.breed_def(breed).get("name", breed)])
 		## Pre-fill a fresh suggestion for the next purchase.
 		_name_edit.text = _random_suggestion()
 	else:
@@ -348,10 +348,10 @@ func _rebuild() -> void:
 		return
 	for c in _list.get_children():
 		c.queue_free()
-	_set_status("Stable: %d / %d" % [HorseRacing.active_count(), HorseRacing.stable_capacity])
+	_set_status("Stable: %d / %d" % [World.horse_racing.active_count(), World.horse_racing.stable_capacity])
 	_refresh_coins()
 
-	var active := HorseRacing.active_horses()
+	var active: Array = World.horse_racing.active_horses()
 	if active.is_empty():
 		var empty := Label.new()
 		empty.text = "No horses yet — buy one above."
@@ -378,7 +378,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	panel.add_child(row)
 
 	## Breed sprite (sliced from the sheet; null-safe).
-	var tex := HorseRacing.breed_texture(str(h.get("breed", "")))
+	var tex: Texture2D = World.horse_racing.breed_texture(str(h.get("breed", "")))
 	if tex != null:
 		var frame := TextureRect.new()
 		frame.texture = tex
@@ -415,7 +415,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	name_row.add_child(rename_btn)
 
 	var breed_lbl := Label.new()
-	breed_lbl.text = str(HorseRacing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", "")))
+	breed_lbl.text = str(World.horse_racing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", "")))
 	breed_lbl.add_theme_font_size_override("font_size", 10)
 	breed_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	info.add_child(breed_lbl)
@@ -423,8 +423,8 @@ func _make_horse_row(h: Dictionary) -> Control:
 	## EFFECTIVE stats (base × equipped-jewelry buffs). STACKED one per line so
 	## they all fit in the narrow info column beside the action buttons (a single
 	## line was getting truncated). A ✨ on the Life line marks an active buff.
-	var eff := HorseRacing.effective_stats(h)
-	var buffed := HorseRacing.has_jewelry_horse_buff()
+	var eff: Dictionary = World.horse_racing.effective_stats(h)
+	var buffed: bool = World.horse_racing.has_jewelry_horse_buff()
 	var stat_color := Color(0.7, 1.0, 0.8) if buffed else Color(0.85, 0.85, 0.85)
 	var stat_lines := [
 		"%s❤ %.2f / %.2f" % ["✨ " if buffed else "", float(eff.get("life", 0)), float(eff.get("life_cap", 0))],
@@ -453,8 +453,8 @@ func _make_horse_row(h: Dictionary) -> Control:
 
 	## Train button — enabled if ANY kind is still available today.
 	var any_trainable := false
-	for kind in HorseRacing.TRAINING_ORDER:
-		if HorseRacing.can_train(horse_id, kind):
+	for kind in World.horse_racing.TRAINING_ORDER:
+		if World.horse_racing.can_train(horse_id, kind):
 			any_trainable = true
 			break
 	var train_btn := Button.new()
@@ -470,14 +470,14 @@ func _make_horse_row(h: Dictionary) -> Control:
 	var life := float(h.get("life", 0))
 	var life_cap := float(h.get("life_cap", 0))
 	var is_full := life >= life_cap
-	var has_feed := HorseRacing.feed_count() > 0
+	var has_feed: bool = World.horse_racing.feed_count() > 0
 	var feed_btn := Button.new()
 	if is_full:
 		feed_btn.text = "Full"
 	elif not has_feed:
 		feed_btn.text = "No Feed"
 	else:
-		feed_btn.text = "%s Feed" % HorseRacing.FEED_ICON
+		feed_btn.text = "%s Feed" % World.horse_racing.FEED_ICON
 	feed_btn.disabled = is_full or not has_feed
 	feed_btn.add_theme_font_size_override("font_size", 10)
 	feed_btn.custom_minimum_size = Vector2(0, 30)
@@ -491,7 +491,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	if shoe == "":
 		shoe_btn.text = "👟 Shoe"
 	else:
-		shoe_btn.text = "%s On" % str(HorseRacing.horseshoe_def(shoe).get("icon", "👟"))
+		shoe_btn.text = "%s On" % str(World.horse_racing.horseshoe_def(shoe).get("icon", "👟"))
 	shoe_btn.add_theme_font_size_override("font_size", 10)
 	shoe_btn.custom_minimum_size = Vector2(0, 30)
 	shoe_btn.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -509,7 +509,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	actions.add_child(mkt_btn)
 
 	## Sell button (shows the coin value).
-	var sell_price := HorseRacing.sell_price_for(
+	var sell_price: int = World.horse_racing.sell_price_for(
 		float(h.get("life", 0)), float(h.get("speed", 0)), float(h.get("endurance", 0)))
 	var sell_btn := Button.new()
 	sell_btn.text = "🪙 Sell %s" % PlayerData.format_number(sell_price)
@@ -565,7 +565,7 @@ func _on_rename_pressed(horse_id: String, horse_name: String) -> void:
 		if new_name == horse_name:
 			return
 		_set_status("Renaming…")
-		var res := await HorseRacing.rename_horse(horse_id, new_name,
+		var res: Dictionary = await World.horse_racing.rename_horse(horse_id, new_name,
 			new_name == str(picked["suggestion"]))
 		if res.get("ok", false):
 			_set_status("%s is now named %s." % [horse_name, new_name])
@@ -591,10 +591,10 @@ func _on_train_pressed(horse_id: String, horse_name: String) -> void:
 	box.add_theme_constant_override("separation", 6)
 	box.custom_minimum_size = Vector2(260, 0)
 
-	for kind in HorseRacing.TRAINING_ORDER:
-		var d := HorseRacing.training_def(kind)
-		var avail := HorseRacing.can_train(horse_id, kind)
-		var h := HorseRacing.horse_by_id(horse_id)
+	for kind in World.horse_racing.TRAINING_ORDER:
+		var d: Dictionary = World.horse_racing.training_def(kind)
+		var avail: bool = World.horse_racing.can_train(horse_id, kind)
+		var h: Dictionary = World.horse_racing.horse_by_id(horse_id)
 		var at_cap := false
 		if not h.is_empty():
 			at_cap = float(h.get(str(d.get("stat", "")), 0)) >= float(d.get("ceiling", 0))
@@ -603,7 +603,7 @@ func _on_train_pressed(horse_id: String, horse_name: String) -> void:
 		if at_cap:
 			suffix = "  (maxed)"
 		else:
-			var rem := HorseRacing.training_sessions_remaining(horse_id, kind)
+			var rem: int = World.horse_racing.training_sessions_remaining(horse_id, kind)
 			suffix = "  (%d/3 left)" % rem
 		btn.text = "%s %s — %s%s" % [
 			str(d.get("icon", "")), str(d.get("name", kind)), str(d.get("blurb", "")), suffix]
@@ -619,7 +619,7 @@ func _on_train_pressed(horse_id: String, horse_name: String) -> void:
 	## note that guild paddock sessions count toward the same limit.
 	var reset_lbl := Label.new()
 	reset_lbl.text = "Each kind: 3 sessions per day, shared with the guild paddock. Counters %s." % \
-		HorseRacing.training_reset_text()
+		World.horse_racing.training_reset_text()
 	reset_lbl.add_theme_font_size_override("font_size", 10)
 	## Light text: the theme's default label color is dark (made for light
 	## panels) and was unreadable on this dark popup.
@@ -644,7 +644,7 @@ const LOW_LIFE_WARN := 5.0
 func _start_training(horse_id: String, horse_name: String, kind: String) -> void:
 	var drains_life := kind == "sprint" or kind == "hurdle"
 	if drains_life:
-		var h := HorseRacing.horse_by_id(horse_id)
+		var h: Dictionary = World.horse_racing.horse_by_id(horse_id)
 		var life := float(h.get("life", 0))
 		if life <= LOW_LIFE_WARN:
 			var warn := ConfirmationDialog.new()
@@ -663,8 +663,8 @@ func _start_training(horse_id: String, horse_name: String, kind: String) -> void
 
 
 func _launch_minigame(horse_id: String, horse_name: String, kind: String) -> void:
-	var d := HorseRacing.training_def(kind)
-	var breed := str(HorseRacing.horse_by_id(horse_id).get("breed", "thoroughbred"))
+	var d: Dictionary = World.horse_racing.training_def(kind)
+	var breed := str(World.horse_racing.horse_by_id(horse_id).get("breed", "thoroughbred"))
 	var game: Control
 	match kind:
 		"hurdle":
@@ -709,13 +709,13 @@ var _training_busy := false
 func _apply_training(horse_id: String, horse_name: String, kind: String, score: int) -> void:
 	_set_status("Training %s…" % horse_name)
 	_training_busy = true
-	var res := await HorseRacing.train(horse_id, kind, score)
+	var res: Dictionary = await World.horse_racing.train(horse_id, kind, score)
 	_training_busy = false
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "Couldn't train.")))
 		return
 
-	var d := HorseRacing.training_def(kind)
+	var d: Dictionary = World.horse_racing.training_def(kind)
 	var gain := float(res.get("gain", 0))
 	var life_cost := int(res.get("life_cost", 0))
 	if bool(res.get("retired", false)):
@@ -735,7 +735,7 @@ func _apply_training(horse_id: String, horse_name: String, kind: String, score: 
 
 func _on_feed_pressed(horse_id: String, horse_name: String) -> void:
 	_set_status("Feeding %s…" % horse_name)
-	var res := await HorseRacing.feed(horse_id)
+	var res: Dictionary = await World.horse_racing.feed(horse_id)
 	if res.get("ok", false):
 		_set_status("Fed %s (+%d Life)." % [horse_name, int(res.get("restored", 0))])
 	else:
@@ -752,7 +752,7 @@ func _on_sell_pressed(horse_id: String, horse_name: String, btn: Button) -> void
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
 		btn.disabled = true
-		var res := await HorseRacing.sell(horse_id)
+		var res: Dictionary = await World.horse_racing.sell(horse_id)
 		if res.get("ok", false):
 			_set_status("Sold %s for %s coins." % [horse_name, PlayerData.format_number(int(res.get("price", 0)))])
 		else:
@@ -780,7 +780,7 @@ func _set_status(t: String) -> void:
 ## Opens a small picker to equip copper/iron horseshoe (or remove it). Each
 ## option shows how many you own + the bonus level it would grant (count-scaled).
 func _on_horseshoe_pressed(horse_id: String, horse_name: String) -> void:
-	var h := HorseRacing.horse_by_id(horse_id)
+	var h: Dictionary = World.horse_racing.horse_by_id(horse_id)
 	var current := str(h.get("horseshoe", ""))
 
 	var dialog := AcceptDialog.new()
@@ -797,10 +797,10 @@ func _on_horseshoe_pressed(horse_id: String, horse_name: String) -> void:
 	blurb.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(blurb)
 
-	for hs_type in HorseRacing.HORSESHOE_TYPES:
-		var def := HorseRacing.horseshoe_def(hs_type)
-		var owned := HorseRacing.horseshoe_count(hs_type)
-		var lvl := HorseRacing.horseshoe_level(hs_type)
+	for hs_type in World.horse_racing.HORSESHOE_TYPES:
+		var def: Dictionary = World.horse_racing.horseshoe_def(hs_type)
+		var owned: int = World.horse_racing.horseshoe_count(hs_type)
+		var lvl: int = World.horse_racing.horseshoe_level(hs_type)
 		var equipped: bool = (current == hs_type)
 		var btn := Button.new()
 		var tag: String = "  ✓ equipped" if equipped else ""
@@ -832,7 +832,7 @@ func _on_horseshoe_pressed(horse_id: String, horse_name: String) -> void:
 
 
 func _do_equip_horseshoe(horse_id: String, horse_name: String, hs_type: String) -> void:
-	var res := await HorseRacing.equip_horseshoe(horse_id, hs_type)
+	var res: Dictionary = await World.horse_racing.equip_horseshoe(horse_id, hs_type)
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "Couldn't equip.")))
 		return
@@ -840,7 +840,7 @@ func _do_equip_horseshoe(horse_id: String, horse_name: String, hs_type: String) 
 		_set_status("Removed %s's horseshoe." % horse_name)
 	else:
 		_set_status("Equipped a %s on %s." % [
-			str(HorseRacing.horseshoe_def(hs_type).get("name", "horseshoe")), horse_name])
+			str(World.horse_racing.horseshoe_def(hs_type).get("name", "horseshoe")), horse_name])
 
 
 # ── Horse market (list for tokens) ────────────────────────────────
@@ -862,7 +862,7 @@ func _on_list_market_pressed(horse_id: String, horse_name: String, h: Dictionary
 	blurb.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 	box.add_child(blurb)
 
-	var suggested := HorseRacing.horse_market_suggested_price(h)
+	var suggested: int = World.horse_racing.horse_market_suggested_price(h)
 	var sug_lbl := Label.new()
 	sug_lbl.text = "Suggested: 🎟 %s" % PlayerData.format_number(suggested)
 	sug_lbl.add_theme_font_size_override("font_size", 11)
@@ -894,7 +894,7 @@ func _on_list_market_pressed(horse_id: String, horse_name: String, h: Dictionary
 
 func _do_list_market(horse_id: String, horse_name: String, price: int) -> void:
 	_set_status("Listing %s…" % horse_name)
-	var res := await HorseRacing.list_horse(horse_id, price)
+	var res: Dictionary = await World.horse_racing.list_horse(horse_id, price)
 	if res.get("ok", false):
 		_set_status("%s listed for 🎟 %s. See the Horse Market at the Race Track." % [
 			horse_name, PlayerData.format_number(price)])

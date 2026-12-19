@@ -351,12 +351,12 @@ func _on_mining_won() -> void:
 			var plant_type: int = reward["plant_type"]
 			var qty: int = reward["quantity"]
 			seeds_earned[plant_type] = seeds_earned.get(plant_type, 0) + qty
-			Garden.add_seeds(plant_type, qty, false)
+			World.garden.add_seeds(plant_type, qty, false)
 	PlayerData.save_data()
 
 	# Notify garden UI that seeds were added
 	if not seeds_earned.is_empty():
-		Garden.garden_updated.emit()
+		World.garden.garden_updated.emit()
 
 	# Build ChestPopup reward list
 	var display_rewards: Array = []
@@ -393,7 +393,7 @@ func _on_mining_won() -> void:
 
 	# Track mining achievements
 	Achievements.record_mining_win(is_large)
-	Profiles.streak_result("mines_streak", true)
+	Social.profiles.streak_result("mines_streak", true)
 	MissionBoard.on_expedition_complete()
 
 	# Award XP for mining success
@@ -419,7 +419,7 @@ func _on_mining_lost() -> void:
 	# counts when the safe-tiles prestige pre-reveals tiles at the start.
 	var player_digs: int = _mining_game.get_player_digs() if _mining_game != null and is_instance_valid(_mining_game) else 0
 	Achievements.record_mining_loss(player_digs)
-	Profiles.streak_result("mines_streak", false)
+	Social.profiles.streak_result("mines_streak", false)
 
 
 ## ── Private: Post-game cleanup ───────────────────────────────────
@@ -499,7 +499,7 @@ func _generate_mining_rewards(treasure_count: int) -> Array:
 					break
 		else:
 			# Random seeds (1-3)
-			var unlocked_pts := Garden.unlocked_plant_types()
+			var unlocked_pts: Array[int] = World.garden.unlocked_plant_types()
 			var seed_type: int = unlocked_pts[randi() % unlocked_pts.size()]
 			var seed_qty := randi_range(1, 3)
 			rewards.append({"type": "seed", "plant_type": seed_type, "quantity": seed_qty})

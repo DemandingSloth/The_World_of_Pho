@@ -90,7 +90,7 @@ func running_count() -> int:
 
 
 func slots_left() -> int:
-	return maxi(0, BusinessDistrict.bank_max_investments() - running_count())
+	return maxi(0, Business.district.bank_max_investments() - running_count())
 
 
 func is_matured(inv: Dictionary) -> bool:
@@ -105,11 +105,11 @@ func seconds_left(inv: Dictionary) -> float:
 
 ## Starts an investment. Returns { ok } or { ok=false, message }.
 func invest(currency: String, amount: int, months: int) -> Dictionary:
-	if not BusinessDistrict.bank_investments_unlocked():
+	if not Business.district.bank_investments_unlocked():
 		return _err("Reach Bank of Pho Level 1 to invest.")
-	if not BusinessDistrict.bank_usable():
+	if not Business.district.bank_usable():
 		return _err("Put The Bank of Pho in a district slot (or max it) to invest.")
-	if not BusinessDistrict.BANK_TERMS.has(months):
+	if not Business.district.BANK_TERMS.has(months):
 		return _err("Pick a 1, 3 or 6 month term.")
 	if amount <= 0:
 		return _err("Enter an amount greater than zero.")
@@ -123,14 +123,14 @@ func invest(currency: String, amount: int, months: int) -> Dictionary:
 
 
 func _invest_coins(amount: int, months: int) -> Dictionary:
-	var cap := BusinessDistrict.bank_coin_cap()
+	var cap: int = Business.district.bank_coin_cap()
 	if amount > cap:
 		return _err("Max coin investment at your Bank level is %s." % PlayerData.format_number(cap))
 	if PlayerData.coins < amount:
 		return _err("Not enough coins.")
 	var now := TrustedClock.now()
-	var rate := BusinessDistrict.bank_monthly_rate()
-	var total := BusinessDistrict.bank_total_rate(months)
+	var rate: float = Business.district.bank_monthly_rate()
+	var total: float = Business.district.bank_total_rate(months)
 	PlayerData.coins -= amount
 	coin_investments.append({
 		"id":         "c%d_%d" % [int(now), randi()],
@@ -138,9 +138,9 @@ func _invest_coins(amount: int, months: int) -> Dictionary:
 		"months":     months,
 		"rate_pct":   rate,
 		"total_pct":  total,
-		"payout":     BusinessDistrict.bank_payout(amount, months),
+		"payout":     Business.district.bank_payout(amount, months),
 		"started_at": now,
-		"matures_at": now + BusinessDistrict.BANK_MONTH_SECONDS * float(months),
+		"matures_at": now + Business.district.BANK_MONTH_SECONDS * float(months),
 	})
 	_save()
 	PlayerData.save_data()
@@ -150,9 +150,9 @@ func _invest_coins(amount: int, months: int) -> Dictionary:
 
 
 func _invest_tokens(amount: int, months: int) -> Dictionary:
-	if not BusinessDistrict.bank_tokens_unlocked():
+	if not Business.district.bank_tokens_unlocked():
 		return _err("Token investments unlock at Bank of Pho Level 5.")
-	var cap := BusinessDistrict.bank_token_cap()
+	var cap: int = Business.district.bank_token_cap()
 	if amount > cap:
 		return _err("Max token investment at your Bank level is %s." % PlayerData.format_number(cap))
 	if MarketplaceAccount.token_balance < amount:
@@ -161,9 +161,9 @@ func _invest_tokens(amount: int, months: int) -> Dictionary:
 		"p_device_hash": _device_hash(),
 		"p_amount":      amount,
 		"p_months":      months,
-		"p_bank_level":  BusinessDistrict.get_level("bank"),
+		"p_bank_level":  Business.district.get_level("bank"),
 		"p_luck":        Luck.get_luck() if get_node_or_null("/root/Luck") != null else 1,
-		"p_active":      BusinessDistrict.bank_usable(),
+		"p_active":      Business.district.bank_usable(),
 	})
 	if not res.get("ok", false):
 		return _err(_message(str(res.get("error", "unknown"))))
@@ -176,7 +176,7 @@ func _invest_tokens(amount: int, months: int) -> Dictionary:
 
 ## Collects one matured investment (principal + interest).
 func collect(inv: Dictionary) -> Dictionary:
-	if not BusinessDistrict.bank_usable():
+	if not Business.district.bank_usable():
 		return _err("Put The Bank of Pho back in a district slot (or max it) to collect.")
 	if not is_matured(inv):
 		return _err("This investment hasn't matured yet.")
@@ -190,20 +190,20 @@ func collect(inv: Dictionary) -> Dictionary:
 				PlayerData.save_data()
 				PlayerData.data_changed.emit()
 				investments_changed.emit()
-				Profiles.record_best("bank_payout_coins", payout)
+				Social.profiles.record_best("bank_payout_coins", payout)
 				return {"ok": true, "payout": payout}
 		return _err("Investment not found.")
 	var res := await _rpc("bank_token_claim", {
 		"p_device_hash":   _device_hash(),
 		"p_investment_id": str(inv["id"]),
-		"p_active":        BusinessDistrict.bank_usable(),
+		"p_active":        Business.district.bank_usable(),
 	})
 	if not res.get("ok", false):
 		return _err(_message(str(res.get("error", "unknown"))))
 	_set_token_balance(int(res["data"].get("balance", MarketplaceAccount.token_balance)))
 	await refresh_tokens()
 	var tpay := int(res["data"].get("payout", 0))
-	Profiles.record_best("bank_payout_tokens", tpay)
+	Social.profiles.record_best("bank_payout_tokens", tpay)
 	return {"ok": true, "payout": tpay}
 
 

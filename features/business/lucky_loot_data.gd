@@ -61,8 +61,8 @@ func _ready() -> void:
 
 
 func _startup() -> void:
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		BusinessDistrict.business_updated.connect(func(): claim_unlock_bonuses())
+	if get_node_or_null("/root/Business") != null:
+		Business.district.business_updated.connect(func(): claim_unlock_bonuses())
 	if not _online_ready():
 		return
 	await sync_tokens()
@@ -80,10 +80,10 @@ const UNLOCK_BONUS_TOKENS := 5
 ## grants each tier at most once per account; tiers already confirmed are
 ## remembered locally so we don't ask again.
 func claim_unlock_bonuses() -> void:
-	if _claiming_bonus or get_node_or_null("/root/BusinessDistrict") == null or not _online_ready():
+	if _claiming_bonus or get_node_or_null("/root/Business") == null or not _online_ready():
 		return
 	_claiming_bonus = true
-	var tiers: int = BusinessDistrict.lucky_feature_slots()   ## 0..3 tiers unlocked
+	var tiers: int = Business.district.lucky_feature_slots()   ## 0..3 tiers unlocked
 	for tier in range(1, tiers + 1):
 		if _bonus_tiers_done.has(tier):
 			continue
@@ -123,9 +123,9 @@ func _on_sync_timer() -> void:
 
 ## Current token rate from the local Lucky business (0 when inactive).
 func tokens_per_day() -> int:
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return 0
-	return BusinessDistrict.lucky_tokens_per_day()
+	return Business.district.lucky_tokens_per_day()
 
 
 ## Accrues + fetches the server balance. Returns { ok, balance } or error.
@@ -198,7 +198,7 @@ func stocked_prizes(machine: String) -> Array:
 ##   { ok, won, space (wheel 0..11, else -1), item_key, qty, balance }
 ##   or { ok=false, error, message }.
 func play(machine: String, claw_prize_id: String = "", claw_hit: bool = false) -> Dictionary:
-	if get_node_or_null("/root/BusinessDistrict") != null and not BusinessDistrict.lucky_machines_usable():
+	if get_node_or_null("/root/Business") != null and not Business.district.lucky_machines_usable():
 		return {"ok": false, "error": "shop_inactive", "message": _message("shop_inactive")}
 	var body := {
 		"p_device_hash":  _device_hash(),

@@ -335,9 +335,6 @@ static func load_data(pd: Node) -> void:
 		pd.shop_pool[int(key)] = int(pool_data[key])
 	pd.shop_pool_timestamp = config.get_value("shop", "timestamp", 0.0)
 
-	## Check if pool needs refresh (3hrs elapsed)
-	pd._check_shop_pool_refresh()
-
 	## Load daily bonus
 	pd.daily_streak = config.get_value("daily", "streak", 0)
 	pd.daily_last_claim = config.get_value("daily", "last_claim", 0.0)
@@ -378,7 +375,6 @@ static func load_data(pd: Node) -> void:
 		for key in tool_pool_data:
 			pd.tool_shop_pool[int(key)] = int(tool_pool_data[key])
 	pd.tool_shop_timestamp = config.get_value("tools", "shop_timestamp", 0.0)
-	pd._check_tool_shop_refresh()
 
 	## Load tutorial state
 	pd.tutorial_completed = config.get_value("tutorial", "completed", false)

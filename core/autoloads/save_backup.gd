@@ -262,7 +262,7 @@ static func reload_all_autoloads(reload_marketplace: bool = true) -> void:
 			node.load_data()
 	## Horse-bet payout ledger (separate loader; clear first so a restore
 	## replaces rather than merges it).
-	var horses := root.get_node_or_null("HorseRacing")
+	var horses := (World.horse_racing if root.get_node_or_null("World") != null else null)
 	if horses != null and horses.has_method("_load_applied_bets"):
 		horses._applied_bet_ids.clear()
 		if "_applied_prize_ids" in horses:

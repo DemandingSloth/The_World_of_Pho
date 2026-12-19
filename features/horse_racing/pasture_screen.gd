@@ -28,17 +28,17 @@ func get_screen_name() -> String:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	if not HorseRacing.horses_changed.is_connected(_on_horses_changed):
-		HorseRacing.horses_changed.connect(_on_horses_changed)
+	if not World.horse_racing.horses_changed.is_connected(_on_horses_changed):
+		World.horse_racing.horses_changed.connect(_on_horses_changed)
 	_set_status("Loading pasture…")
-	await HorseRacing.refresh()
+	await World.horse_racing.refresh()
 	_rebuild()
 
 
 func exit() -> void:
 	set_process(false)
-	if HorseRacing.horses_changed.is_connected(_on_horses_changed):
-		HorseRacing.horses_changed.disconnect(_on_horses_changed)
+	if World.horse_racing.horses_changed.is_connected(_on_horses_changed):
+		World.horse_racing.horses_changed.disconnect(_on_horses_changed)
 	for child in get_children():
 		child.queue_free()
 	_vbox = null; _list = null; _status = null
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		node.position.x = x
 		## Gait cycle.
 		w["frame_t"] = float(w["frame_t"]) + delta * WALK_FPS
-		node.texture = HorseRacing.breed_run_frame(str(w["breed"]), int(w["frame_t"]))
+		node.texture = World.horse_racing.breed_run_frame(str(w["breed"]), int(w["frame_t"]))
 
 
 # ── UI build ──────────────────────────────────────────────────────
@@ -137,9 +137,9 @@ func _build_ui() -> void:
 	_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_strip.clip_contents = true
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(HorseRacing.PASTURE_BG_PATH):
+	if ResourceLoader.exists(World.horse_racing.PASTURE_BG_PATH):
 		var bg := TextureRect.new()
-		bg.texture = load(HorseRacing.PASTURE_BG_PATH) as Texture2D
+		bg.texture = load(World.horse_racing.PASTURE_BG_PATH) as Texture2D
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		## STRETCH_SCALE fills the whole band with the whole image (shows the full
 		## scene — sky, mountains, trees, ground — rather than cropping to the top).
@@ -173,7 +173,7 @@ func _rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 
-	var retired := HorseRacing.retired_horses()
+	var retired: Array = World.horse_racing.retired_horses()
 	_set_status("Pasture: %d / %d" % [retired.size(), PASTURE_CAPACITY])
 	_rebuild_walkers(retired)
 
@@ -203,7 +203,7 @@ func _rebuild_walkers(retired: Array) -> void:
 	var i := 0
 	for h in retired:
 		var breed := str(h.get("breed", "thoroughbred"))
-		var tex := HorseRacing.breed_run_frame(breed, 0)
+		var tex: Texture2D = World.horse_racing.breed_run_frame(breed, 0)
 		if tex == null:
 			continue
 		var hv := TextureRect.new()
@@ -242,7 +242,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 
-	var tex := HorseRacing.breed_texture(str(h.get("breed", "")))
+	var tex: Texture2D = World.horse_racing.breed_texture(str(h.get("breed", "")))
 	if tex != null:
 		var frame := TextureRect.new()
 		frame.texture = tex
@@ -265,7 +265,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	info.add_child(name_lbl)
 
 	var breed_lbl := Label.new()
-	breed_lbl.text = str(HorseRacing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", "")))
+	breed_lbl.text = str(World.horse_racing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", "")))
 	breed_lbl.add_theme_font_size_override("font_size", 10)
 	breed_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	info.add_child(breed_lbl)
@@ -287,7 +287,7 @@ func _make_horse_row(h: Dictionary) -> Control:
 	var win_rate := (float(wins) / float(races) * 100.0) if races > 0 else 0.0
 	var career := "%s the %s\n──────────────\nSpeed:  %.2f\nEndurance:  %.2f\nMax Life:  %.2f\nStat Total:  %.2f\n\nRecord:  %d wins / %d races  (%.0f%%)" % [
 		str(h.get("name", "?")),
-		str(HorseRacing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", ""))),
+		str(World.horse_racing.breed_def(str(h.get("breed", ""))).get("name", h.get("breed", ""))),
 		speed, endurance, life_cap, stat_total, wins, races, win_rate]
 	panel.tooltip_text = career
 	info.tooltip_text = career

@@ -43,8 +43,9 @@ func _ready() -> void:
 	timer.autostart = true
 	timer.timeout.connect(_check_all)
 	add_child(timer)
-	## Give autoloads a moment to finish loading their save data.
-	_check_all.call_deferred()
+	## Wait until the Home screen has rendered and settled before running the
+	## first readiness scan (so lazy World/Business hubs aren't woken on Frame 2).
+	get_tree().create_timer(3.0).timeout.connect(_check_all)
 
 
 func _check_all() -> void:
@@ -115,11 +116,13 @@ static func _share_word(pct: int) -> String:
 func _check_saw() -> void:
 	if not PlayerData.is_notification_enabled("workshop"):
 		return
-	if get_node_or_null("/root/Workshop") == null:
+	if get_node_or_null("/root/World") == null:
+		return
+	if not World.is_workshop_loaded() and not FileAccess.file_exists("user://workshop_save.cfg"):
 		return
 	var pct: int = PlayerData.get_notification_threshold("workshop")
-	var ready: int = Workshop.get_ready_count()
-	var total: int = Workshop.get_saw_load()
+	var ready: int = World.workshop.get_ready_count()
+	var total: int = World.workshop.get_saw_load()
 	if _share_reached(ready, total, pct):
 		if not _saw_notified:
 			_saw_notified = true
@@ -139,13 +142,15 @@ func _check_saw() -> void:
 func _check_foundry() -> void:
 	if not PlayerData.is_notification_enabled("foundry"):
 		return
-	if get_node_or_null("/root/Workshop") == null:
+	if get_node_or_null("/root/World") == null:
 		return
-	if not Workshop.has_method("get_foundry_ready_count"):
+	if not World.is_workshop_loaded() and not FileAccess.file_exists("user://workshop_save.cfg"):
+		return
+	if not World.workshop.has_method("get_foundry_ready_count"):
 		return
 	var pct: int = PlayerData.get_notification_threshold("foundry")
-	var ready: int = Workshop.get_foundry_ready_count()
-	var total: int = Workshop.get_foundry_load()
+	var ready: int = World.workshop.get_foundry_ready_count()
+	var total: int = World.workshop.get_foundry_load()
 	if _share_reached(ready, total, pct):
 		if not _foundry_notified:
 			_foundry_notified = true
@@ -189,8 +194,9 @@ func _check_message_of_the_day() -> void:
 ## District) unlocks extra messages (one per level); when active, draw from that
 ## pool. Otherwise use the default message of the day.
 func _daily_message() -> String:
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		var msgs: Array = BusinessDistrict.active_valentine_messages()
+	if get_node_or_null("/root/Business") != null \
+			and (Business.is_district_loaded() or FileAccess.file_exists("user://business_save.cfg")):
+		var msgs: Array = Business.district.active_valentine_messages()
 		if not msgs.is_empty():
 			return str(msgs[randi() % msgs.size()])
 	return MOTD_TEXT
@@ -218,9 +224,11 @@ func _check_daily_bonus() -> void:
 func _check_garden() -> void:
 	if not PlayerData.is_notification_enabled("garden"):
 		return
-	var garden := get_node_or_null("/root/Garden")
-	if garden == null:
+	if get_node_or_null("/root/World") == null:
 		return
+	if not World.is_garden_loaded() and not FileAccess.file_exists("user://garden_save.cfg"):
+		return
+	var garden: Node = World.garden
 
 	## Share of planted crops that are ready, checked for each owned garden
 	## (Garden 1 and, if bought, Garden 2) no matter which one is being viewed.
@@ -261,9 +269,11 @@ func _check_garden() -> void:
 func _check_orchard() -> void:
 	if not PlayerData.is_notification_enabled("orchard"):
 		return
-	var orchard := get_node_or_null("/root/Orchard")
-	if orchard == null:
+	if get_node_or_null("/root/World") == null:
 		return
+	if not World.is_orchard_loaded() and not FileAccess.file_exists("user://orchard_save.cfg"):
+		return
+	var orchard: Node = World.orchard
 
 	## Reminder: fires when fruit is ready and the chosen interval (3 hr / 6 hr
 	## / daily) has passed since the last orchard harvest or the last reminder,

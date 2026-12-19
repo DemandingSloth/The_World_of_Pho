@@ -710,7 +710,7 @@ static func _garden():
 	var root := (Engine.get_main_loop() as SceneTree).root
 	if root == null:
 		return null
-	return root.get_node_or_null("Garden")
+	return (World.garden if root.get_node_or_null("World") != null else null)
 
 ## Lowercased PlantType enum name for a plant_type int (e.g. BEANS -> "beans").
 static func _plant_name(plant_type: int) -> String:

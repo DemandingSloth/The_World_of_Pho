@@ -178,7 +178,6 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 		push_error("ScreenNavigator: Unknown screen name '%s'. Falling back to 'home'." % screen_name)
 		screen_name = "home"
 
-	# Step 1: Exit current screen and save data (Req 10.1, 9.6)
 	# Step 1: Load the screen scene first (Req 2.7 — stay on current screen if load fails)
 	var scene: PackedScene = await _load_screen(screen_name)
 	if scene == null:
@@ -227,7 +226,14 @@ func navigate_to(screen_name: String, params: Dictionary = {}) -> void:
 	# Step 7: Update top bar and background
 	_update_top_bar(instance)
 	await _update_background(instance)
-	_prefetch_likely_next(instance.get_screen_name())
+	# Defer background prefetching on the initial home screen so it doesn't compete with startup I/O.
+	var next_screen_name: String = instance.get_screen_name()
+	if next_screen_name == "home" and current == null:
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			_prefetch_likely_next(next_screen_name)
+		)
+	else:
+		_prefetch_likely_next(next_screen_name)
 
 	# Step 8: Emit signal and finish transition
 	screen_changed.emit(screen_name)
@@ -350,7 +356,7 @@ func preload_screen(screen_name: String) -> void:
 
 ## Load a screen scene from cache or disk. Returns null on failure.
 func _load_screen(screen_name: String) -> PackedScene:
-	if screen_name in _screen_cache:
+	if screen_name in _screen_cache and is_instance_valid(_screen_cache[screen_name]):
 		return _screen_cache[screen_name]
 
 	var path: String = SCREEN_PATHS.get(screen_name, "")
@@ -358,6 +364,8 @@ func _load_screen(screen_name: String) -> PackedScene:
 		return null
 
 	var scene: PackedScene = await LazyLoader.fetch(path) as PackedScene
+	if scene != null:
+		_screen_cache[screen_name] = scene
 	return scene
 
 

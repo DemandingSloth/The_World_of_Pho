@@ -1,3 +1,4 @@
+class_name GuildLeaderboardData
 extends Node
 ## Autoload: GuildLeaderboard
 ## Client-side cache + RPC wrappers for the guild leaderboards (migration 056):

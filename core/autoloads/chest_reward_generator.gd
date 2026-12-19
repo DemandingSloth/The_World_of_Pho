@@ -22,12 +22,12 @@ static func _pick_gems(pd: Node, pool: Array[String], qty: int) -> Array:
 	for i in range(pool.size()):
 		values.append(i + 1)
 		weights.append(1)  ## equal base weight; luck tilts toward higher value
-	var use_luck := pd.get_node_or_null("/root/Luck") != null and pd.get_node_or_null("/root/JewelryBonus") != null
+	var use_luck := pd.get_node_or_null("/root/Luck") != null and pd.get_node_or_null("/root/Business") != null
 	## Chest gems benefit from BOTH ruby (gem) and blue_stone (chest) luck; take
 	## the stronger of the two so either necklace/ring helps chest gem rarity.
 	var luck := 1
 	if use_luck:
-		luck = maxi(JewelryBonus.gem_roll_luck(), JewelryBonus.chest_roll_luck())
+		luck = maxi(Business.jewelry_bonus.gem_roll_luck(), Business.jewelry_bonus.chest_roll_luck())
 	for i in range(qty):
 		var gt: String
 		if use_luck:
@@ -43,7 +43,7 @@ static func _pick_gems(pd: Node, pool: Array[String], qty: int) -> Array:
 static func _pick_seeds(pd: Node, count: int, qty_min: int, qty_max: int) -> Array:
 	var out: Array = []
 	## Only plants whose seeds are unlocked (Flower Shop flowers unlock by pd.level).
-	var indices: Array = Garden.unlocked_plant_types() if pd.get_node_or_null("/root/Garden") != null else range(9)
+	var indices: Array = World.garden.unlocked_plant_types() if pd.get_node_or_null("/root/World") != null else range(9)
 	var total: int = indices.size()
 	count = mini(count, total)
 	indices.shuffle()
@@ -88,8 +88,8 @@ static func _generate_level_rewards_from_budget(pd: Node, budget: int, max_piece
 		1000, 2000, 3000, 4000, 7000, 9000, 10000, 12000, 15000, 20000
 	][clampi(chest_level, 0, 9)]
 	var coin_reward := base_coins
-	if pd.get_node_or_null("/root/BusinessDistrict") != null:
-		coin_reward = int(coin_reward * BusinessDistrict.coin_reward_multiplier())
+	if pd.get_node_or_null("/root/Business") != null:
+		coin_reward = int(coin_reward * Business.district.coin_reward_multiplier())
 	rewards.append({"type": "coins", "amount": coin_reward})
 
 	## Per-pd.level reward table.  Each entry:
@@ -320,7 +320,7 @@ static func _generate_legacy_budget_rewards(pd: Node, budget: int) -> Array:
 			rewards.append({"gem_type": chosen_gem, "value": gem_values[chosen_gem]})
 			budget -= gem_values[chosen_gem]
 		else:
-			var unlocked_pts: Array = Garden.unlocked_plant_types() if pd.get_node_or_null("/root/Garden") != null else range(9)
+			var unlocked_pts: Array = World.garden.unlocked_plant_types() if pd.get_node_or_null("/root/World") != null else range(9)
 			var seed_type: int = int(unlocked_pts[randi() % unlocked_pts.size()])
 			var seed_def: Dictionary = GardenData.PLANT_DEFS[seed_type]
 			var seed_cost: int = maxi(int(seed_def["seed_cost"]), 1)
@@ -366,13 +366,13 @@ static func _add_reward_pieces(pd: Node, rewards: Array) -> void:
 			continue
 		if reward is Dictionary and reward.has("seed_type"):
 			## Seed reward — seeds are UNCAPPED, add the full amount.
-			if pd.get_node_or_null("/root/Garden") != null:
-				Garden.add_seeds(int(reward["seed_type"]), int(reward["quantity"]))
+			if pd.get_node_or_null("/root/World") != null:
+				World.garden.add_seeds(int(reward["seed_type"]), int(reward["quantity"]))
 			continue
 		if reward is Dictionary and reward.get("type", "") == "sapling":
 			## Sapling reward — saplings are UNCAPPED, add the full amount.
-			if pd.get_node_or_null("/root/Orchard") != null:
-				Orchard.add_saplings(int(reward["tree_type"]), int(reward.get("quantity", 1)))
+			if pd.get_node_or_null("/root/World") != null:
+				World.orchard.add_saplings(int(reward["tree_type"]), int(reward.get("quantity", 1)))
 			continue
 		if reward is Dictionary and reward.get("type", "") == "prospector":
 			## Prospector reward (top-tier chest bonus) — granted for free.

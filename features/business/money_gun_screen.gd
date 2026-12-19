@@ -23,16 +23,16 @@ func get_screen_name() -> String:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	if not MoneyGun.money_gun_changed.is_connected(_on_money_gun_changed):
-		MoneyGun.money_gun_changed.connect(_on_money_gun_changed)
+	if not Business.money_gun.money_gun_changed.is_connected(_on_money_gun_changed):
+		Business.money_gun.money_gun_changed.connect(_on_money_gun_changed)
 	## Pull the authoritative state (this also surfaces accrued-but-unclaimed).
-	await MoneyGun.refresh()
+	await Business.money_gun.refresh()
 	_refresh()
 
 
 func exit() -> void:
-	if MoneyGun.money_gun_changed.is_connected(_on_money_gun_changed):
-		MoneyGun.money_gun_changed.disconnect(_on_money_gun_changed)
+	if Business.money_gun.money_gun_changed.is_connected(_on_money_gun_changed):
+		Business.money_gun.money_gun_changed.disconnect(_on_money_gun_changed)
 	for child in get_children():
 		child.queue_free()
 	_balance_label = null
@@ -159,20 +159,20 @@ func _refresh() -> void:
 	if _balance_label == null:
 		return  ## UI torn down
 
-	_balance_label.text = PlayerData.format_number(MoneyGun.balance)
+	_balance_label.text = PlayerData.format_number(Business.money_gun.balance)
 
-	if MoneyGun.owned:
+	if Business.money_gun.owned:
 		_rate_label.text = "Printing %s Benjamin(s)/hour (max %s stored)" % [
-			PlayerData.format_number(MoneyGun.rate_per_hour),
-			PlayerData.format_number(MoneyGun.cap)]
-		if MoneyGun.accrued > 0:
-			_accrued_label.text = "💵 %s ready to claim" % PlayerData.format_number(MoneyGun.accrued)
+			PlayerData.format_number(Business.money_gun.rate_per_hour),
+			PlayerData.format_number(Business.money_gun.cap)]
+		if Business.money_gun.accrued > 0:
+			_accrued_label.text = "💵 %s ready to claim" % PlayerData.format_number(Business.money_gun.accrued)
 			_accrued_label.visible = true
 		else:
 			_accrued_label.text = "Nothing to claim yet — come back later."
 			_accrued_label.visible = true
 		_claim_btn.visible = true
-		_claim_btn.disabled = MoneyGun.accrued <= 0
+		_claim_btn.disabled = Business.money_gun.accrued <= 0
 		_buy_btn.visible = false
 		_status_label.text = "Upgrade the print rate in the Prestige screen."
 	else:
@@ -180,8 +180,8 @@ func _refresh() -> void:
 		_accrued_label.visible = false
 		_claim_btn.visible = false
 		_buy_btn.visible = true
-		_buy_btn.text = "Buy — %s coins" % PlayerData.format_number(MoneyGun.MONEY_GUN_COST)
-		var can_afford := PlayerData.coins >= MoneyGun.MONEY_GUN_COST
+		_buy_btn.text = "Buy — %s coins" % PlayerData.format_number(Business.money_gun.MONEY_GUN_COST)
+		var can_afford: bool = PlayerData.coins >= Business.money_gun.MONEY_GUN_COST
 		_buy_btn.disabled = not can_afford
 		_status_label.text = "A gun that prints its own untradeable currency. One per save." \
 			if can_afford else "You can't afford the Money Gun yet."
@@ -191,7 +191,7 @@ func _refresh() -> void:
 
 func _on_claim_pressed() -> void:
 	_claim_btn.disabled = true
-	var res := await MoneyGun.claim()
+	var res: Dictionary = await Business.money_gun.claim()
 	if res.get("ok", false):
 		var claimed := int(res.get("claimed", 0))
 		if claimed > 0:
@@ -206,7 +206,7 @@ func _on_claim_pressed() -> void:
 func _on_buy_pressed() -> void:
 	_buy_btn.disabled = true
 	_buy_btn.text = "Purchasing…"
-	var res := await MoneyGun.buy()
+	var res: Dictionary = await Business.money_gun.buy()
 	if res.get("ok", false):
 		GameNotification.show_message("Money Gun 🔫", "The Money Gun is yours — it's printing now!")
 	else:

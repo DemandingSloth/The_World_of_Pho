@@ -157,8 +157,8 @@ func get_screen_name() -> String:
 
 
 func enter(_params: Dictionary = {}) -> void:
-	if not GuildManager.guild_data_changed.is_connected(_on_guild_data_changed):
-		GuildManager.guild_data_changed.connect(_on_guild_data_changed)
+	if not Guilds.manager.guild_data_changed.is_connected(_on_guild_data_changed):
+		Guilds.manager.guild_data_changed.connect(_on_guild_data_changed)
 
 	## Clip the content root so a wide dynamic row (e.g. a long store listing)
 	## can never paint past the screen edge and drag the whole screen off to the
@@ -197,21 +197,21 @@ func enter(_params: Dictionary = {}) -> void:
 		_prod_tick_timer.timeout.connect(_on_production_tick)
 		add_child(_prod_tick_timer)
 
-	if not GuildStockpile.stockpile_changed.is_connected(_on_stockpile_changed):
-		GuildStockpile.stockpile_changed.connect(_on_stockpile_changed)
-	if not GuildLeaderboard.leaderboard_changed.is_connected(_on_leaderboard_changed):
-		GuildLeaderboard.leaderboard_changed.connect(_on_leaderboard_changed)
-	if not GuildProduction.production_changed.is_connected(_on_production_changed):
-		GuildProduction.production_changed.connect(_on_production_changed)
-	if not GuildStore.store_changed.is_connected(_on_store_changed):
-		GuildStore.store_changed.connect(_on_store_changed)
+	if not Guilds.stockpile.stockpile_changed.is_connected(_on_stockpile_changed):
+		Guilds.stockpile.stockpile_changed.connect(_on_stockpile_changed)
+	if not Guilds.leaderboard.leaderboard_changed.is_connected(_on_leaderboard_changed):
+		Guilds.leaderboard.leaderboard_changed.connect(_on_leaderboard_changed)
+	if not Guilds.production.production_changed.is_connected(_on_production_changed):
+		Guilds.production.production_changed.connect(_on_production_changed)
+	if not Guilds.store.store_changed.is_connected(_on_store_changed):
+		Guilds.store.store_changed.connect(_on_store_changed)
 	## Benjamin balance drives the Rush buttons' enabled state. Refresh it live
 	## when it changes so the buttons enable the moment the balance arrives
 	## (fixes Rush being grayed out until the Money Gun screen is visited).
-	if get_node_or_null("/root/MoneyGun") != null \
-			and MoneyGun.has_signal("money_gun_changed") \
-			and not MoneyGun.money_gun_changed.is_connected(_on_money_gun_changed):
-		MoneyGun.money_gun_changed.connect(_on_money_gun_changed)
+	if get_node_or_null("/root/Business") != null \
+			and Business.money_gun.has_signal("money_gun_changed") \
+			and not Business.money_gun.money_gun_changed.is_connected(_on_money_gun_changed):
+		Business.money_gun.money_gun_changed.connect(_on_money_gun_changed)
 	## Local inventory changes (claiming/crafting jewelry, depositing) must
 	## refresh the Store "List Jewelry" dropdown + the Stockpile deposit UI,
 	## which are both built from the player's current local inventory.
@@ -226,7 +226,7 @@ func enter(_params: Dictionary = {}) -> void:
 		_missions_poll_timer.timeout.connect(_on_missions_poll_tick)
 		add_child(_missions_poll_timer)
 
-	var had_cached_guild := GuildManager.is_in_guild()
+	var had_cached_guild: bool = Guilds.manager.is_in_guild()
 	if had_cached_guild:
 		_show_loading(false)
 		_rebuild_home()
@@ -238,14 +238,14 @@ func enter(_params: Dictionary = {}) -> void:
 	## Suppress intermediate _rebuild_all() calls from guild_data_changed while
 	## the initial batch of refreshes completes, then rebuild once at the end.
 	_suppress_data_changed_rebuild = true
-	await GuildManager.refresh_all()
+	await Guilds.manager.refresh_all()
 	await _refresh_reroll_status()
 	_suppress_data_changed_rebuild = false
 
 	if not had_cached_guild:
 		_show_loading(false)
 
-	if not GuildManager.is_in_guild():
+	if not Guilds.manager.is_in_guild():
 		_get_navigator().navigate_to("guilds")
 		return
 
@@ -259,25 +259,25 @@ func enter(_params: Dictionary = {}) -> void:
 	## Pull the current Benjamin balance so Rush buttons reflect it on first
 	## load (without needing to visit the Money Gun screen first). Fire-and-
 	## forget; _on_money_gun_changed re-applies the Rush buttons when it lands.
-	if get_node_or_null("/root/MoneyGun") != null and MoneyGun.has_method("refresh"):
-		MoneyGun.refresh()
+	if get_node_or_null("/root/Business") != null and Business.money_gun.has_method("refresh"):
+		Business.money_gun.refresh()
 
 
 func exit() -> void:
-	if GuildManager.guild_data_changed.is_connected(_on_guild_data_changed):
-		GuildManager.guild_data_changed.disconnect(_on_guild_data_changed)
-	if GuildStockpile.stockpile_changed.is_connected(_on_stockpile_changed):
-		GuildStockpile.stockpile_changed.disconnect(_on_stockpile_changed)
-	if GuildLeaderboard.leaderboard_changed.is_connected(_on_leaderboard_changed):
-		GuildLeaderboard.leaderboard_changed.disconnect(_on_leaderboard_changed)
-	if GuildProduction.production_changed.is_connected(_on_production_changed):
-		GuildProduction.production_changed.disconnect(_on_production_changed)
-	if GuildStore.store_changed.is_connected(_on_store_changed):
-		GuildStore.store_changed.disconnect(_on_store_changed)
-	if get_node_or_null("/root/MoneyGun") != null \
-			and MoneyGun.has_signal("money_gun_changed") \
-			and MoneyGun.money_gun_changed.is_connected(_on_money_gun_changed):
-		MoneyGun.money_gun_changed.disconnect(_on_money_gun_changed)
+	if Guilds.manager.guild_data_changed.is_connected(_on_guild_data_changed):
+		Guilds.manager.guild_data_changed.disconnect(_on_guild_data_changed)
+	if Guilds.stockpile.stockpile_changed.is_connected(_on_stockpile_changed):
+		Guilds.stockpile.stockpile_changed.disconnect(_on_stockpile_changed)
+	if Guilds.leaderboard.leaderboard_changed.is_connected(_on_leaderboard_changed):
+		Guilds.leaderboard.leaderboard_changed.disconnect(_on_leaderboard_changed)
+	if Guilds.production.production_changed.is_connected(_on_production_changed):
+		Guilds.production.production_changed.disconnect(_on_production_changed)
+	if Guilds.store.store_changed.is_connected(_on_store_changed):
+		Guilds.store.store_changed.disconnect(_on_store_changed)
+	if get_node_or_null("/root/Business") != null \
+			and Business.money_gun.has_signal("money_gun_changed") \
+			and Business.money_gun.money_gun_changed.is_connected(_on_money_gun_changed):
+		Business.money_gun.money_gun_changed.disconnect(_on_money_gun_changed)
 	if PlayerData.data_changed.is_connected(_on_local_inventory_changed):
 		PlayerData.data_changed.disconnect(_on_local_inventory_changed)
 	if is_instance_valid(_prod_tick_timer):
@@ -346,7 +346,7 @@ func _on_guild_data_changed() -> void:
 	## it emits so we don't full-rebuild (and flicker/steal focus) every tick.
 	if _suppress_data_changed_rebuild:
 		return
-	if not GuildManager.is_loading:
+	if not Guilds.manager.is_loading:
 		_rebuild_all()  ## _rebuild_missions() inside keeps _missions_signature current
 
 
@@ -356,15 +356,15 @@ func _on_guild_data_changed() -> void:
 ## quiet interval leaves the UI (and any half-typed quantity) untouched.
 func _on_missions_poll_tick() -> void:
 	# Guard: skip if not viewing missions, mid-load, offline, or already polling.
-	if _missions_polling or GuildManager.is_loading:
+	if _missions_polling or Guilds.manager.is_loading:
 		return
 	if _active_panel != _missions_panel or not _missions_panel.visible:
 		return
-	if not GuildManager.is_in_guild():
+	if not Guilds.manager.is_in_guild():
 		return
 	_missions_polling = true
 	_suppress_data_changed_rebuild = true
-	await GuildManager.refresh_missions()
+	await Guilds.manager.refresh_missions()
 	_suppress_data_changed_rebuild = false
 	_missions_polling = false
 
@@ -383,7 +383,7 @@ func _on_missions_poll_tick() -> void:
 ## Rebuilding only when this differs avoids flicker and preserves focus/typing.
 func _compute_missions_signature() -> String:
 	var parts: Array[String] = []
-	for m in GuildManager.guild_missions:
+	for m in Guilds.manager.guild_missions:
 		if m is Dictionary:
 			parts.append("%s:%d/%d:%s:%d" % [
 				str(m.get("id", "")),
@@ -398,7 +398,7 @@ func _compute_missions_signature() -> String:
 
 func _on_refresh_pressed() -> void:
 	_show_loading(true)
-	await GuildManager.refresh_all()
+	await Guilds.manager.refresh_all()
 	_show_loading(false)
 
 
@@ -417,11 +417,11 @@ func _on_guild_reroll_pressed(mission_id: String, btn: Button) -> void:
 	if PlayerData.guild_role != "leader":
 		return
 	btn.disabled = true
-	var res := await GuildManager.reroll_guild_mission(mission_id)
+	var res: Dictionary = await Guilds.manager.reroll_guild_mission(mission_id)
 	if res.get("ok", false):
 		## Refresh the reroll cost status (counter/points moved) + the mission list.
 		await _refresh_reroll_status()
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		if res.has("error"):
@@ -432,7 +432,7 @@ func _on_guild_reroll_pressed(mission_id: String, btn: Button) -> void:
 ## Fetches the guild's current reroll cost/free-remaining into the cache so the
 ## reroll buttons render the right price. Safe no-op off-line.
 func _refresh_reroll_status() -> void:
-	var st := await GuildManager.guild_reroll_status()
+	var st: Dictionary = await Guilds.manager.guild_reroll_status()
 	if st.get("ok", false):
 		_reroll_status = st
 
@@ -458,30 +458,30 @@ func _rebuild_all() -> void:
 # ── Home / Info section ───────────────────────────────────────────
 
 func _rebuild_home() -> void:
-	_home_guild_name.text = GuildManager.guild_name()
+	_home_guild_name.text = Guilds.manager.guild_name()
 	_home_guild_name.add_theme_color_override("font_color", Color.WHITE)
-	_home_spec.text = "Specialization: %s" % GuildManager.guild_specialization().capitalize()
+	_home_spec.text = "Specialization: %s" % Guilds.manager.guild_specialization().capitalize()
 	_home_spec.add_theme_color_override("font_color", Color.WHITE)
-	_home_members.text = "%d / %d members" % [GuildManager.guild_member_count(), GuildManager.guild_capacity()]
+	_home_members.text = "%d / %d members" % [Guilds.manager.guild_member_count(), Guilds.manager.guild_capacity()]
 	_home_members.add_theme_color_override("font_color", Color.WHITE)
 	_home_role.text = "Your role: %s" % PlayerData.guild_role.capitalize()
 	_home_role.add_theme_color_override("font_color", Color.WHITE)
 
-	var pts: int = int(GuildManager.current_guild.get("upgrade_points", 0))
+	var pts: int = int(Guilds.manager.current_guild.get("upgrade_points", 0))
 	_home_upgrade_pts.text = "Upgrade Points: %d" % pts
 	_home_upgrade_pts.add_theme_color_override("font_color", Color.WHITE)
 
-	if GuildManager.perks_active():
+	if Guilds.manager.perks_active():
 		_home_perks_status.text = "✅ Perks active"
 		_home_perks_status.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
 	else:
-		var pat := float(GuildManager._local_member_info.get("perks_active_at", 0.0))
+		var pat := float(Guilds.manager._local_member_info.get("perks_active_at", 0.0))
 		var remaining := pat - TrustedClock.now()
 		_home_perks_status.text = "⏳ Cooldown: %s" % FormatUtils.format_duration(remaining)
 		_home_perks_status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 
 	var active_count := 0
-	for m in GuildManager.guild_missions:
+	for m in Guilds.manager.guild_missions:
 		if m is Dictionary and str(m.get("status", "")) == "active":
 			active_count += 1
 	_home_mission_summary.text = "%d active guild mission(s)" % active_count
@@ -505,7 +505,7 @@ func _rebuild_missions() -> void:
 
 	# Build a lookup: difficulty → mission dict (only active ones).
 	var by_diff: Dictionary = {}
-	for m in GuildManager.guild_missions:
+	for m in Guilds.manager.guild_missions:
 		if m is Dictionary:
 			by_diff[str(m.get("difficulty", ""))] = m
 
@@ -554,9 +554,9 @@ func _make_spawn_slot(diff: String, is_leader: bool) -> Control:
 func _on_spawn_mission_pressed(diff: String, btn: Button) -> void:
 	btn.disabled = true
 	btn.text = "Spawning…"
-	var res := await GuildManager.spawn_guild_mission(diff)
+	var res: Dictionary = await Guilds.manager.spawn_guild_mission(diff)
 	if res.get("ok", false):
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		var err := str(res.get("error", "Could not spawn mission."))
@@ -898,7 +898,7 @@ func _make_mission_card(m: Dictionary) -> Control:
 		var is_leader := PlayerData.guild_role == "leader"
 		var next_cost := int(_reroll_status.get("next_cost", 0))
 		var free_left := int(_reroll_status.get("free_remaining", 0))
-		var guild_pts := int(_reroll_status.get("upgrade_points", int(GuildManager.current_guild.get("upgrade_points", 0))))
+		var guild_pts := int(_reroll_status.get("upgrade_points", int(Guilds.manager.current_guild.get("upgrade_points", 0))))
 		var reroll_btn := Button.new()
 		if next_cost <= 0:
 			reroll_btn.text = "🔄 Reroll (free — %d left)" % free_left
@@ -1084,7 +1084,7 @@ func _mining_deposit_diag_text(base_key: String, kind: String, candidates: Array
 			ore_keys.append(k)
 	lines.append("resource(fruits) ore keys: %s" % str(ore_keys))
 	lines.append("in_guild=%s perks_active=%s" % [
-		str(GuildManager.is_in_guild()), str(GuildManager.perks_active())])
+		str(Guilds.manager.is_in_guild()), str(Guilds.manager.perks_active())])
 	return "\n".join(lines)
 
 
@@ -1143,10 +1143,10 @@ func _on_deposit_mining_pressed(
 	qty_edit.editable    = false
 	deposit_btn.text     = "Depositing…"
 
-	var res := await GuildManager.deposit_mining_for_mission(mission_key, qty, item_id)
+	var res: Dictionary = await Guilds.manager.deposit_mining_for_mission(mission_key, qty, item_id)
 
 	if res.get("ok", false):
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		var err := str(res.get("error", "deposit_failed"))
@@ -1192,10 +1192,10 @@ func _on_deposit_crops_pressed(
 	qty_edit.editable    = false
 	deposit_btn.text     = "Depositing…"
 
-	var res := await GuildManager.deposit_crops_for_mission(mission_key, qty, crop_id)
+	var res: Dictionary = await Guilds.manager.deposit_crops_for_mission(mission_key, qty, crop_id)
 
 	if res.get("ok", false):
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		var err := str(res.get("error", "deposit_failed"))
@@ -1246,10 +1246,10 @@ func _on_deposit_fruit_pressed(
 	qty_edit.editable    = false
 	deposit_btn.text     = "Depositing…"
 
-	var res := await GuildManager.deposit_crops_for_mission(mission_key, qty, fruit_id)
+	var res: Dictionary = await Guilds.manager.deposit_crops_for_mission(mission_key, qty, fruit_id)
 
 	if res.get("ok", false):
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		var err := str(res.get("error", "deposit_failed"))
@@ -1299,10 +1299,10 @@ func _on_deposit_produce_pressed(
 	qty_edit.editable    = false
 	deposit_btn.text     = "Depositing…"
 
-	var res := await GuildManager.deposit_crops_for_mission(mission_key, qty, item_id)
+	var res: Dictionary = await Guilds.manager.deposit_crops_for_mission(mission_key, qty, item_id)
 
 	if res.get("ok", false):
-		await GuildManager.refresh_missions()
+		await Guilds.manager.refresh_missions()
 		_rebuild_missions()
 	else:
 		var err := str(res.get("error", "deposit_failed"))
@@ -1379,19 +1379,19 @@ func _rebuild_upgrades() -> void:
 	for c in _upgrades_list.get_children():
 		c.queue_free()
 
-	var pts: int = int(GuildManager.current_guild.get("upgrade_points", 0))
+	var pts: int = int(Guilds.manager.current_guild.get("upgrade_points", 0))
 	_upgrades_pts_label.text = "Available Upgrade Points: %d" % pts
 	_upgrades_pts_label.add_theme_color_override("font_color", Color.WHITE)
 
 	var is_leader := PlayerData.guild_role == "leader"
-	var spec := GuildManager.guild_specialization()
+	var spec: String = Guilds.manager.guild_specialization()
 
 	for key in UPGRADE_DISPLAY:
 		var info: Dictionary = UPGRADE_DISPLAY[key]
 		var entry_spec: String = str(info.get("spec", ""))
 		if entry_spec != "" and entry_spec != spec:
 			continue
-		var level: int = int(GuildManager.guild_upgrades.get(key, 0))
+		var level: int = int(Guilds.manager.guild_upgrades.get(key, 0))
 		_upgrades_list.add_child(_make_upgrade_row(key, info, level, pts, is_leader))
 
 
@@ -1460,8 +1460,8 @@ func _upgrade_next_level_detail(key: String, level: int) -> String:
 		return ""
 	match key:
 		"community_garden_size":
-			var grid_info_cur := GuildManager.GARDEN_GRID_LEVELS[clampi(level, 0, 10)]
-			var grid_info_nxt := GuildManager.GARDEN_GRID_LEVELS[clampi(level + 1, 0, 10)]
+			var grid_info_cur: Dictionary = Guilds.manager.GARDEN_GRID_LEVELS[clampi(level, 0, 10)]
+			var grid_info_nxt: Dictionary = Guilds.manager.GARDEN_GRID_LEVELS[clampi(level + 1, 0, 10)]
 			return "Current: %d×%d  →  Next level: %d×%d" % [
 				grid_info_cur.width, grid_info_cur.height,
 				grid_info_nxt.width, grid_info_nxt.height]
@@ -1510,7 +1510,7 @@ func _upgrade_next_level_detail(key: String, level: int) -> String:
 
 func _on_purchase_upgrade(upgrade_key: String, btn: Button) -> void:
 	btn.disabled = true
-	var res := await GuildManager.purchase_upgrade(upgrade_key)
+	var res: Dictionary = await Guilds.manager.purchase_upgrade(upgrade_key)
 	## On success, purchase_upgrade calls refresh_all() which rebuilds the
 	## upgrades panel and queue_frees this button — guard before touching it.
 	if not res.get("ok", false):
@@ -1522,7 +1522,7 @@ func _on_purchase_upgrade(upgrade_key: String, btn: Button) -> void:
 # ── Community section ─────────────────────────────────────────────
 
 func _rebuild_community() -> void:
-	var spec := GuildManager.guild_specialization()
+	var spec: String = Guilds.manager.guild_specialization()
 	print("[GuildDetailScreen] _rebuild_community: spec=%s" % spec)
 
 	if spec == "gardening":
@@ -1538,8 +1538,8 @@ func _rebuild_community() -> void:
 			return
 
 		## Determine grid dimensions from the community_garden_size upgrade level.
-		var garden_level: int = int(GuildManager.guild_upgrades.get("community_garden_size", 0))
-		var grid_info: Dictionary = GuildManager.GARDEN_GRID_LEVELS[clampi(garden_level, 0, 10)]
+		var garden_level: int = int(Guilds.manager.guild_upgrades.get("community_garden_size", 0))
+		var grid_info: Dictionary = Guilds.manager.GARDEN_GRID_LEVELS[clampi(garden_level, 0, 10)]
 		var cols: int = int(grid_info.get("width",  5))
 		var rows: int = int(grid_info.get("height", 5))
 
@@ -1548,12 +1548,12 @@ func _rebuild_community() -> void:
 		_guild_garden_ui = GuildGardenUI.new()
 		_community_panel.add_child(_guild_garden_ui)
 		print("[GuildDetailScreen] _rebuild_community: calling _guild_garden_ui.setup()")
-		_guild_garden_ui.setup(GuildManager.guild_id(), cols, rows)
-		print("[GuildDetailScreen] _rebuild_community: calling GuildGarden.refresh()")
+		_guild_garden_ui.setup(Guilds.manager.guild_id(), cols, rows)
+		print("[GuildDetailScreen] _rebuild_community: calling Guilds.garden.refresh()")
 
 		## Fetch fresh garden data in the background; UI shows immediately with
 		## whatever is already cached, then refreshes once the RPC returns.
-		GuildGarden.refresh(GuildManager.guild_id())
+		Guilds.garden.refresh(Guilds.manager.guild_id())
 
 	elif spec == "mining":
 		## Hide the static label — the interactive mine UI replaces it.
@@ -1568,13 +1568,13 @@ func _rebuild_community() -> void:
 		_guild_mine_ui = GuildMineUI.new()
 		_community_panel.add_child(_guild_mine_ui)
 		print("[GuildDetailScreen] _rebuild_community: calling _guild_mine_ui.setup()")
-		_guild_mine_ui.setup(GuildManager.guild_id())
-		print("[GuildDetailScreen] _rebuild_community: calling GuildMine.refresh()")
+		_guild_mine_ui.setup(Guilds.manager.guild_id())
+		print("[GuildDetailScreen] _rebuild_community: calling Guilds.mine.refresh()")
 
 		## Fetch fresh mine data in the background; UI shows immediately with
 		## whatever is cached, then refreshes once the RPC returns.
-		GuildMine.refresh(GuildManager.guild_id())
-		print("[GuildDetailScreen] _rebuild_community: GuildMine.refresh() started")
+		Guilds.mine.refresh(Guilds.manager.guild_id())
+		print("[GuildDetailScreen] _rebuild_community: Guilds.mine.refresh() started")
 
 	elif spec == "horse":
 		## The horse guild's community feature is the shared PADDOCK: members
@@ -1624,7 +1624,7 @@ func _build_guild_paddock() -> void:
 
 
 func _on_open_paddock_pressed() -> void:
-	var res := await HorseRacing.refresh_paddock()
+	var res: Dictionary = await World.horse_racing.refresh_paddock()
 	if not res.get("ok", false):
 		if get_node_or_null("/root/GameNotification") != null:
 			GameNotification.show_message("Guild Paddock",
@@ -1654,18 +1654,18 @@ func _show_paddock_dialog() -> void:
 	box.add_child(dep_hdr)
 
 	var paddocked_ids := {}
-	for p in HorseRacing.paddock:
+	for p in World.horse_racing.paddock:
 		paddocked_ids[str(p.get("horse_id", ""))] = true
 
 	var any_depositable := false
-	for h in HorseRacing.active_horses():
+	for h in World.horse_racing.active_horses():
 		var hid := str(h.get("id", ""))
-		if paddocked_ids.has(hid) or HorseRacing.horse_in_any_race(hid):
+		if paddocked_ids.has(hid) or World.horse_racing.horse_in_any_race(hid):
 			continue
 		any_depositable = true
 		var dbtn := Button.new()
 		dbtn.text = "Deposit %s  (Σ%.2f)" % [
-			str(h.get("name", "?")), HorseRacing.horse_stat_total(hid)]
+			str(h.get("name", "?")), World.horse_racing.horse_stat_total(hid)]
 		dbtn.add_theme_font_size_override("font_size", 11)
 		dbtn.custom_minimum_size = Vector2(0, 32)
 		dbtn.pressed.connect(func():
@@ -1683,10 +1683,10 @@ func _show_paddock_dialog() -> void:
 	pad_hdr.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
 	box.add_child(pad_hdr)
 
-	if HorseRacing.paddock.is_empty():
+	if World.horse_racing.paddock.is_empty():
 		box.add_child(_paddock_muted("The paddock is empty."))
 	else:
-		for p in HorseRacing.paddock:
+		for p in World.horse_racing.paddock:
 			box.add_child(_make_paddock_row(dialog, p))
 
 	dialog.add_child(scroll)
@@ -1725,8 +1725,8 @@ func _make_paddock_row(dialog: AcceptDialog, p: Dictionary) -> Control:
 	## Train buttons (per kind), disabled if the CALLER already trained it today.
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 4)
-	for kind in HorseRacing.TRAINING_ORDER:
-		var d := HorseRacing.training_def(kind)
+	for kind in World.horse_racing.TRAINING_ORDER:
+		var d: Dictionary = World.horse_racing.training_def(kind)
 		var avail := bool(p.get("can_%s" % kind, true))
 		var tb := Button.new()
 		tb.text = str(d.get("icon", kind))
@@ -1756,7 +1756,7 @@ func _make_paddock_row(dialog: AcceptDialog, p: Dictionary) -> Control:
 
 
 func _do_paddock_deposit(horse_id: String, horse_name: String) -> void:
-	var res := await HorseRacing.deposit_to_paddock(horse_id)
+	var res: Dictionary = await World.horse_racing.deposit_to_paddock(horse_id)
 	if get_node_or_null("/root/GameNotification") != null:
 		GameNotification.show_message("Guild Paddock",
 			"%s is in the paddock." % horse_name if res.get("ok", false)
@@ -1764,7 +1764,7 @@ func _do_paddock_deposit(horse_id: String, horse_name: String) -> void:
 
 
 func _do_paddock_withdraw(horse_id: String, horse_name: String) -> void:
-	var res := await HorseRacing.withdraw_from_paddock(horse_id)
+	var res: Dictionary = await World.horse_racing.withdraw_from_paddock(horse_id)
 	if get_node_or_null("/root/GameNotification") != null:
 		GameNotification.show_message("Guild Paddock",
 			"%s left the paddock." % horse_name if res.get("ok", false)
@@ -1779,7 +1779,7 @@ func _launch_paddock_minigame(horse_id: String, horse_name: String, breed: Strin
 		scene_path = "res://scripts/horse_racing/sprint_minigame.gd"
 	elif kind == "hurdle":
 		scene_path = "res://scripts/horse_racing/hurdle_minigame.gd"
-	var d := HorseRacing.training_def(kind)
+	var d: Dictionary = World.horse_racing.training_def(kind)
 	var game = (load(scene_path) as GDScript).new()
 	match kind:
 		"hurdle":
@@ -1794,12 +1794,12 @@ func _launch_paddock_minigame(horse_id: String, horse_name: String, breed: Strin
 	game.finished.connect(func(score: int):
 		if score < 0:
 			return
-		var res := await HorseRacing.train_paddock(horse_id, kind, score)
+		var res: Dictionary = await World.horse_racing.train_paddock(horse_id, kind, score)
 		## The session counts toward the guild's training mission server-side;
 		## pull the new progress so the Missions tab shows it straight away.
-		if res.get("ok", false) and GuildManager.is_in_guild():
+		if res.get("ok", false) and Guilds.manager.is_in_guild():
 			_suppress_data_changed_rebuild = true
-			await GuildManager.refresh_missions()
+			await Guilds.manager.refresh_missions()
 			_suppress_data_changed_rebuild = false
 			if _active_panel == _missions_panel:
 				_rebuild_missions()
@@ -1822,7 +1822,7 @@ func _rebuild_linking() -> void:
 	for c in _linking_list.get_children():
 		c.queue_free()
 
-	var links = GuildManager.current_guild.get("links", [])
+	var links = Guilds.manager.current_guild.get("links", [])
 	if not links is Array or links.is_empty():
 		var empty := Label.new()
 		empty.text = "No linked guilds yet."
@@ -1914,8 +1914,8 @@ func _on_link_search_pressed() -> void:
 	searching_lbl.add_theme_color_override("font_color", Color.WHITE)
 	_link_results.add_child(searching_lbl)
 
-	var opp_spec := "mining" if GuildManager.guild_specialization() == "gardening" else "gardening"
-	var res := await GuildManager.search_guilds(query, opp_spec)
+	var opp_spec := "mining" if Guilds.manager.guild_specialization() == "gardening" else "gardening"
+	var res: Dictionary = await Guilds.manager.search_guilds(query, opp_spec)
 	for c in _link_results.get_children():
 		c.queue_free()
 
@@ -1950,7 +1950,7 @@ func _on_link_search_pressed() -> void:
 func _on_accept_link(requesting_guild_id: String, btn: Button) -> void:
 	btn.disabled = true
 	## accept_link expects the REQUESTING guild's id (the one that asked us).
-	var res := await GuildManager.accept_link(requesting_guild_id)
+	var res: Dictionary = await Guilds.manager.accept_link(requesting_guild_id)
 	if not res.get("ok", false):
 		btn.disabled = false
 		GameNotification.show_message("Error", res.get("error", "Could not accept link."))
@@ -1961,7 +1961,7 @@ func _on_accept_link(requesting_guild_id: String, btn: Button) -> void:
 
 func _on_request_link(target_id: String, btn: Button) -> void:
 	btn.disabled = true
-	var res := await GuildManager.request_link(target_id)
+	var res: Dictionary = await Guilds.manager.request_link(target_id)
 	if not res.get("ok", false):
 		btn.disabled = false
 		GameNotification.show_message("Error", res.get("error", "Could not request link."))
@@ -1971,7 +1971,7 @@ func _on_request_link(target_id: String, btn: Button) -> void:
 
 func _on_remove_link(linked_guild_id: String, btn: Button) -> void:
 	btn.disabled = true
-	var res := await GuildManager.remove_link(linked_guild_id)
+	var res: Dictionary = await Guilds.manager.remove_link(linked_guild_id)
 	if not res.get("ok", false):
 		btn.disabled = false
 		GameNotification.show_message("Error", res.get("error", "Could not remove link."))
@@ -1987,7 +1987,7 @@ func _rebuild_roster() -> void:
 
 	var is_leader := PlayerData.guild_role == "leader"
 	var member_count := 0
-	for member in GuildManager.guild_roster:
+	for member in Guilds.manager.guild_roster:
 		if not member is Dictionary:
 			continue
 		member_count += 1
@@ -2049,10 +2049,10 @@ func _on_leave_pressed() -> void:
 	var confirm := ConfirmationDialog.new()
 	confirm.title = "Leave Guild?"
 	if is_sole_leader:
-		confirm.dialog_text = "You're the only member of \"%s\".\nLeaving will permanently dissolve the guild.\n\nContinue?" % GuildManager.guild_name()
+		confirm.dialog_text = "You're the only member of \"%s\".\nLeaving will permanently dissolve the guild.\n\nContinue?" % Guilds.manager.guild_name()
 		confirm.ok_button_text = "Dissolve"
 	else:
-		confirm.dialog_text = "Leave \"%s\"?\n\nYou'll enter a 48-hour cooldown before fully joining another guild." % GuildManager.guild_name()
+		confirm.dialog_text = "Leave \"%s\"?\n\nYou'll enter a 48-hour cooldown before fully joining another guild." % Guilds.manager.guild_name()
 		confirm.ok_button_text = "Leave"
 	add_child(confirm)
 	confirm.confirmed.connect(func():
@@ -2064,7 +2064,7 @@ func _on_leave_pressed() -> void:
 
 
 func _do_leave() -> void:
-	var res := await GuildManager.leave_guild()
+	var res: Dictionary = await Guilds.manager.leave_guild()
 	if res.get("ok", false):
 		GameNotification.show_message("Left Guild", "You have left the guild.")
 		_get_navigator().navigate_to("guilds")
@@ -2074,7 +2074,7 @@ func _do_leave() -> void:
 
 ## Leader disband — TWO warnings before the irreversible delete.
 func _on_disband_pressed() -> void:
-	var gname := GuildManager.guild_name()
+	var gname: String = Guilds.manager.guild_name()
 	var warn1 := ConfirmationDialog.new()
 	warn1.title = "Disband Guild?"
 	warn1.dialog_text = "This permanently SHUTS DOWN \"%s\" for every member.\n\nAll members are removed, every guild mission, stockpile, and store listing is lost, and all links with other guilds are severed.\n\nThis cannot be undone." % gname
@@ -2103,7 +2103,7 @@ func _disband_confirm_step_two(gname: String) -> void:
 
 
 func _do_disband() -> void:
-	var res := await GuildManager.disband_guild()
+	var res: Dictionary = await Guilds.manager.disband_guild()
 	if res.get("ok", false):
 		GameNotification.show_message("Guild Disbanded", "The guild has been permanently shut down.")
 		_get_navigator().navigate_to("guilds")
@@ -2114,7 +2114,7 @@ func _do_disband() -> void:
 # ── Sell Guild ────────────────────────────────────────────────────
 
 func _on_sell_guild_pressed() -> void:
-	var q := await GuildManager.get_guild_sale_quote()
+	var q: Dictionary = await Guilds.manager.get_guild_sale_quote()
 	if not q.get("ok", false):
 		GameNotification.show_message("Sell Guild", str(q.get("error", "Couldn't load the price.")))
 		return
@@ -2143,7 +2143,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 	scroll.add_child(vbox)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "💰 Sell \"%s\"" % GuildManager.guild_name()
+	title_lbl.text = "💰 Sell \"%s\"" % Guilds.manager.guild_name()
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lbl.add_theme_font_size_override("font_size", 15)
@@ -2226,7 +2226,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 			_record_warn("list_guild_for_sale", msg, {"price": price, "floor": floor_price})
 			return
 		list_btn.disabled = true
-		var res := await GuildManager.list_guild_for_sale(price)
+		var res: Dictionary = await Guilds.manager.list_guild_for_sale(price)
 		overlay.queue_free()
 		if res.get("ok", false):
 			GameNotification.show_message("Guild Listed",
@@ -2267,7 +2267,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 			return
 		game_btn.disabled = true
 		list_btn.disabled = true
-		var res := await GuildManager.sell_guild_to_game()
+		var res: Dictionary = await Guilds.manager.sell_guild_to_game()
 		overlay.queue_free()
 		if res.get("ok", false):
 			GameNotification.show_message("Guild Sold 💰",
@@ -2285,7 +2285,7 @@ func _show_sell_guild_dialog(q: Dictionary) -> void:
 
 func _on_transfer_leadership_pressed() -> void:
 	var members: Array = []
-	for m in GuildManager.guild_roster:
+	for m in Guilds.manager.guild_roster:
 		if not m is Dictionary:
 			continue
 		if str(m.get("role", "")) == "member":
@@ -2316,7 +2316,7 @@ func _show_transfer_warning(members: Array) -> void:
 	vbox.add_child(title_lbl)
 
 	var body := Label.new()
-	body.text = "You are about to hand over leadership of \"%s\".\n\nYou will LOSE all leader privileges (upgrades, store, stockpile, etc.).\n\nThis cannot be undone without the new leader's co-operation." % GuildManager.guild_name()
+	body.text = "You are about to hand over leadership of \"%s\".\n\nYou will LOSE all leader privileges (upgrades, store, stockpile, etc.).\n\nThis cannot be undone without the new leader's co-operation." % Guilds.manager.guild_name()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 11)
 	body.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
@@ -2470,7 +2470,7 @@ func _confirm_transfer(new_leader_id: String, new_leader_name: String) -> void:
 
 
 func _do_transfer_leadership(new_leader_id: String, new_leader_name: String) -> void:
-	var res := await GuildManager.transfer_leadership(new_leader_id)
+	var res: Dictionary = await Guilds.manager.transfer_leadership(new_leader_id)
 	if res.get("ok", false):
 		GameNotification.show_message("Leadership Transferred",
 			"%s is now the guild leader. You are now a regular member." % new_leader_name)
@@ -2591,7 +2591,7 @@ func _on_kick(user_id: String, uname: String, btn: Button) -> void:
 
 
 func _do_kick(user_id: String, btn: Button) -> void:
-	var res := await GuildManager.kick_member(user_id)
+	var res: Dictionary = await Guilds.manager.kick_member(user_id)
 	if not res.get("ok", false):
 		btn.disabled = false
 		GameNotification.show_message("Error", res.get("error", "Could not kick member."))
@@ -2602,8 +2602,8 @@ func _do_kick(user_id: String, btn: Button) -> void:
 ## Nav button handler: show the panel and fetch the latest stockpile.
 func _on_stockpile_nav_pressed() -> void:
 	_show_section(_stockpile_panel)
-	if GuildManager.is_in_guild():
-		await GuildStockpile.refresh(GuildManager.guild_id())
+	if Guilds.manager.is_in_guild():
+		await Guilds.stockpile.refresh(Guilds.manager.guild_id())
 		## refresh() emits stockpile_changed -> _on_stockpile_changed rebuilds.
 
 
@@ -2622,14 +2622,14 @@ func _rebuild_stockpile() -> void:
 	var is_leader := PlayerData.guild_role == "leader"
 
 	## Status line: capacity.
-	var cap_txt := PlayerData.format_number(GuildStockpile.capacity)
+	var cap_txt := PlayerData.format_number(Guilds.stockpile.capacity)
 	_stockpile_status.text = "Capacity: %s per item" % cap_txt
 
 	## ── Stored items list ──────────────────────────────────────────
 	for c in _stockpile_list.get_children():
 		c.queue_free()
 
-	var keys := GuildStockpile.item_keys()
+	var keys: Array = Guilds.stockpile.item_keys()
 	keys.sort()
 	_stockpile_empty.visible = keys.is_empty()
 	for item_key in keys:
@@ -2658,8 +2658,8 @@ func _make_stockpile_row(item_key: String, is_leader: bool) -> Control:
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_lbl)
 
-	var amount := GuildStockpile.get_amount(item_key)
-	var reserved := GuildStockpile.get_reserved(item_key)
+	var amount: int = Guilds.stockpile.get_amount(item_key)
+	var reserved: int = Guilds.stockpile.get_reserved(item_key)
 	var amt_lbl := Label.new()
 	if reserved > 0:
 		amt_lbl.text = "%s  (%s reserved)" % [
@@ -2781,7 +2781,7 @@ func _on_stockpile_deposit_pressed(item_key: String, qty_edit: LineEdit, btn: Bu
 
 	btn.disabled = true
 	btn.text = "Depositing…"
-	var res := await GuildStockpile.deposit(GuildManager.guild_id(), item_key, qty)
+	var res: Dictionary = await Guilds.stockpile.deposit(Guilds.manager.guild_id(), item_key, qty)
 	if res.get("ok", false):
 		var stored := int(res.get("deposited", qty))
 		if stored < qty:
@@ -2801,7 +2801,7 @@ func _on_stockpile_reserve_pressed(item_key: String, edit: LineEdit, btn: Button
 		_record_warn("stockpile_reserve", "Enter a valid amount.", {"item_key": item_key})
 		return
 	btn.disabled = true
-	var res := await GuildStockpile.reserve(GuildManager.guild_id(), item_key, amount)
+	var res: Dictionary = await Guilds.stockpile.reserve(Guilds.manager.guild_id(), item_key, amount)
 	if res.get("ok", false):
 		_rebuild_stockpile()
 	else:
@@ -2817,7 +2817,7 @@ func _on_leaderboard_nav_pressed() -> void:
 	_lb_empty.visible = true
 	for c in _lb_list.get_children():
 		c.queue_free()
-	var res := await GuildLeaderboard.refresh()
+	var res: Dictionary = await Guilds.leaderboard.refresh()
 	if not res.get("ok", false):
 		_lb_empty.text = str(res.get("message", "Could not load leaderboards."))
 		_lb_empty.visible = true
@@ -2842,14 +2842,14 @@ func _rebuild_leaderboard() -> void:
 		c.queue_free()
 
 	if _lb_active_tab == "players":
-		var rows: Array = GuildLeaderboard.players
+		var rows: Array = Guilds.leaderboard.players
 		_lb_empty.visible = rows.is_empty()
 		if rows.is_empty():
 			_lb_empty.text = "No ranked players yet."
 		for i in range(rows.size()):
 			_lb_list.add_child(_make_player_rank_row(i + 1, rows[i]))
 	else:
-		var grows: Array = GuildLeaderboard.guilds
+		var grows: Array = Guilds.leaderboard.guilds
 		_lb_empty.visible = grows.is_empty()
 		if grows.is_empty():
 			_lb_empty.text = "No ranked guilds yet."
@@ -2952,8 +2952,8 @@ func _on_production_nav_pressed() -> void:
 	_show_section(_production_panel)
 	_prod_empty.text = "Loading…"
 	_prod_empty.visible = true
-	if GuildManager.is_in_guild():
-		await GuildProduction.refresh(GuildManager.guild_id())
+	if Guilds.manager.is_in_guild():
+		await Guilds.production.refresh(Guilds.manager.guild_id())
 		## refresh() emits production_changed -> _on_production_changed rebuilds.
 
 
@@ -2972,15 +2972,15 @@ func _on_production_tick() -> void:
 
 func _rebuild_production() -> void:
 	## Status line.
-	var batch := GuildProduction.batch_size
+	var batch: int = Guilds.production.batch_size
 	_prod_status.text = "Facility: %d / %d slots  •  %d lane(s)  •  batch ×%s" % [
-		GuildProduction.items.size(), GuildProduction.capacity, GuildProduction.parallel,
+		Guilds.production.items.size(), Guilds.production.capacity, Guilds.production.parallel,
 		PlayerData.format_number(batch)]
 
 	## Recipe dropdown — only recipes this guild's specialization can craft
 	## (gardening=food recipes, mining=jewelry+horseshoes, horse=horseshoes).
 	_prod_recipe_opt.clear()
-	var spec := GuildManager.guild_specialization()
+	var spec: String = Guilds.manager.guild_specialization()
 	var jids := PlayerData.producible_ids_for_spec(spec)
 	for i in range(jids.size()):
 		var jid: String = jids[i]
@@ -3016,12 +3016,12 @@ func _rebuild_production() -> void:
 	elif _prod_qty_spin != null and is_instance_valid(_prod_qty_spin):
 		_prod_qty_spin.visible = false
 
-	_prod_enqueue_btn.disabled = GuildProduction.is_full()
+	_prod_enqueue_btn.disabled = Guilds.production.is_full()
 
 	## Queue list.
 	for c in _prod_list.get_children():
 		c.queue_free()
-	var rows: Array = GuildProduction.items
+	var rows: Array = Guilds.production.items
 	_prod_empty.visible = rows.is_empty()
 	if rows.is_empty():
 		_prod_empty.text = "Nothing in production."
@@ -3035,7 +3035,7 @@ func _rebuild_production() -> void:
 func _smart_qty_default(recipe_id: String, batch: int) -> int:
 	## Check GuildStockpile for each input; divide available stock by recipe need.
 	## Falls back to batch_size if stockpile data isn't cached yet.
-	if get_node_or_null("/root/GuildStockpile") == null:
+	if get_node_or_null("/root/Guilds") == null:
 		return batch
 	var min_can_afford := batch
 	## Query each recipe input from the local GuildStockpile cache if available.
@@ -3043,7 +3043,7 @@ func _smart_qty_default(recipe_id: String, batch: int) -> int:
 		var need: int = int(_recipe_inputs_for(recipe_id)[item_key])
 		if need <= 0:
 			continue
-		var avail: int = GuildStockpile.get_available(item_key)
+		var avail: int = Guilds.stockpile.get_available(item_key)
 		var can_afford: int = avail / need if need > 0 else batch
 		min_can_afford = mini(min_can_afford, can_afford)
 	return maxi(1, min_can_afford)
@@ -3061,7 +3061,7 @@ func _on_prod_recipe_changed(_idx: int) -> void:
 	## Update the qty default when the recipe selection changes.
 	if _prod_qty_spin == null or not is_instance_valid(_prod_qty_spin):
 		return
-	var batch := GuildProduction.batch_size
+	var batch: int = Guilds.production.batch_size
 	if batch <= 1:
 		return
 	var recipe_id := str(_prod_recipe_opt.get_item_metadata(_prod_recipe_opt.selected))
@@ -3122,25 +3122,25 @@ func _on_money_gun_changed() -> void:
 ## Sets a rush button's label/visibility/enabled state from remaining time and
 ## the player's current Benjamin balance. Hidden when the craft is Ready.
 func _apply_rush_button(btn: Button, finish_at: float) -> void:
-	var rem := GuildProduction.remaining_seconds(finish_at)
+	var rem: float = Guilds.production.remaining_seconds(finish_at)
 	if rem <= 0.0:
 		btn.visible = false
 		return
 	btn.visible = true
-	var cost := GuildProduction.rush_cost_for(rem)
+	var cost: int = Guilds.production.rush_cost_for(rem)
 	btn.text = "💵 Rush (%d)" % cost
 	btn.tooltip_text = "Spend %d Benjamin(s) to finish now (5 min each)." % cost
 	## Can't afford the full finish? Still allow a partial rush with whatever the
 	## player has, as long as they have at least 1 Benjamin.
 	var have := 0
-	if get_node_or_null("/root/MoneyGun") != null:
-		have = int(MoneyGun.balance)
+	if get_node_or_null("/root/Business") != null:
+		have = int(Business.money_gun.balance)
 	btn.disabled = have < 1
 
 
 ## Sets a countdown label's text + color from remaining seconds.
 func _apply_countdown_text(lbl: Label, finish_at: float) -> void:
-	var rem := GuildProduction.remaining_seconds(finish_at)
+	var rem: float = Guilds.production.remaining_seconds(finish_at)
 	if rem <= 0.0:
 		lbl.text = "✅ Ready"
 		lbl.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5))
@@ -3151,7 +3151,7 @@ func _apply_countdown_text(lbl: Label, finish_at: float) -> void:
 
 ## Updates every countdown label + the collect button, in place (no rebuild).
 func _update_production_countdowns() -> void:
-	for it in GuildProduction.items:
+	for it in Guilds.production.items:
 		var fin := float(it.get("finish_at", 0.0))
 		var lbl := _prod_list.find_child("Time_%s" % str(it.get("id", "")), true, false)
 		if lbl is Label:
@@ -3163,7 +3163,7 @@ func _update_production_countdowns() -> void:
 
 
 func _update_collect_button() -> void:
-	var ready := GuildProduction.ready_count()
+	var ready: int = Guilds.production.ready_count()
 	_prod_collect_btn.disabled = ready <= 0
 	_prod_collect_btn.text = "Collect Finished (%d)" % ready if ready > 0 else "Collect Finished"
 
@@ -3178,18 +3178,18 @@ func _on_production_enqueue_pressed() -> void:
 		qty = maxi(1, int(_prod_qty_spin.value))
 	_prod_enqueue_btn.disabled = true
 	_prod_enqueue_btn.text = "…"
-	var res := await GuildProduction.enqueue(GuildManager.guild_id(), recipe_id, qty)
+	var res: Dictionary = await Guilds.production.enqueue(Guilds.manager.guild_id(), recipe_id, qty)
 	_prod_enqueue_btn.text = "Craft"
 	if res.get("ok", false):
 		_rebuild_production()
 	else:
 		GameNotification.show_message("Can't Craft", str(res.get("message", "Could not start the craft.")))
-		_prod_enqueue_btn.disabled = GuildProduction.is_full()
+		_prod_enqueue_btn.disabled = Guilds.production.is_full()
 
 
 func _on_production_collect_pressed() -> void:
 	_prod_collect_btn.disabled = true
-	var res := await GuildProduction.collect(GuildManager.guild_id())
+	var res: Dictionary = await Guilds.production.collect(Guilds.manager.guild_id())
 	if res.get("ok", false):
 		var total := int(res.get("total", 0))
 		if total > 0:
@@ -3207,9 +3207,9 @@ func _on_production_collect_pressed() -> void:
 func _on_rush_pressed(queue_id: String, finish_at: float, btn: Button) -> void:
 	btn.disabled = true
 	## Make sure we have the latest Benjamin balance before deciding the amount.
-	if get_node_or_null("/root/MoneyGun") != null:
-		await MoneyGun.refresh()
-	var have := int(MoneyGun.balance) if get_node_or_null("/root/MoneyGun") != null else 0
+	if get_node_or_null("/root/Business") != null:
+		await Business.money_gun.refresh()
+	var have := int(Business.money_gun.balance) if get_node_or_null("/root/Business") != null else 0
 	if have < 1:
 		var msg := "Print Benjamins with the Money Gun (Town → Money Gun) to rush crafts."
 		GameNotification.show_message("No Benjamins", msg)
@@ -3217,15 +3217,15 @@ func _on_rush_pressed(queue_id: String, finish_at: float, btn: Button) -> void:
 		_apply_rush_button(btn, finish_at)
 		return
 
-	var rem := GuildProduction.remaining_seconds(finish_at)
-	var needed := GuildProduction.rush_cost_for(rem)
+	var rem: float = Guilds.production.remaining_seconds(finish_at)
+	var needed: int = Guilds.production.rush_cost_for(rem)
 	## Spend min(needed, have); the server clamps to needed anyway (overshoot-safe).
 	var spend := mini(needed, have)
 	if spend < 1:
 		_apply_rush_button(btn, finish_at)
 		return
 
-	var res := await GuildProduction.rush(GuildManager.guild_id(), queue_id, spend)
+	var res: Dictionary = await Guilds.production.rush(Guilds.manager.guild_id(), queue_id, spend)
 	if res.get("ok", false):
 		var spent := int(res.get("spent", 0))
 		var ready := bool(res.get("ready", false))
@@ -3244,12 +3244,12 @@ func _on_store_nav_pressed() -> void:
 	_show_section(_store_panel)
 	_store_empty.text = "Loading…"
 	_store_empty.visible = true
-	if GuildManager.is_in_guild():
+	if Guilds.manager.is_in_guild():
 		## Refresh both the store (jewelry pool + listings) and the stockpile
 		## (raw materials available to list). Both must be loaded before the
 		## dropdown can show everything the guild can sell.
-		await GuildStore.refresh(GuildManager.guild_id())
-		await GuildStockpile.refresh(GuildManager.guild_id())
+		await Guilds.store.refresh(Guilds.manager.guild_id())
+		await Guilds.stockpile.refresh(Guilds.manager.guild_id())
 		## refresh() emits store_changed -> _on_store_changed rebuilds.
 
 
@@ -3402,14 +3402,14 @@ func _rebuild_store() -> void:
 
 	## Bank + member status line.
 	_store_status.text = "Guild Bank: %s tokens  •  %d member(s)" % [
-		PlayerData.format_number(GuildStore.bank_balance), GuildStore.member_count]
+		PlayerData.format_number(Guilds.store.bank_balance), Guilds.store.member_count]
 
 	## Leader-only manual distribute (only meaningful when the bank holds enough
 	## to pay at least 1 token to every member).
 	var is_leader := PlayerData.guild_role == "leader"
 	_store_distribute_btn.visible = is_leader
 	_store_distribute_btn.disabled = not (
-		is_leader and GuildStore.member_count > 0 and GuildStore.bank_balance >= GuildStore.member_count)
+		is_leader and Guilds.store.member_count > 0 and Guilds.store.bank_balance >= Guilds.store.member_count)
 
 	## Dropdown — lists BOTH guild jewelry (from the jewelry pool) AND excess
 	## stockpile items (available = amount − reserved). The metadata stores the
@@ -3421,11 +3421,11 @@ func _rebuild_store() -> void:
 
 	## TEMP DEBUG: dump the guild jewelry pool keys so we can see whether the
 	## collected recipes actually arrived client-side. Remove once confirmed.
-	print("[Store] guild_jewelry pool: ", GuildStore.guild_jewelry)
+	print("[Store] guild_jewelry pool: ", Guilds.store.guild_jewelry)
 
 	## Jewelry from the guild pool.
 	for jid in PlayerData.jewelry_ids():
-		var owned := GuildStore.guild_jewelry_count("item:%s" % jid)
+		var owned: int = Guilds.store.guild_jewelry_count("item:%s" % jid)
 		if owned <= 0:
 			continue
 		var def := PlayerData.get_jewelry_def(jid)
@@ -3438,7 +3438,7 @@ func _rebuild_store() -> void:
 	## land in guild_jewelry_inventory as item:<id>, but they're excluded from
 	## jewelry_ids() (so they don't show in the equip UI), so list them here too.
 	for rid in PlayerData.recipe_ids():
-		var r_owned := GuildStore.guild_jewelry_count("item:%s" % rid)
+		var r_owned: int = Guilds.store.guild_jewelry_count("item:%s" % rid)
 		if r_owned <= 0:
 			continue
 		var r_def := PlayerData.get_recipe_def(rid)
@@ -3448,10 +3448,10 @@ func _rebuild_store() -> void:
 		opt_idx += 1
 
 	## Excess stockpile items (available > 0 only; reserved stock is not listable).
-	for item_key in GuildStockpile.item_keys():
-		if GuildStockpile.get_available(item_key) <= 0:
+	for item_key in Guilds.stockpile.item_keys():
+		if Guilds.stockpile.get_available(item_key) <= 0:
 			continue
-		var avail := GuildStockpile.get_available(item_key)
+		var avail: int = Guilds.stockpile.get_available(item_key)
 		var display := ItemKeyRegistry.display_name(item_key)
 		_store_jewelry_opt.add_item("%s (%s)" % [display, PlayerData.format_number(avail)], opt_idx)
 		_store_jewelry_opt.set_item_metadata(opt_idx, item_key)
@@ -3477,7 +3477,7 @@ func _rebuild_store() -> void:
 	## Listings.
 	for c in _store_list.get_children():
 		c.queue_free()
-	var rows: Array = GuildStore.listings
+	var rows: Array = Guilds.store.listings
 	_store_empty.visible = rows.is_empty()
 	if rows.is_empty():
 		_store_empty.text = "Nothing listed yet."
@@ -3618,9 +3618,9 @@ func _store_jewelry_opt_changed(_idx: int) -> void:
 	## Available qty depends on which pool the item lives in.
 	var avail := 0
 	if item_key.begins_with("item:"):
-		avail = GuildStore.guild_jewelry_count(item_key)
+		avail = Guilds.store.guild_jewelry_count(item_key)
 	else:
-		avail = GuildStockpile.get_available(item_key)
+		avail = Guilds.stockpile.get_available(item_key)
 	_store_qty_edit.text = str(maxi(avail, 1))
 	## Reset to full price when the item changes, then fill PriceEdit from the
 	## recommended value × the (now 100%) discount.
@@ -3653,7 +3653,7 @@ func _on_store_list_pressed() -> void:
 		return
 
 	_store_list_btn.disabled = true
-	var res := await GuildStore.list_item(GuildManager.guild_id(), item_key, qty, price)
+	var res: Dictionary = await Guilds.store.list_item(Guilds.manager.guild_id(), item_key, qty, price)
 	_store_list_btn.disabled = false
 	if res.get("ok", false):
 		## rebuild fires from store_changed inside list_item, which re-fills
@@ -3673,7 +3673,7 @@ func _on_store_list_pressed() -> void:
 
 func _on_store_buy_pressed(listing_id: String, btn: Button) -> void:
 	btn.disabled = true
-	var res := await GuildStore.buy(GuildManager.guild_id(), listing_id, 1)
+	var res: Dictionary = await Guilds.store.buy(Guilds.manager.guild_id(), listing_id, 1)
 	if res.get("ok", false):
 		GameNotification.show_message("Purchased",
 			"Bought 1 item — added to your inventory.")
@@ -3685,7 +3685,7 @@ func _on_store_buy_pressed(listing_id: String, btn: Button) -> void:
 
 func _on_store_cancel_pressed(listing_id: String, btn: Button) -> void:
 	btn.disabled = true
-	var res := await GuildStore.cancel(GuildManager.guild_id(), listing_id)
+	var res: Dictionary = await Guilds.store.cancel(Guilds.manager.guild_id(), listing_id)
 	if res.get("ok", false):
 		var qty := int(res.get("returned_qty", 0))
 		if qty > 0:
@@ -3699,12 +3699,12 @@ func _on_store_cancel_pressed(listing_id: String, btn: Button) -> void:
 
 func _on_store_distribute_pressed() -> void:
 	_store_distribute_btn.disabled = true
-	var res := await GuildStore.distribute_bank(GuildManager.guild_id())
+	var res: Dictionary = await Guilds.store.distribute_bank(Guilds.manager.guild_id())
 	if res.get("ok", false):
 		var dist := int(res.get("distributed", 0))
 		GameNotification.show_message("Bank Distributed",
 			"Shared %s tokens evenly among members." % PlayerData.format_number(dist))
-		await GuildStore.refresh(GuildManager.guild_id())
+		await Guilds.store.refresh(Guilds.manager.guild_id())
 	else:
 		GameNotification.show_message("Distribute Failed", str(res.get("message", "Could not distribute.")))
 		_rebuild_store()

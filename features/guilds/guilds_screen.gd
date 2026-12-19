@@ -37,12 +37,12 @@ func enter(_params: Dictionary = {}) -> void:
 	## to the detail screen on this very frame — never render the lobby (which
 	## contains the Create button) for an in-guild player, not even briefly.
 	## Fast keyboard users must not get a window to start a second guild.
-	if get_node_or_null("/root/GuildManager") != null and GuildManager.is_in_guild():
+	if get_node_or_null("/root/Guilds") != null and Guilds.manager.is_in_guild():
 		_get_navigator().navigate_to("guild_detail")
 		return
 
-	if not GuildManager.guild_data_changed.is_connected(_refresh_ui):
-		GuildManager.guild_data_changed.connect(_refresh_ui)
+	if not Guilds.manager.guild_data_changed.is_connected(_refresh_ui):
+		Guilds.manager.guild_data_changed.connect(_refresh_ui)
 
 	_back_btn.pressed.connect(_on_back_pressed)
 	_open_guild_btn.pressed.connect(_on_open_guild_pressed)
@@ -65,14 +65,14 @@ func enter(_params: Dictionary = {}) -> void:
 	## so the Create panel can't flash during the await for a stale/slow state.
 	print("[GuildsScreen] enter: starting refresh_all()")
 	_show_loading(true)
-	var res := await GuildManager.refresh_all()
+	var res: Dictionary = await Guilds.manager.refresh_all()
 	print("[GuildsScreen] enter: refresh_all() finished -> ok=%s, in_guild=%s, err=%s" % [
-		res.get("ok", false), GuildManager.is_in_guild(), res.get("error", "")])
+		res.get("ok", false), Guilds.manager.is_in_guild(), res.get("error", "")])
 
 	## Membership may have resolved to "in a guild" after the refresh (e.g. the
 	## cache was empty on entry). Jump to the detail screen rather than showing
 	## the lobby + Create button for a frame.
-	if GuildManager.is_in_guild():
+	if Guilds.manager.is_in_guild():
 		print("[GuildsScreen] enter: navigating to guild_detail")
 		_get_navigator().navigate_to("guild_detail")
 		return
@@ -83,14 +83,14 @@ func enter(_params: Dictionary = {}) -> void:
 
 
 func exit() -> void:
-	if GuildManager.guild_data_changed.is_connected(_refresh_ui):
-		GuildManager.guild_data_changed.disconnect(_refresh_ui)
+	if Guilds.manager.guild_data_changed.is_connected(_refresh_ui):
+		Guilds.manager.guild_data_changed.disconnect(_refresh_ui)
 
 
 # ── UI ──────────────────────────────────────────────────────────
 
 func _refresh_ui() -> void:
-	var in_guild := GuildManager.is_in_guild()
+	var in_guild: bool = Guilds.manager.is_in_guild()
 	_in_guild_panel.visible = in_guild
 	_no_guild_panel.visible = not in_guild
 	# The create button lives in NoGuildPanel, so it is already hidden while in
@@ -99,11 +99,11 @@ func _refresh_ui() -> void:
 	_status_label.visible = false
 
 	if in_guild:
-		_guild_name_label.text = GuildManager.guild_name()
-		var spec := GuildManager.guild_specialization()
+		_guild_name_label.text = Guilds.manager.guild_name()
+		var spec: String = Guilds.manager.guild_specialization()
 		_guild_spec_label.text = "Specialization: %s" % spec.capitalize()
 		_guild_members_label.text = "%d / %d members" % [
-			GuildManager.guild_member_count(), GuildManager.guild_capacity()]
+			Guilds.manager.guild_member_count(), Guilds.manager.guild_capacity()]
 		## Leave/Disband now lives on the guild_detail Roster panel.
 		_leave_guild_btn.visible = false
 	else:
@@ -126,9 +126,9 @@ func _refresh_sale_panel() -> void:
 	if _sale_loading:
 		return
 	_sale_loading = true
-	var res := await GuildManager.get_guild_sales()
+	var res: Dictionary = await Guilds.manager.get_guild_sales()
 	_sale_loading = false
-	if not is_instance_valid(_no_guild_panel) or GuildManager.is_in_guild():
+	if not is_instance_valid(_no_guild_panel) or Guilds.manager.is_in_guild():
 		return
 	var mine: Dictionary = res.get("my_listing", {})
 	if is_instance_valid(_sale_panel):
@@ -176,7 +176,7 @@ func _on_reclaim_pressed(fee: int, btn: Button) -> void:
 		_record_warn("reclaim_guild", msg, {"tokens": MarketplaceAccount.token_balance, "fee": fee})
 		return
 	btn.disabled = true
-	var res := await GuildManager.reclaim_guild()
+	var res: Dictionary = await Guilds.manager.reclaim_guild()
 	if res.get("ok", false):
 		GameNotification.show_message("Guild Reclaimed",
 			"You're back in charge of \"%s\"." % str(res.get("guild_name", "your guild")))
@@ -238,7 +238,7 @@ func _on_search_pressed() -> void:
 	label.add_theme_color_override("font_color", Color.WHITE)
 	_results_list.add_child(label)
 
-	var res := await GuildManager.search_guilds(query, spec)
+	var res: Dictionary = await Guilds.manager.search_guilds(query, spec)
 	_clear_results()
 
 	if not res.get("ok", false):
@@ -288,11 +288,11 @@ func _show_recommended_guilds() -> void:
 	loading_lbl.add_theme_color_override("font_color", Color.WHITE)
 	_results_list.add_child(loading_lbl)
 
-	var res := await GuildManager.get_top_active_guilds(spec, 10)
+	var res: Dictionary = await Guilds.manager.get_top_active_guilds(spec, 10)
 	_loading_recommendations = false
 
 	# The player may have joined/searched or left the screen during the await.
-	if not is_instance_valid(_results_list) or GuildManager.is_in_guild():
+	if not is_instance_valid(_results_list) or Guilds.manager.is_in_guild():
 		return
 	if _search_field.text.strip_edges() != "":
 		return  # a search took over; don't overwrite it
@@ -392,7 +392,7 @@ func _on_join_pressed(gid: String, gname: String, btn: Button) -> void:
 func _do_join(gid: String, _gname: String, btn: Button, confirm: ConfirmationDialog) -> void:
 	confirm.queue_free()
 	_show_loading(true)
-	var res := await GuildManager.join_guild(gid)
+	var res: Dictionary = await Guilds.manager.join_guild(gid)
 	_show_loading(false)
 	if not res.get("ok", false):
 		btn.disabled = false
@@ -406,7 +406,7 @@ func _do_join(gid: String, _gname: String, btn: Button, confirm: ConfirmationDia
 func _on_create_pressed() -> void:
 	# Defensive: the button is hidden while in a guild, but never open the
 	# create flow if membership state says we're already in one.
-	if GuildManager.is_in_guild():
+	if Guilds.manager.is_in_guild():
 		_show_status("You're already in a guild.", false)
 		_record_warn("create_guild", "You're already in a guild.")
 		_refresh_ui()
@@ -538,7 +538,7 @@ func _show_create_popup() -> void:
 		elif horse_btn.button_pressed:
 			spec_str = "horse"
 		confirm_btn.disabled = true
-		var res := await GuildManager.create_guild(gname, spec_str)
+		var res: Dictionary = await Guilds.manager.create_guild(gname, spec_str)
 		confirm_btn.disabled = false
 		if not res.get("ok", false):
 			error_lbl.text = res.get("error", "Failed.")
@@ -554,7 +554,7 @@ func _show_create_popup() -> void:
 
 ## Fetches the guild creation cost and updates the popup label + confirm button.
 func _fetch_and_show_creation_cost(cost_lbl: Label, confirm_btn: Button) -> void:
-	var res := await GuildManager.get_guild_creation_cost()
+	var res: Dictionary = await Guilds.manager.get_guild_creation_cost()
 	if not is_instance_valid(cost_lbl):
 		return
 	if not res.get("ok", false):

@@ -68,7 +68,7 @@ func _ready() -> void:
 	_fert_save_timer.timeout.connect(_flush_fert_save)
 	add_child(_fert_save_timer)
 
-	Garden.garden_updated.connect(_on_garden_data_updated)
+	World.garden.garden_updated.connect(_on_garden_data_updated)
 
 
 func _exit_tree() -> void:
@@ -80,7 +80,7 @@ func _flush_fert_save() -> void:
 		return
 	_fert_save_pending = false
 	PlayerData.save_data()
-	Garden.save_data()
+	World.garden.save_data()
 
 
 func _on_garden_data_updated() -> void:
@@ -180,7 +180,7 @@ func _build_ui() -> void:
 	_seed_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_scroll.add_child(_seed_bar)
 
-	_auto_next_seed_enabled = Garden.auto_select_next_seed
+	_auto_next_seed_enabled = World.garden.auto_select_next_seed
 	_auto_next_seed_cb = CheckBox.new()
 	_auto_next_seed_cb.name = "AutoNextSeedCheckBox"
 	_auto_next_seed_cb.text = "Auto-select next seed when out"
@@ -339,7 +339,7 @@ func _build_ui() -> void:
 	_auto_plant_btn.pressed.connect(_on_auto_plant_pressed)
 	_auto_plant_row.add_child(_auto_plant_btn)
 	_selected_seed = PlayerData.garden_selected_seed
-	if _selected_seed >= 0 and Garden.get_seed_count(_selected_seed) <= 0:
+	if _selected_seed >= 0 and World.garden.get_seed_count(_selected_seed) <= 0:
 		_selected_seed = -1
 		PlayerData.garden_selected_seed = -1
 	_refresh_auto_plant_btn()
@@ -439,8 +439,8 @@ func _on_fert_selected(idx: int) -> void:
 func _rebuild_all() -> void:
 	_rebuild_fert_dd()
 	_rebuild_seed_bar()
-	var expected_children := Garden.garden_rows * Garden.garden_cols
-	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != Garden.garden_cols:
+	var expected_children: int = World.garden.garden_rows * World.garden.garden_cols
+	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != World.garden.garden_cols:
 		_rebuild_grid()
 	else:
 		_refresh_grid_visuals()
@@ -574,7 +574,7 @@ func _rebuild_seed_bar() -> void:
 		child.queue_free()
 
 	for i in range(GardenData.PLANT_DEFS.size()):
-		var count := Garden.get_seed_count(i)
+		var count: int = World.garden.get_seed_count(i)
 		if count <= 0:
 			continue
 		var def: Dictionary = GardenData.PLANT_DEFS[i]
@@ -631,10 +631,10 @@ func _rebuild_grid() -> void:
 	for child in _grid_container.get_children():
 		child.queue_free()
 
-	_grid_container.columns = Garden.garden_cols
+	_grid_container.columns = World.garden.garden_cols
 
-	for r in range(Garden.garden_rows):
-		for c in range(Garden.garden_cols):
+	for r in range(World.garden.garden_rows):
+		for c in range(World.garden.garden_cols):
 			var btn := Button.new()
 			btn.custom_minimum_size = Vector2(CELL_SIZE, CELL_SIZE)
 			btn.focus_mode = Control.FOCUS_NONE
@@ -653,13 +653,13 @@ func _rebuild_grid() -> void:
 
 
 func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
-	var cell = Garden.grid[row][col]
+	var cell = World.garden.grid[row][col]
 
 	## Load farmland texture for soil background
 	var farmland_tex: Texture2D = await LazyLoader.fetch("res://Assets/Plants/farmland.png") as Texture2D
 
 	## Fertilized soil shows darker (3 shades: Basic / Premium / Ultra).
-	var tint_kind := Garden.get_tint_kind(row, col)
+	var tint_kind: int = World.garden.get_tint_kind(row, col)
 	var soil_tint := FertilizerData.soil_tint(tint_kind) if tint_kind >= 0 else Color(1, 1, 1)
 
 	if cell == null:
@@ -682,7 +682,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 			btn.add_theme_stylebox_override("pressed", style)
 		btn.text = ""
 		btn.tooltip_text = ""
-		var soil := Garden.get_soil(row, col)
+		var soil: Dictionary = World.garden.get_soil(row, col)
 		if not soil.is_empty():
 			btn.tooltip_text = "🧪 %s — boosts the next %d crop(s) planted here" % [
 				FertilizerData.display_name(int(soil.get("k", 0)), int(soil.get("t", 1))), int(soil.get("u", 0))]
@@ -693,8 +693,8 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 
 	## Has a plant — use farmland as background with plant on top
 	var plant_type: int = cell["plant_type"]
-	var frame := Garden.get_growth_frame(row, col)
-	var harvestable := Garden.is_harvestable(row, col)
+	var frame: int = World.garden.get_growth_frame(row, col)
+	var harvestable: bool = World.garden.is_harvestable(row, col)
 
 	if farmland_tex:
 		var style := StyleBoxTexture.new()
@@ -745,12 +745,12 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		sprite.queue_free()
 
 	## Tooltip showing time remaining
-	var def := Garden.get_plant_def(plant_type)
+	var def: Dictionary = World.garden.get_plant_def(plant_type)
 	if harvestable:
 		btn.tooltip_text = "%s — Ready to harvest!" % def.get("name", "")
 	else:
-		var progress := Garden.get_growth_progress(row, col)
-		var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
+		var progress: float = World.garden.get_growth_progress(row, col)
+		var remaining: float = World.garden.get_cell_harvest_time(cell) * (1.0 - progress)
 		btn.tooltip_text = "%s — %s left" % [def.get("name", ""), FormatUtils.format_countdown(remaining)]
 	if cell.has("fert_k"):
 		btn.tooltip_text += "\n🧪 %s" % FertilizerData.display_name(int(cell["fert_k"]), int(cell.get("fert_t", 1)))
@@ -761,8 +761,8 @@ func _refresh_grid_visuals() -> void:
 		return
 	## Update plant visuals without full rebuild
 	var idx := 0
-	for r in range(Garden.garden_rows):
-		for c in range(Garden.garden_cols):
+	for r in range(World.garden.garden_rows):
+		for c in range(World.garden.garden_cols):
 			if idx < _grid_container.get_child_count():
 				var btn: Button = _grid_container.get_child(idx) as Button
 				_apply_cell_visual(btn, r, c)
@@ -770,16 +770,16 @@ func _refresh_grid_visuals() -> void:
 
 
 func _update_expand_buttons() -> void:
-	_expand_row_btn.disabled = not Garden.can_buy_row()
-	_expand_col_btn.disabled = not Garden.can_buy_col()
-	if Garden.garden_rows >= GardenData.MAX_ROWS:
+	_expand_row_btn.disabled = not World.garden.can_buy_row()
+	_expand_col_btn.disabled = not World.garden.can_buy_col()
+	if World.garden.garden_rows >= GardenData.MAX_ROWS:
 		_expand_row_btn.text = "Rows Maxed"
 	else:
-		_expand_row_btn.text = "+Row (%s)" % PlayerData.format_coins(Garden.get_row_cost())
-	if Garden.garden_cols >= GardenData.MAX_COLS:
+		_expand_row_btn.text = "+Row (%s)" % PlayerData.format_coins(World.garden.get_row_cost())
+	if World.garden.garden_cols >= GardenData.MAX_COLS:
 		_expand_col_btn.text = "Cols Maxed"
 	else:
-		_expand_col_btn.text = "+Column (%s)" % PlayerData.format_coins(Garden.get_col_cost())
+		_expand_col_btn.text = "+Column (%s)" % PlayerData.format_coins(World.garden.get_col_cost())
 	_update_garden_switch()
 
 
@@ -802,10 +802,10 @@ func _make_garden_switch_style(bg: Color, border: Color) -> StyleBoxFlat:
 func _update_garden_switch() -> void:
 	if _garden_toggle_btn == null:
 		return
-	var owned: bool = Garden.second_garden_owned
+	var owned: bool = World.garden.second_garden_owned
 	_garden_toggle_btn.visible = owned
 	_buy_garden2_btn.visible = not owned
-	var on_second: bool = Garden.active_garden == 1
+	var on_second: bool = World.garden.active_garden == 1
 	_garden_toggle_btn.set_pressed_no_signal(on_second)
 	if on_second:
 		_garden_toggle_btn.text = "🌿 Garden 2\n⇄ Switch to 1"
@@ -813,7 +813,7 @@ func _update_garden_switch() -> void:
 	else:
 		_garden_toggle_btn.text = "🌱 Garden 1\n⇄ Switch to 2"
 		_garden_toggle_btn.tooltip_text = "Currently viewing Garden 1 — tap to switch to Garden 2"
-	_buy_garden2_btn.disabled = not Garden.can_buy_second_garden()
+	_buy_garden2_btn.disabled = not World.garden.can_buy_second_garden()
 
 
 func _on_garden_toggled(toggled_on: bool) -> void:
@@ -822,7 +822,7 @@ func _on_garden_toggled(toggled_on: bool) -> void:
 		_update_garden_switch()
 		_status_label.text = "Wait for Auto-Plant to finish."
 		return
-	if Garden.switch_garden(idx):
+	if World.garden.switch_garden(idx):
 		_hide_timer_popup_if_any()
 		_scroll_container.scroll_vertical = 0
 		_scroll_container.scroll_horizontal = 0
@@ -837,7 +837,7 @@ func _hide_timer_popup_if_any() -> void:
 
 
 func _on_buy_garden2_pressed() -> void:
-	if not Garden.can_buy_second_garden():
+	if not World.garden.can_buy_second_garden():
 		_status_label.text = "You need %s to buy a second garden." % PlayerData.format_coins(GardenData.SECOND_GARDEN_COST)
 		return
 	var dlg := ConfirmationDialog.new()
@@ -849,7 +849,7 @@ func _on_buy_garden2_pressed() -> void:
 	dlg.dialog_autowrap = true
 	dlg.min_size = Vector2i(300, 0)
 	dlg.confirmed.connect(func():
-		if Garden.buy_second_garden():
+		if World.garden.buy_second_garden():
 			coins_changed.emit()
 			_status_label.text = "Garden 2 bought! Toggle the Garden button to switch to Garden 2."
 		_update_garden_switch()
@@ -881,8 +881,8 @@ func _refresh_auto_plant_btn() -> void:
 		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — pick a seed" % rows
 		_auto_plant_btn.disabled = true
 	else:
-		var def := Garden.get_plant_def(_selected_seed)
-		var seed_count := Garden.get_seed_count(_selected_seed)
+		var def: Dictionary = World.garden.get_plant_def(_selected_seed)
+		var seed_count: int = World.garden.get_seed_count(_selected_seed)
 		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) of %s (%d seeds)" % [
 			rows, def.get("name", "?"), seed_count]
 		_auto_plant_btn.disabled = seed_count <= 0
@@ -932,13 +932,13 @@ func _on_auto_plant_pressed() -> void:
 	var rows_done := 0
 	var fert_used := 0
 
-	for r in range(Garden.garden_rows):
+	for r in range(World.garden.garden_rows):
 		if rows_done >= rows_to_fill:
 			break
 		## Check if this row has any empty cells we can plant into
 		var row_had_empty := false
-		for c in range(Garden.garden_cols):
-			if Garden.grid[r][c] == null:
+		for c in range(World.garden.garden_cols):
+			if World.garden.grid[r][c] == null:
 				row_had_empty = true
 				break
 		if not row_had_empty:
@@ -947,18 +947,18 @@ func _on_auto_plant_pressed() -> void:
 		rows_done += 1
 		## Fertilizer selected: treat this row (1 bag per row) before planting,
 		## unless its empty tiles are already fertilized. Stops when bags run out.
-		if _fert_selected != "" and Garden.get_seed_count(_selected_seed) > 0 \
+		if _fert_selected != "" and World.garden.get_seed_count(_selected_seed) > 0 \
 				and PlayerData.get_fertilizer_count(_fert_selected) > 0 \
-				and Garden.row_needs_fertilizer(r):
-			if bool(Garden.apply_fertilizer_row(r, _fert_selected, true).get("ok", false)):
+				and World.garden.row_needs_fertilizer(r):
+			if bool(World.garden.apply_fertilizer_row(r, _fert_selected, true).get("ok", false)):
 				fert_used += 1
 		var planted_this_row := false
-		for c in range(Garden.garden_cols):
-			if Garden.get_seed_count(_selected_seed) <= 0:
+		for c in range(World.garden.garden_cols):
+			if World.garden.get_seed_count(_selected_seed) <= 0:
 				break
-			if Garden.grid[r][c] == null:
+			if World.garden.grid[r][c] == null:
 				## defer=true: no per-cell save/emit; flushed once at the end.
-				if Garden.plant_seed(r, c, _selected_seed, true):
+				if World.garden.plant_seed(r, c, _selected_seed, true):
 					planted += 1
 					planted_this_row = true
 		## Show this row filling in immediately, then yield a frame so it paints
@@ -969,17 +969,17 @@ func _on_auto_plant_pressed() -> void:
 			await get_tree().process_frame
 
 	## Persist + signal + achievement scan once for the whole batch.
-	Garden.plant_seed_flush()
+	World.garden.plant_seed_flush()
 	if fert_used > 0:
 		PlayerData.save_data()   ## bag removals were deferred during the sweep
 		PlayerData.data_changed.emit()
 
 	if planted > 0:
-		var def := Garden.get_plant_def(_selected_seed)
+		var def: Dictionary = World.garden.get_plant_def(_selected_seed)
 		_status_label.text = "Auto-planted %d %s!" % [planted, def.get("name", "seeds")]
 		if fert_used > 0:
 			_status_label.text += " 🧪 Used %d fertilizer bag%s." % [fert_used, "" if fert_used == 1 else "s"]
-		if Garden.get_seed_count(_selected_seed) <= 0:
+		if World.garden.get_seed_count(_selected_seed) <= 0:
 			_advance_to_next_seed_if_needed()
 		else:
 			_refresh_auto_plant_btn()
@@ -997,7 +997,7 @@ func _on_auto_plant_pressed() -> void:
 func _refresh_row_visuals(row: int) -> void:
 	if _grid_container == null:
 		return
-	var cols := Garden.garden_cols
+	var cols: int = World.garden.garden_cols
 	for c in range(cols):
 		var idx := row * cols + c
 		if idx < _grid_container.get_child_count():
@@ -1008,13 +1008,13 @@ func _refresh_row_visuals(row: int) -> void:
 	
 func _on_auto_next_seed_toggled(toggled_on: bool) -> void:
 	_auto_next_seed_enabled = toggled_on
-	Garden.set_auto_select_next_seed(toggled_on)
+	World.garden.set_auto_select_next_seed(toggled_on)
 
 
 func _advance_to_next_seed_if_needed() -> void:
 	if _selected_seed < 0:
 		return
-	if Garden.get_seed_count(_selected_seed) > 0:
+	if World.garden.get_seed_count(_selected_seed) > 0:
 		return
 
 	if _auto_next_seed_enabled:
@@ -1022,10 +1022,10 @@ func _advance_to_next_seed_if_needed() -> void:
 		var found_next := false
 		for offset in range(1, total_types):
 			var next_type: int = (_selected_seed + offset) % total_types
-			if Garden.get_seed_count(next_type) > 0:
+			if World.garden.get_seed_count(next_type) > 0:
 				_selected_seed = next_type
 				found_next = true
-				var next_def := Garden.get_plant_def(_selected_seed)
+				var next_def: Dictionary = World.garden.get_plant_def(_selected_seed)
 				_status_label.text = "Planted! Out of previous seeds — switched to %s." % next_def.get("name", "")
 				break
 		if not found_next:
@@ -1046,7 +1046,7 @@ func _on_seed_selected(plant_type: int) -> void:
 		_selected_seed = plant_type
 	PlayerData.garden_selected_seed = _selected_seed
 	PlayerData.save_data()
-	var def := Garden.get_plant_def(plant_type)
+	var def: Dictionary = World.garden.get_plant_def(plant_type)
 	if _selected_seed >= 0:
 		_status_label.text = "%s selected. Click a tile to plant." % def.get("name", "")
 	else:
@@ -1074,7 +1074,7 @@ func _update_seed_bar_highlight() -> void:
 func _on_grid_cell_pressed(row: int, col: int) -> void:
 	## ── Fertilizer mode: one bag treats the tapped tile's whole row ──
 	if _fert_selected != "":
-		var res: Dictionary = Garden.apply_fertilizer_row(row, _fert_selected, true)
+		var res: Dictionary = World.garden.apply_fertilizer_row(row, _fert_selected, true)
 		if res.get("ok", false):
 			_status_label.text = "🧪 Row %d fertilized with %s — each tile boosts its next %d crops." % [
 				row + 1, FertilizerData.display_name_for_id(_fert_selected), FertilizerData.GARDEN_USES_PER_TILE]
@@ -1092,7 +1092,7 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 
 	## ── Shovel mode: remove a planted crop ──
 	if _shovel_mode:
-		var cell = Garden.grid[row][col]
+		var cell = World.garden.grid[row][col]
 		if cell == null:
 			_status_label.text = "Nothing to remove here."
 			return
@@ -1101,9 +1101,9 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 			_shovel_mode = false
 			_shovel_btn.button_pressed = false
 			return
-		Garden.grid[row][col] = null
-		Garden.save_data()
-		Garden.garden_updated.emit()
+		World.garden.grid[row][col] = null
+		World.garden.save_data()
+		World.garden.garden_updated.emit()
 		_status_label.text = "Crop removed."
 		_update_tool_buttons()
 		coins_changed.emit()
@@ -1116,13 +1116,13 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 		if _scythe_active and scythe_tier >= 0:
 			## Scythe + Tractor: 3 rows (Bronze 4, Silver 6, Gold 10), centred on
 			## the tapped row and kept inside the garden.
-			rows_to_harvest = _centered_span(row, TieredTools.scythe_rows(scythe_tier), Garden.garden_rows)
+			rows_to_harvest = _centered_span(row, TieredTools.scythe_rows(scythe_tier), World.garden.garden_rows)
 		var cells: Array = []
 		for r in rows_to_harvest:
-			for c in range(Garden.garden_cols):
-				if Garden.is_harvestable(r, c):
+			for c in range(World.garden.garden_cols):
+				if World.garden.is_harvestable(r, c):
 					cells.append(Vector2i(r, c))
-		var result := Garden.harvest_batch(cells)
+		var result: Dictionary = World.garden.harvest_batch(cells)
 		if result["count"] > 0:
 			if _scythe_active and scythe_tier >= 0:
 				TieredTools.consume(PlayerData.ToolType.SCYTHE, scythe_tier)
@@ -1142,11 +1142,11 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 			return
 		var side := TieredTools.scythe_square(tier)
 		var cells: Array = []
-		for nr in _centered_span(row, side, Garden.garden_rows):
-			for nc in _centered_span(col, side, Garden.garden_cols):
-				if Garden.is_harvestable(nr, nc):
+		for nr in _centered_span(row, side, World.garden.garden_rows):
+			for nc in _centered_span(col, side, World.garden.garden_cols):
+				if World.garden.is_harvestable(nr, nc):
 					cells.append(Vector2i(nr, nc))
-		var result := Garden.harvest_batch(cells)
+		var result: Dictionary = World.garden.harvest_batch(cells)
 		if result["count"] > 0:
 			TieredTools.consume(PlayerData.ToolType.SCYTHE, tier)
 			_update_tool_buttons()
@@ -1157,18 +1157,18 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 		return
 
 	## ── Default: single cell interaction ──
-	var cell = Garden.grid[row][col]
+	var cell = World.garden.grid[row][col]
 	if cell != null:
-		if Garden.is_harvestable(row, col):
-			Garden.harvest(row, col)
-			var crop_def := Garden.get_plant_def(cell["plant_type"])
+		if World.garden.is_harvestable(row, col):
+			World.garden.harvest(row, col)
+			var crop_def: Dictionary = World.garden.get_plant_def(cell["plant_type"])
 			_status_label.text = "Harvested %s! Sell it at the Marketplace." % crop_def.get("name", "crop")
 			coins_changed.emit()
 		else:
 			
-			var progress := Garden.get_growth_progress(row, col)
-			var def := Garden.get_plant_def(cell["plant_type"])
-			var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
+			var progress: float = World.garden.get_growth_progress(row, col)
+			var def: Dictionary = World.garden.get_plant_def(cell["plant_type"])
+			var remaining: float = World.garden.get_cell_harvest_time(cell) * (1.0 - progress)
 
 			_status_label.text = "%s — %s remaining" % [def["name"], FormatUtils.format_countdown(remaining)]
 	else:
@@ -1179,12 +1179,12 @@ func _on_grid_cell_pressed(row: int, col: int) -> void:
 		## on an edge tile doesn't snap the view back to the origin.
 		var prev_h := _scroll_container.scroll_horizontal if _scroll_container else 0
 		var prev_v := _scroll_container.scroll_vertical if _scroll_container else 0
-		var success := Garden.plant_seed(row, col, _selected_seed)
+		var success: bool = World.garden.plant_seed(row, col, _selected_seed)
 		if success:
-			var def := Garden.get_plant_def(_selected_seed)
+			var def: Dictionary = World.garden.get_plant_def(_selected_seed)
 			_status_label.text = "Planted %s!" % def.get("name", "")
 
-			if Garden.get_seed_count(_selected_seed) > 0:
+			if World.garden.get_seed_count(_selected_seed) > 0:
 				## Seeds remain — update in place (no seed-bar rebuild, which is
 				## what reflows the layout and resets the grid scroll).
 				_update_seed_count_label(_selected_seed)
@@ -1205,7 +1205,7 @@ func _update_seed_count_label(plant_type: int) -> void:
 	_refresh_grid_visuals()
 
 	## Update the seed bar's count label in place (matched by plant_type meta).
-	var count := Garden.get_seed_count(plant_type)
+	var count: int = World.garden.get_seed_count(plant_type)
 	var def: Dictionary = GardenData.PLANT_DEFS[plant_type]
 	for child in _seed_bar.get_children():
 		if not (child is Control) or int(child.get_meta("plant_type", -1)) != plant_type:
@@ -1216,7 +1216,7 @@ func _update_seed_count_label(plant_type: int) -> void:
 		break
 	
 func _on_buy_row() -> void:
-	if Garden.buy_row():
+	if World.garden.buy_row():
 		## Rebuild so the new row appears immediately (garden_updated only
 		## repaints existing cells, it doesn't add the new ones).
 		_rebuild_all()
@@ -1224,7 +1224,7 @@ func _on_buy_row() -> void:
 
 
 func _on_buy_col() -> void:
-	if Garden.buy_col():
+	if World.garden.buy_col():
 		_rebuild_all()
 		coins_changed.emit()
 
@@ -1271,21 +1271,21 @@ func _on_long_press_triggered() -> void:
 		return
 	var row: int = _long_press_cell[0]
 	var col: int = _long_press_cell[1]
-	var cell = Garden.grid[row][col]
+	var cell = World.garden.grid[row][col]
 	if cell == null:
 		return
 
 	var plant_type: int = cell["plant_type"]
-	var def := Garden.get_plant_def(plant_type)
+	var def: Dictionary = World.garden.get_plant_def(plant_type)
 	if def.is_empty():
 		return
 
 	var text: String
-	if Garden.is_harvestable(row, col):
+	if World.garden.is_harvestable(row, col):
 		text = "%s\n✓ Ready to harvest!" % def["name"]
 	else:
-		var progress := Garden.get_growth_progress(row, col)
-		var remaining: float = Garden.get_cell_harvest_time(cell) * (1.0 - progress)
+		var progress: float = World.garden.get_growth_progress(row, col)
+		var remaining: float = World.garden.get_cell_harvest_time(cell) * (1.0 - progress)
 		text = "%s\n⏱ %s left" % [def["name"], FormatUtils.format_countdown(remaining)]
 	if cell.has("fert_k"):
 		text += "\n🧪 %s" % FertilizerData.display_name(int(cell["fert_k"]), int(cell.get("fert_t", 1)))
@@ -1323,7 +1323,7 @@ func _show_timer_popup(text: String, row: int, col: int) -> void:
 	_timer_popup.add_child(label)
 
 	# Position above the cell
-	var cell_idx: int = row * Garden.garden_cols + col
+	var cell_idx: int = row * World.garden.garden_cols + col
 	if cell_idx < _grid_container.get_child_count():
 		var cell_btn: Button = _grid_container.get_child(cell_idx)
 		var cell_pos := cell_btn.global_position

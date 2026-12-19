@@ -49,7 +49,12 @@ func _ready() -> void:
 
 	# Always start on the home screen when the app launches.
 	call_deferred("_navigate_initial", "home")
-	preload("uid://dkgbruccuy1nd").prefetch(self)
+	# Defer promo admin modal prefetch so it doesn't compete with initial home load.
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		var promo_admin: GDScript = load("uid://dkgbruccuy1nd") as GDScript
+		if promo_admin != null:
+			promo_admin.prefetch(self)
+	)
 
 	if OS.has_feature("web"):
 		_setup_web_back_navigation()
@@ -135,7 +140,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _navigate_initial(start_screen: String) -> void:
-	navigator.navigate_to(start_screen)
+	await navigator.navigate_to(start_screen)
 	# Show offline prospector popup if gems were collected while away
 	_show_offline_prospector_popup()
 

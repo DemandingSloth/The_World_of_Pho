@@ -973,18 +973,18 @@ func get_gem_count(gem_type: String) -> int:
 ## raw gems, polished gems, and gem-group ores/bars so the guild "Gem Sell
 ## Value" upgrade actually boosts payouts, not just the display.
 func _guild_gem_perk() -> float:
-	if get_node_or_null("/root/GuildManager") == null:
+	if get_node_or_null("/root/Guilds") == null:
 		return 1.0
-	return GuildManager.gem_sell_perk_mult()
+	return Guilds.manager.gem_sell_perk_mult()
 
 
 ## Equipped-jewelry sell multiplier (gold "all_sell_value" + emerald "coin_gain",
 ## count-scaled; 1.0 when none equipped). Applied to every sell-value source so
 ## the bonus shows in both the displayed price and the actual payout. Null-safe.
 func _jewelry_sell_mult() -> float:
-	if get_node_or_null("/root/JewelryBonus") == null:
+	if get_node_or_null("/root/Business") == null:
 		return 1.0
-	return JewelryBonus.sell_value_multiplier()
+	return Business.jewelry_bonus.sell_value_multiplier()
 
 
 func get_gem_value(gem_type: String) -> int:
@@ -1151,8 +1151,8 @@ func get_prospector_price(gem_type: String) -> int:
 		price *= (1.0 + PROSPECTOR_PRICE_SCALE)
 	price *= get_prospector_cost_multiplier()
 	## Guild "Prospector Cost" perk (−5%/level; lower = cheaper).
-	if get_node_or_null("/root/GuildManager") != null:
-		price *= GuildManager.prospector_cost_perk_mult()
+	if get_node_or_null("/root/Guilds") != null:
+		price *= Guilds.manager.prospector_cost_perk_mult()
 	return int(price)
 
 ## Grants prospectors for free (from chest rewards). Unlike buy_prospector,
@@ -1372,8 +1372,8 @@ func get_fruit_sell_value(fruit_id: String) -> int:
 	if price <= 0:
 		return 0
 	var mult := get_fruit_profit_multiplier()
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		mult *= BusinessDistrict.fruit_sell_multiplier(fruit_id)
+	if get_node_or_null("/root/Business") != null:
+		mult *= Business.district.fruit_sell_multiplier(fruit_id)
 	return int(price * mult)
 
 
@@ -1467,11 +1467,11 @@ func get_crop_sell_value(crop_id: String) -> int:
 	if def.is_empty():
 		return 0
 	var mult := get_garden_profit_multiplier()
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		mult *= BusinessDistrict.crop_sell_multiplier(crop_id)
+	if get_node_or_null("/root/Business") != null:
+		mult *= Business.district.crop_sell_multiplier(crop_id)
 	## Guild "Crop Sell Value" perk (+5%/level), including a linked guild's.
-	if get_node_or_null("/root/GuildManager") != null:
-		mult *= GuildManager.crop_sell_perk_mult()
+	if get_node_or_null("/root/Guilds") != null:
+		mult *= Guilds.manager.crop_sell_perk_mult()
 	return int(int(def["base_price"]) * mult)
 
 
@@ -2343,21 +2343,29 @@ const CASH_STASH_LIFETIME_CAP: int = 25_000_000
 var cash_stash_lifetime_granted: int = 0
 
 
-const _CheatCodes := preload("uid://crvbuqtex5oag")
+const CHEAT_CODES_UID := "uid://crvbuqtex5oag"
+const CHEAT_CODE_ACTIONS_UID := "uid://cwgxh7oiimiy6"
 
 ## Attempts to redeem a cheat code. Returns "" on success, or an error string.
 func redeem_code(code: String) -> String:
-	return _CheatCodes.redeem(self, code)
+	var cheat_codes: GDScript = load(CHEAT_CODES_UID) as GDScript
+	return cheat_codes.redeem(self, code)
 
 ## Attempts local redemption first, then falls back to Supabase promo codes.
 ## Returns {"ok": bool, "message": String}.
 func redeem_code_async(code: String) -> Dictionary:
-	return await _CheatCodes.redeem_async(self, code)
+	var cheat_codes: GDScript = load(CHEAT_CODES_UID) as GDScript
+	return await cheat_codes.redeem_async(self, code)
 
 func _flush_pending_promo_codes() -> void:
-	await _CheatCodes.flush_pending(self)
+	if pending_promo_codes.is_empty():
+		return
+	var cheat_codes: GDScript = load(CHEAT_CODES_UID) as GDScript
+	await cheat_codes.flush_pending(self)
+
 func redeem_cash_stash(code: String, amount: int) -> int:
-	return CheatCodeActions.redeem_cash_stash(self, code, amount)
+	var cheat_actions: GDScript = load(CHEAT_CODE_ACTIONS_UID) as GDScript
+	return cheat_actions.redeem_cash_stash(self, code, amount)
 
 
 
@@ -2801,14 +2809,14 @@ func sync_horse_prestige(refresh_stable: bool = true) -> void:
 	}
 	## Horseshoe bonus levels (count-based) also raise the training cap of the
 	## shoe's stat (migration 111) — they work like the Master Trainer prestige.
-	if get_node_or_null("/root/HorseRacing") != null:
-		body["p_copper_level"] = HorseRacing.horseshoe_level("copper")
-		body["p_iron_level"]   = HorseRacing.horseshoe_level("iron")
+	if get_node_or_null("/root/World") != null:
+		body["p_copper_level"] = World.horse_racing.horseshoe_level("copper")
+		body["p_iron_level"]   = World.horse_racing.horseshoe_level("iron")
 	await SupabaseClient.request_json("POST", "/rest/v1/rpc/set_horse_prestige", body)
 	## Refresh the stable so the new capacity shows immediately.
-	if refresh_stable and get_node_or_null("/root/HorseRacing") != null \
-			and HorseRacing.has_method("refresh"):
-		HorseRacing.refresh()
+	if refresh_stable and get_node_or_null("/root/World") != null \
+			and World.horse_racing.has_method("refresh"):
+		World.horse_racing.refresh()
 
 ## Returns the XP cost to reach the next level for a given upgrade.
 ## Returns -1 if already at max level (10).
@@ -2948,8 +2956,8 @@ func resolve_auto_plant_rows(pick: int) -> int:
 func get_xp_multiplier() -> float:
 	## Scholar prestige × equipped violet_stone "xp_gain" jewelry (multiplicative).
 	var mult := _sell_price_multiplier("xp_boost")
-	if get_node_or_null("/root/JewelryBonus") != null:
-		mult *= JewelryBonus.xp_multiplier()
+	if get_node_or_null("/root/Business") != null:
+		mult *= Business.jewelry_bonus.xp_multiplier()
 	return mult
 
 ## Doubles each level with ±15% random variation (seeded by level so it's consistent per player).
@@ -3050,9 +3058,11 @@ func _ready() -> void:
 	passive_xp_timer.timeout.connect(accrue_passive_xp)
 	add_child(passive_xp_timer)
 
-	## Ensure shop pools are generated immediately if empty (new player or first launch)
-	_check_shop_pool_refresh()
-	_check_tool_shop_refresh()
+	## Defer shop pool checks out of the startup path to avoid redundant synchronous saves.
+	LazyLoader.schedule_deferred("ShopPoolRefresh", func() -> void:
+		_check_shop_pool_refresh()
+		_check_tool_shop_refresh()
+	)
 
 	## Periodic autosave
 	var timer := Timer.new()
@@ -3127,7 +3137,7 @@ func _check_shop_pool_refresh() -> void:
 	var now := TrustedClock.now()
 	if shop_pool.is_empty():
 		_generate_shop_pool()
-		save_data()
+		mark_dirty()
 		emit_signal("data_changed")
 		return
 	var elapsed := now - shop_pool_timestamp
@@ -3138,7 +3148,7 @@ func _check_shop_pool_refresh() -> void:
 		_generate_shop_pool()
 	## Advance timestamp by exact cycles consumed (not current time) to preserve remainder
 	shop_pool_timestamp += cycles * SHOP_REFRESH_INTERVAL
-	save_data()
+	mark_dirty()
 	emit_signal("data_changed")
 
 
@@ -3156,8 +3166,9 @@ func _generate_shop_pool() -> void:
 	## Determine pool size (random between min and max), scaled up by Carl's
 	## Construction shop (Business District) which increases restock stock.
 	var pool_size: int = randi_range(SHOP_POOL_MIN, SHOP_POOL_MAX)
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		pool_size = int(pool_size * BusinessDistrict.market_stock_multiplier())
+	if get_node_or_null("/root/Business") != null \
+			and (Business.is_district_loaded() or FileAccess.file_exists("user://business_save.cfg")):
+		pool_size = int(pool_size * Business.district.market_stock_multiplier())
 
 	## Roll each slot using weighted random
 	for i in range(pool_size):
@@ -3215,7 +3226,7 @@ func _check_tool_shop_refresh() -> void:
 	var now := TrustedClock.now()
 	if tool_shop_pool.is_empty():
 		_generate_tool_shop_pool()
-		save_data()
+		mark_dirty()
 		emit_signal("data_changed")
 		return
 	var elapsed := now - tool_shop_timestamp
@@ -3225,7 +3236,7 @@ func _check_tool_shop_refresh() -> void:
 	for i in range(cycles):
 		_generate_tool_shop_pool()
 	tool_shop_timestamp += cycles * TOOL_SHOP_REFRESH_INTERVAL
-	save_data()
+	mark_dirty()
 	emit_signal("data_changed")
 
 func _generate_tool_shop_pool() -> void:
@@ -3494,8 +3505,8 @@ func get_tool_buy_price(tool_id: int) -> int:
 	if tool_id < 0 or tool_id >= TOOL_DEFS.size():
 		return 0
 	var base := int(TOOL_DEFS[tool_id].get("price", 0))
-	if get_node_or_null("/root/BusinessDistrict") != null:
-		base = int(base * BusinessDistrict.tool_price_multiplier(tool_id))
+	if get_node_or_null("/root/Business") != null:
+		base = int(base * Business.district.tool_price_multiplier(tool_id))
 	return base
 
 
@@ -3537,9 +3548,9 @@ func sell_tool(tool_id: int, qty: int = 1) -> int:
 
 ## Per-unit sell value for a seed: half its buy price (seed_cost), rounded down.
 func get_seed_sell_value(plant_type: int) -> int:
-	if get_node_or_null("/root/Garden") == null:
+	if get_node_or_null("/root/World") == null:
 		return 0
-	var def: Dictionary = Garden.get_plant_def(plant_type)
+	var def: Dictionary = World.garden.get_plant_def(plant_type)
 	if def.is_empty():
 		return 0
 	return int(def.get("seed_cost", 0)) / 2
@@ -3548,17 +3559,17 @@ func get_seed_sell_value(plant_type: int) -> int:
 ## Sells `qty` seeds back to the shop at half the seed's buy price. Removes the
 ## seeds from the Garden inventory. Returns the number actually sold.
 func sell_seed(plant_type: int, qty: int = 1) -> int:
-	if get_node_or_null("/root/Garden") == null:
+	if get_node_or_null("/root/World") == null:
 		return 0
-	var owned := Garden.get_seed_count(plant_type)
+	var owned: int = World.garden.get_seed_count(plant_type)
 	if owned <= 0 or qty <= 0:
 		return 0
 	qty = clampi(qty, 1, owned)
 	var unit := get_seed_sell_value(plant_type)
 	## add_seeds with a negative amount removes them (it clamps + saves).
-	Garden.add_seeds(plant_type, -qty)
+	World.garden.add_seeds(plant_type, -qty)
 	## Return sold seeds to the seed shop pool.
-	Garden.seed_shop_pool[plant_type] = mini(Garden.seed_shop_pool.get(plant_type, 0) + qty, 1000)
+	World.garden.seed_shop_pool[plant_type] = mini(World.garden.seed_shop_pool.get(plant_type, 0) + qty, 1000)
 	var total_revenue := unit * qty
 	coins += total_revenue
 	award_xp(total_revenue / 2)
@@ -3777,8 +3788,8 @@ func award_xp(amount: int) -> void:
 	## Smoothie Rush (Smoothie Bar, 1–99 band): +X% XP while active.
 	## Pho Discord badge: ×1.03 on top (DiscordBadges.xp_multiplier).
 	var badge_mult := 1.0
-	if get_node_or_null("/root/DiscordBadges") != null:
-		badge_mult = DiscordBadges.xp_multiplier()
+	if get_node_or_null("/root/Social") != null:
+		badge_mult = Social.discord_badges.xp_multiplier()
 	## Rounded to the nearest whole XP, never below 1 (so small awards still
 	## feel percentage bonuses).
 	var raw_xp := float(amount) * get_xp_multiplier() * (1.0 + boost_value("smoothie_xp")) * badge_mult

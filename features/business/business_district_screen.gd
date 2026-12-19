@@ -116,8 +116,8 @@ func _refresh_summary() -> void:
 	var summary := _content.get_node_or_null("Summary") as Label
 	if summary == null:
 		return
-	var used := BusinessDistrict.active_nonmaxed_count()
-	summary.text = "Active shops: %d / %d" % [used, BusinessDistrict.SLOT_COUNT]
+	var used: int = Business.district.active_nonmaxed_count()
+	summary.text = "Active shops: %d / %d" % [used, Business.district.SLOT_COUNT]
 	_refresh_minigames_btn()
 
 
@@ -127,11 +127,11 @@ func _refresh_minigames_btn() -> void:
 	if not is_instance_valid(_minigames_btn):
 		return
 	var ready := 0
-	if get_node_or_null("/root/BankInvest") != null:
-		for inv in BankInvest.all_investments():
-			if BankInvest.is_matured(inv):
+	if get_node_or_null("/root/Business") != null:
+		for inv in Business.bank_invest.all_investments():
+			if Business.bank_invest.is_matured(inv):
 				ready += 1
-	if BusinessDistrict.can_pick_lucky_feature():
+	if Business.district.can_pick_lucky_feature():
 		_minigames_btn.text = "🏢 Business Extras — new game to choose!"
 	elif ready > 0:
 		_minigames_btn.text = "🏢 Business Extras — %d investment%s ready!" % [ready, "" if ready == 1 else "s"]
@@ -175,7 +175,7 @@ func _build_card(slot: int) -> Control:
 	style.content_margin_top = 10; style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", style)
 
-	var shop_id := str(BusinessDistrict.slots[slot])
+	var shop_id := str(Business.district.slots[slot])
 	if shop_id == "":
 		panel.add_child(_build_empty_card(slot))
 	elif _view_mode[slot] == "manage":
@@ -210,9 +210,9 @@ func _build_empty_card(slot: int) -> Control:
 	## List shops not already assigned to another slot, each with a one-line
 	## summary of its bonus and what it takes as deposits, so players can choose
 	## without opening every preview.
-	for s in BusinessDistrict.SHOPS:
+	for s in Business.district.SHOPS:
 		var sid := str(s["id"])
-		if BusinessDistrict.slots.find(sid) == -1:
+		if Business.district.slots.find(sid) == -1:
 			dd.add_item(_shop_dropdown_label(s))
 			dd.set_item_metadata(dd.item_count - 1, sid)
 	dd.item_selected.connect(func(idx):
@@ -246,7 +246,7 @@ func _shop_dropdown_label(s: Dictionary) -> String:
 
 ## Assigned slot, sprite view: sprite + name + level. Tap sprite → manage.
 func _build_sprite_view(slot: int, shop_id: String) -> Control:
-	var def := BusinessDistrict.get_shop_def(shop_id)
+	var def: Dictionary = Business.district.get_shop_def(shop_id)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -273,8 +273,8 @@ func _build_sprite_view(slot: int, shop_id: String) -> Control:
 	box.add_child(sprite_btn)
 
 	var name_lbl := Label.new()
-	var lvl := BusinessDistrict.get_level(shop_id)
-	var maxed := BusinessDistrict.is_maxed(shop_id)
+	var lvl: int = Business.district.get_level(shop_id)
+	var maxed: bool = Business.district.is_maxed(shop_id)
 	name_lbl.text = "%s — Lv.%d%s" % [str(def.get("name", "")), lvl, "  ⭐ MAX" if maxed else ""]
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_size_override("font_size", 13)
@@ -306,7 +306,7 @@ func _build_sprite_view(slot: int, shop_id: String) -> Control:
 
 ## Management panel: X, deposit control, per-item list, progress, change shop.
 func _build_manage_view(slot: int, shop_id: String) -> Control:
-	var def := BusinessDistrict.get_shop_def(shop_id)
+	var def: Dictionary = Business.district.get_shop_def(shop_id)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -331,7 +331,7 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	box.add_child(header)
 
 	## Progress bar to next level.
-	var prog := BusinessDistrict.progress_to_next(shop_id)
+	var prog: Dictionary = Business.district.progress_to_next(shop_id)
 	var lvl := int(prog["level"])
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
@@ -356,7 +356,7 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	box.add_child(_build_deposit_row(slot, shop_id))
 
 	## Per-item deposited list.
-	var by_item: Dictionary = BusinessDistrict.get_deposits_by_item(shop_id)
+	var by_item: Dictionary = Business.district.get_deposits_by_item(shop_id)
 	if not by_item.is_empty():
 		var dep_hdr := Label.new()
 		dep_hdr.text = "Deposited:"
@@ -368,7 +368,7 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 			row.text = "  %s: %s  (%s pts)" % [
 				ItemKeyRegistry.display_name(key),
 				PlayerData.format_number(int(by_item[key])),
-				PlayerData.format_number(int(by_item[key]) * BusinessDistrict.points_for(shop_id, key))]
+				PlayerData.format_number(int(by_item[key]) * Business.district.points_for(shop_id, key))]
 			row.add_theme_font_size_override("font_size", 10)
 			row.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
 			box.add_child(row)
@@ -377,8 +377,8 @@ func _build_manage_view(slot: int, shop_id: String) -> Control:
 	var change_btn := Button.new()
 	change_btn.custom_minimum_size = Vector2(0, 40)
 	change_btn.add_theme_font_size_override("font_size", 12)
-	if BusinessDistrict.is_slot_locked(slot):
-		var secs := BusinessDistrict.slot_cooldown_remaining(slot)
+	if Business.district.is_slot_locked(slot):
+		var secs: float = Business.district.slot_cooldown_remaining(slot)
 		change_btn.text = "Change Shop — locked (%s)" % _fmt_duration(secs)
 		change_btn.disabled = true
 	else:
@@ -393,15 +393,15 @@ func _build_deposit_row(slot: int, shop_id: String) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 
-	var accepted := BusinessDistrict.accepted_keys_for(shop_id)
+	var accepted: Array = Business.district.accepted_keys_for(shop_id)
 	var dd := OptionButton.new()
 	dd.add_theme_font_size_override("font_size", 12)
 	dd.custom_minimum_size = Vector2(0, 40)
 	for key in accepted:
 		dd.add_item("%s  (%d pt%s, have %s)" % [
 			ItemKeyRegistry.display_name(key),
-			BusinessDistrict.points_for(shop_id, key),
-			"" if BusinessDistrict.points_for(shop_id, key) == 1 else "s",
+			Business.district.points_for(shop_id, key),
+			"" if Business.district.points_for(shop_id, key) == 1 else "s",
 			PlayerData.format_number(PlayerData.market_count_owned(key))])
 		dd.set_item_metadata(dd.item_count - 1, key)
 		var tex := ItemKeyRegistry.get_texture(key)
@@ -487,7 +487,7 @@ func _build_deposit_row(slot: int, shop_id: String) -> Control:
 ## Shows a preview popup for a shop before the player commits to assigning it.
 ## Tapping "Select" calls _on_assign; "Cancel" resets the dropdown to no selection.
 func _show_business_preview(slot: int, shop_id: String, dropdown: OptionButton) -> void:
-	var def := BusinessDistrict.get_shop_def(shop_id)
+	var def: Dictionary = Business.district.get_shop_def(shop_id)
 	if def.is_empty():
 		_on_assign(slot, shop_id)
 		return
@@ -532,7 +532,7 @@ func _show_business_preview(slot: int, shop_id: String, dropdown: OptionButton) 
 
 
 func _on_assign(slot: int, shop_id: String) -> void:
-	var res: Dictionary = BusinessDistrict.assign_shop(slot, shop_id)
+	var res: Dictionary = Business.district.assign_shop(slot, shop_id)
 	if not res.get("ok", false):
 		_status.text = _assign_error(str(res.get("error", "")))
 		_rebuild_card(slot)  ## reset the dropdown
@@ -542,7 +542,7 @@ func _on_assign(slot: int, shop_id: String) -> void:
 
 
 func _on_deposit(slot: int, shop_id: String, item_key: String, qty: int) -> void:
-	var res: Dictionary = BusinessDistrict.deposit(shop_id, item_key, qty)
+	var res: Dictionary = Business.district.deposit(shop_id, item_key, qty)
 	if not res.get("ok", false):
 		_status.text = _deposit_error(str(res.get("error", "")))
 		return
@@ -560,7 +560,7 @@ func _on_deposit_all(slot: int, shop_id: String, accepted: Array) -> void:
 		var have := PlayerData.market_count_owned(str(key))
 		if have <= 0:
 			continue
-		var res: Dictionary = BusinessDistrict.deposit(shop_id, str(key), have)
+		var res: Dictionary = Business.district.deposit(shop_id, str(key), have)
 		if res.get("ok", false):
 			total += int(res.get("deposited", 0))
 			kinds += 1
@@ -575,7 +575,7 @@ func _on_deposit_all(slot: int, shop_id: String, accepted: Array) -> void:
 func _on_change_shop(slot: int) -> void:
 	## Clearing the slot returns it to the empty/dropdown state so the player can
 	## pick a new shop right away. Only placing a shop starts the 72h lock.
-	var res: Dictionary = BusinessDistrict.assign_shop(slot, "")
+	var res: Dictionary = Business.district.assign_shop(slot, "")
 	if not res.get("ok", false):
 		_status.text = _assign_error(str(res.get("error", "")))
 		return

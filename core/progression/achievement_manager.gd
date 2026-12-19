@@ -607,16 +607,19 @@ func _ready() -> void:
 	_init_progress()
 	load_data()
 	achievement_unlocked.connect(_show_chest_popup)
-	## Defer sync so PlayerData is fully loaded first
-	call_deferred("_sync_prospector_achievements")
-	call_deferred("_sync_orchard_achievements")
 	call_deferred("_connect_level_milestones")
-	## Catch up the "all 8 presents" achievement for saves that already hold them.
-	call_deferred("record_presents_checked")
-	## Catch up Business District progress from existing deposits.
-	call_deferred("record_business_progress")
-	## Catch up the daily-streak achievement from a streak already in progress.
-	call_deferred("_sync_daily_streak")
+	## Defer disk/feature catch-up passes until after the Home screen renders so
+	## cold-start frames stay fast and lazy feature hubs aren't instantiated on Frame 1.
+	get_tree().create_timer(2.5).timeout.connect(_run_startup_catchup_syncs)
+
+
+func _run_startup_catchup_syncs() -> void:
+	_sync_prospector_achievements()
+	_sync_orchard_achievements()
+	record_presents_checked()
+	if FileAccess.file_exists("user://business_save.cfg"):
+		record_business_progress()
+	_sync_daily_streak()
 
 
 ## Connects to PlayerData's level-up signal so reaching a milestone level (every
@@ -651,12 +654,13 @@ func _on_player_leveled_up(_new_level: int, _rewards: Array) -> void:
 ## Syncs prospector and panning achievements against current save data.
 ## Catches up players whose data predates the achievement tracking calls.
 func _sync_prospector_achievements() -> void:
+	var changed: bool = false
 	## Total prospectors owned right now
 	var total_owned := 0
 	for gt in PlayerData.prospectors:
 		total_owned += PlayerData.prospectors[gt]
 	if total_owned > 0:
-		record_prospector_purchase(total_owned)
+		changed = record_prospector_purchase(total_owned, false) or changed
 
 	## Panning rounds — read from PlayerData's save file under [panning] section
 	var panning_cfg := ConfigFile.new()
@@ -670,15 +674,22 @@ func _sync_prospector_achievements() -> void:
 					_progress[ach_id] = {"progress": 0, "level": 0}
 				if rounds > int(_progress[ach_id].get("progress", 0)):
 					_progress[ach_id]["progress"] = rounds
+					changed = true
 				if rounds >= threshold and _progress[ach_id].get("level", 0) < 1:
 					_try_unlock_one_time(ach_id)
+					changed = true
+	if changed:
 		save_data()
 
 
 ## Syncs orchard achievements against saved orchard state.
 func _sync_orchard_achievements() -> void:
+	var changed: bool = false
 	var orchard_cfg := ConfigFile.new()
-	if orchard_cfg.load(OrchardData.SAVE_PATH) == OK:
+	const ORCHARD_SAVE_PATH := "user://orchard_save.cfg"
+	const ORCHARD_MAX_ROWS := 16
+	const ORCHARD_MAX_COLS := 16
+	if orchard_cfg.load(ORCHARD_SAVE_PATH) == OK:
 		## (The total-trees "Arborist" achievement was removed; per-type sync below.)
 		var by_type = orchard_cfg.get_value("orchard", "lifetime_trees_planted_by_type", {})
 		if by_type is Dictionary:
@@ -692,11 +703,12 @@ func _sync_orchard_achievements() -> void:
 					if count > int(_progress[ach_id].get("progress", 0)):
 						_progress[ach_id]["progress"] = count
 						_check_tiered_levelup(ach_id)
+						changed = true
 
 		var rows: int = int(orchard_cfg.get_value("orchard", "rows", 0))
 		var cols: int = int(orchard_cfg.get_value("orchard", "cols", 0))
 		var grid_data = orchard_cfg.get_value("orchard", "grid", [])
-		if rows >= OrchardData.MAX_ROWS and cols >= OrchardData.MAX_COLS and grid_data is Array:
+		if rows >= ORCHARD_MAX_ROWS and cols >= ORCHARD_MAX_COLS and grid_data is Array:
 			var all_filled := true
 			var first_type := -1
 			var all_same_type := true
@@ -722,10 +734,14 @@ func _sync_orchard_achievements() -> void:
 				if not all_filled:
 					break
 			if all_filled:
+				var prev_level: int = int(_progress.get("orchard_full", {}).get("level", 0))
 				_try_unlock_one_time("orchard_full")
+				if int(_progress.get("orchard_full", {}).get("level", 0)) != prev_level:
+					changed = true
 				if all_same_type and first_type >= 0:
 					record_orchard_full_single_tree(first_type)
-		save_data()
+		if changed:
+			save_data()
 
 
 ## Shows a ChestPopup when any achievement unlocks. Generates rewards based on chest_level.
@@ -1130,18 +1146,19 @@ func record_horse_training() -> void:
 ## call any time (after a deposit, or on load to catch up existing saves). Uses
 ## max() so progress can never regress.
 func record_business_progress() -> void:
-	if get_node_or_null("/root/BusinessDistrict") == null:
+	if get_node_or_null("/root/Business") == null:
 		return
 	var total_deposited := 0
 	var maxed := 0
-	for shop in BusinessDistrict.SHOPS:
+	for shop in Business.district.SHOPS:
 		var sid := str(shop.get("id", ""))
-		total_deposited += BusinessDistrict.get_item_count(sid)
-		if BusinessDistrict.is_maxed(sid):
+		total_deposited += Business.district.get_item_count(sid)
+		if Business.district.is_maxed(sid):
 			maxed += 1
-	_set_progress_max("business_deposits", total_deposited)
-	_set_progress_max("business_maxed", maxed)
-	save_data()
+	var changed_deposits: bool = _set_progress_max("business_deposits", total_deposited)
+	var changed_maxed: bool = _set_progress_max("business_maxed", maxed)
+	if changed_deposits or changed_maxed:
+		save_data()
 
 
 ## ── Present trees ──────────────────────────────────────────────
@@ -1166,7 +1183,9 @@ func record_wondervessel_used(tier: int) -> void:
 
 
 ## Call after purchasing a prospector. total_owned = total across all types.
-func record_prospector_purchase(total_owned: int) -> void:
+## Returns true if any achievement progress or unlock state changed.
+func record_prospector_purchase(total_owned: int, should_save: bool = true) -> bool:
+	var changed: bool = false
 	var thresholds: Array = [
 		["prospector_novice", 1],
 		["prospector_5", 5],
@@ -1187,12 +1206,18 @@ func record_prospector_purchase(total_owned: int) -> void:
 		## Unlock (and award the chest) once the threshold is reached.
 		if total_owned >= threshold and _progress[ach_id]["level"] < 1:
 			_try_unlock_one_time(ach_id)
+			changed = true
 		## Record current progress so the achievements screen shows the real
 		## count (e.g. "50/1000"). Use max() so a transiently-low total_owned
 		## (e.g. prospectors not fully loaded, or a partial restore) can never
 		## LOWER the stored progress and make the bar regress.
-		_progress[ach_id]["progress"] = maxi(int(_progress[ach_id].get("progress", 0)), total_owned)
-	save_data()
+		var prev_progress: int = int(_progress[ach_id].get("progress", 0))
+		if total_owned > prev_progress:
+			_progress[ach_id]["progress"] = total_owned
+			changed = true
+	if should_save and changed:
+		save_data()
+	return changed
 
 
 ## Call whenever present counts may have changed (produced, bought, sold, used).
@@ -1209,11 +1234,12 @@ func record_presents_checked() -> void:
 		_progress["presents_all"] = {"progress": 0, "level": 0}
 	if distinct >= PlayerData.PRESENT_COUNT and _progress["presents_all"]["level"] < 1:
 		_try_unlock_one_time("presents_all")
+		save_data()
 	else:
 		## Show real progress (distinct owned / 8) until unlocked.
-		if _progress["presents_all"]["level"] < 1:
+		if _progress["presents_all"]["level"] < 1 and int(_progress["presents_all"].get("progress", 0)) != distinct:
 			_progress["presents_all"]["progress"] = distinct
-	save_data()
+			save_data()
 
 
 ## Call when a mission is completed (reward claimed). Always advances the
@@ -1457,13 +1483,20 @@ func _add_progress(id: String, amount: int) -> void:
 
 ## Raises a tiered achievement's progress to `value` if higher (never lowers it)
 ## and checks for level-ups. For counters derived from current game state.
-func _set_progress_max(id: String, value: int) -> void:
+## Returns true if progress or level changed.
+func _set_progress_max(id: String, value: int) -> bool:
 	if not _progress.has(id):
 		_progress[id] = {"progress": 0, "level": 0}
 
+	var changed: bool = false
 	if value > int(_progress[id]["progress"]):
 		_progress[id]["progress"] = value
+		changed = true
+	var prev_level: int = int(_progress[id].get("level", 0))
 	_check_tiered_levelup(id)
+	if int(_progress[id].get("level", 0)) != prev_level:
+		changed = true
+	return changed
 
 
 ## Updates streak-based progress (uses max of current streak vs stored progress).

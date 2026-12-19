@@ -28,19 +28,19 @@ func show_top_bar() -> bool:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	BankInvest.investments_changed.connect(_refresh)
+	Business.bank_invest.investments_changed.connect(_refresh)
 	_tick = Timer.new()
 	_tick.wait_time = 1.0
 	_tick.autostart = true
 	_tick.timeout.connect(_refresh_list)
 	add_child(_tick)
 	_refresh()
-	BankInvest.refresh_tokens()
+	Business.bank_invest.refresh_tokens()
 
 
 func exit() -> void:
-	if BankInvest.investments_changed.is_connected(_refresh):
-		BankInvest.investments_changed.disconnect(_refresh)
+	if Business.bank_invest.investments_changed.is_connected(_refresh):
+		Business.bank_invest.investments_changed.disconnect(_refresh)
 	for child in get_children():
 		child.queue_free()
 
@@ -124,7 +124,7 @@ func _build_ui() -> void:
 
 	var terms := HBoxContainer.new()
 	terms.add_theme_constant_override("separation", 6)
-	for m in BusinessDistrict.BANK_TERMS:
+	for m in Business.district.BANK_TERMS:
 		var b := Button.new()
 		b.text = "%d month%s" % [m, "" if m == 1 else "s"]
 		b.toggle_mode = true
@@ -174,19 +174,19 @@ func _build_ui() -> void:
 func _refresh() -> void:
 	if not is_instance_valid(_info):
 		return
-	var lvl := BusinessDistrict.get_level("bank")
+	var lvl: int = Business.district.get_level("bank")
 	var lines: Array[String] = []
-	if not BusinessDistrict.bank_investments_unlocked():
+	if not Business.district.bank_investments_unlocked():
 		lines.append("Deposit gold ingots into The Bank of Pho to reach Level 1 and unlock investments.")
 	else:
 		lines.append("Bank Level %d  •  Interest: %.2f%% per month (from your Luck + Bank level)" % [
-			lvl, BusinessDistrict.bank_monthly_rate()])
+			lvl, Business.district.bank_monthly_rate()])
 		lines.append("Running: %d / %d  •  Coin max %s%s" % [
-			BankInvest.running_count(), BusinessDistrict.bank_max_investments(),
-			PlayerData.format_number(BusinessDistrict.bank_coin_cap()),
-			("  •  Token max %s" % PlayerData.format_number(BusinessDistrict.bank_token_cap())) \
-				if BusinessDistrict.bank_tokens_unlocked() else "  •  Tokens unlock at Level 5"])
-		if not BusinessDistrict.bank_usable():
+			Business.bank_invest.running_count(), Business.district.bank_max_investments(),
+			PlayerData.format_number(Business.district.bank_coin_cap()),
+			("  •  Token max %s" % PlayerData.format_number(Business.district.bank_token_cap())) \
+				if Business.district.bank_tokens_unlocked() else "  •  Tokens unlock at Level 5"])
+		if not Business.district.bank_usable():
 			lines.append("⚠ The Bank isn't in a district slot: investments keep growing, but you must slot it again (or max it) to collect or invest.")
 	_info.text = "\n".join(lines)
 
@@ -194,11 +194,11 @@ func _refresh() -> void:
 	var prev := _currency()
 	_currency_dd.clear()
 	_currency_dd.add_item("🪙 Coins")
-	_currency_dd.set_item_metadata(0, BankInvest.CURRENCY_COINS)
-	if BusinessDistrict.bank_tokens_unlocked():
+	_currency_dd.set_item_metadata(0, Business.bank_invest.CURRENCY_COINS)
+	if Business.district.bank_tokens_unlocked():
 		_currency_dd.add_item("🎫 Tokens")
-		_currency_dd.set_item_metadata(1, BankInvest.CURRENCY_TOKENS)
-	if prev == BankInvest.CURRENCY_TOKENS and _currency_dd.item_count > 1:
+		_currency_dd.set_item_metadata(1, Business.bank_invest.CURRENCY_TOKENS)
+	if prev == Business.bank_invest.CURRENCY_TOKENS and _currency_dd.item_count > 1:
 		_currency_dd.select(1)
 
 	_update_preview()
@@ -207,7 +207,7 @@ func _refresh() -> void:
 
 func _currency() -> String:
 	if _currency_dd == null or _currency_dd.selected < 0:
-		return BankInvest.CURRENCY_COINS
+		return Business.bank_invest.CURRENCY_COINS
 	return str(_currency_dd.get_item_metadata(_currency_dd.selected))
 
 
@@ -218,16 +218,16 @@ func _amount() -> int:
 func _update_preview() -> void:
 	for m in _term_btns:
 		(_term_btns[m] as Button).button_pressed = int(m) == _months
-	var can: bool = BusinessDistrict.bank_investments_unlocked() and BusinessDistrict.bank_usable() \
-		and BankInvest.slots_left() > 0 and not _busy
+	var can: bool = Business.district.bank_investments_unlocked() and Business.district.bank_usable() \
+		and Business.bank_invest.slots_left() > 0 and not _busy
 	_invest_btn.disabled = not can
 	var amt := _amount()
-	var pct := BusinessDistrict.bank_total_rate(_months)
+	var pct: float = Business.district.bank_total_rate(_months)
 	if amt <= 0:
 		_preview.text = "%d month%s: %.2f%% total return." % [_months, "" if _months == 1 else "s", pct]
 		return
-	var payout := BusinessDistrict.bank_payout(amt, _months)
-	var unit := "coins" if _currency() == BankInvest.CURRENCY_COINS else "tokens"
+	var payout: int = Business.district.bank_payout(amt, _months)
+	var unit := "coins" if _currency() == Business.bank_invest.CURRENCY_COINS else "tokens"
 	_preview.text = "%s %s for %d month%s at %.2f%% → you get back %s %s (+%s)." % [
 		PlayerData.format_number(amt), unit, _months, "" if _months == 1 else "s", pct,
 		PlayerData.format_number(payout), unit, PlayerData.format_number(payout - amt)]
@@ -238,7 +238,7 @@ func _refresh_list() -> void:
 		return
 	for c in _list_box.get_children():
 		c.queue_free()
-	var all := BankInvest.all_investments()
+	var all: Array = Business.bank_invest.all_investments()
 	if all.is_empty():
 		var none := Label.new()
 		none.text = "No investments running."
@@ -252,7 +252,7 @@ func _refresh_list() -> void:
 func _make_row(inv: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var is_coins := str(inv["currency"]) == BankInvest.CURRENCY_COINS
+	var is_coins: bool = str(inv["currency"]) == Business.bank_invest.CURRENCY_COINS
 	var unit := "coins" if is_coins else "tokens"
 	var lbl := Label.new()
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -263,16 +263,16 @@ func _make_row(inv: Dictionary) -> Control:
 		"🪙" if is_coins else "🎫", PlayerData.format_number(int(inv["principal"])), unit,
 		months, float(inv["rate_pct"]), PlayerData.format_number(int(inv["payout"])), unit]
 	row.add_child(lbl)
-	if BankInvest.is_matured(inv):
+	if Business.bank_invest.is_matured(inv):
 		var b := Button.new()
 		b.text = "Collect"
 		b.custom_minimum_size = Vector2(90, 40)
-		b.disabled = _busy or not BusinessDistrict.bank_usable()
+		b.disabled = _busy or not Business.district.bank_usable()
 		b.pressed.connect(func(): _on_collect(inv))
 		row.add_child(b)
 	else:
 		var left := Label.new()
-		left.text = _fmt_left(BankInvest.seconds_left(inv))
+		left.text = _fmt_left(Business.bank_invest.seconds_left(inv))
 		left.custom_minimum_size = Vector2(90, 0)
 		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		left.add_theme_font_size_override("font_size", 11)
@@ -298,11 +298,11 @@ func _fmt_left(secs: float) -> String:
 func _on_max() -> void:
 	var cap: int
 	var have: int
-	if _currency() == BankInvest.CURRENCY_COINS:
-		cap = BusinessDistrict.bank_coin_cap()
+	if _currency() == Business.bank_invest.CURRENCY_COINS:
+		cap = Business.district.bank_coin_cap()
 		have = PlayerData.coins
 	else:
-		cap = BusinessDistrict.bank_token_cap()
+		cap = Business.district.bank_token_cap()
 		have = MarketplaceAccount.token_balance
 	_amount_edit.text = str(maxi(0, mini(cap, have)))
 	_update_preview()
@@ -314,7 +314,7 @@ func _on_invest() -> void:
 	_busy = true
 	_invest_btn.disabled = true
 	_set_status("Investing…", Color(0.85, 0.85, 0.8))
-	var res: Dictionary = await BankInvest.invest(_currency(), _amount(), _months)
+	var res: Dictionary = await Business.bank_invest.invest(_currency(), _amount(), _months)
 	_busy = false
 	if not is_inside_tree():
 		return
@@ -331,12 +331,12 @@ func _on_collect(inv: Dictionary) -> void:
 		return
 	_busy = true
 	_set_status("Collecting…", Color(0.85, 0.85, 0.8))
-	var res: Dictionary = await BankInvest.collect(inv)
+	var res: Dictionary = await Business.bank_invest.collect(inv)
 	_busy = false
 	if not is_inside_tree():
 		return
 	if res.get("ok", false):
-		var unit := "coins" if str(inv["currency"]) == BankInvest.CURRENCY_COINS else "tokens"
+		var unit := "coins" if str(inv["currency"]) == Business.bank_invest.CURRENCY_COINS else "tokens"
 		_set_status("💰 Collected %s %s!" % [PlayerData.format_number(int(res["payout"])), unit],
 			Color(0.5, 1.0, 0.5))
 	else:

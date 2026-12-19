@@ -26,22 +26,22 @@ func show_top_bar() -> bool:
 func enter(params: Dictionary = {}) -> void:
 	_trade_id = str(params.get("trade_id", ""))
 	_build_scaffold()
-	Trades.trades_changed.connect(_render)
+	Social.trades.trades_changed.connect(_render)
 	_timer = Timer.new()
 	_timer.wait_time = LIVE_REFRESH
 	_timer.autostart = true
 	_timer.timeout.connect(func():
 		if not _busy:
-			Trades.refresh())
+			Social.trades.refresh())
 	add_child(_timer)
 	_set_status("Loading trades…")
-	await Trades.refresh()
+	await Social.trades.refresh()
 	_render()
 
 
 func exit() -> void:
-	if Trades.trades_changed.is_connected(_render):
-		Trades.trades_changed.disconnect(_render)
+	if Social.trades.trades_changed.is_connected(_render):
+		Social.trades.trades_changed.disconnect(_render)
 	for child in get_children():
 		child.queue_free()
 
@@ -116,13 +116,13 @@ func _render() -> void:
 	if not is_instance_valid(_content):
 		return
 	_clear_body()
-	if not Trades.available():
+	if not Social.trades.available():
 		_set_status("You need an online account to trade.")
 		return
 	if _trade_id == "":
 		_render_list()
 		return
-	var t := Trades.get_trade(_trade_id)
+	var t: Dictionary = Social.trades.get_trade(_trade_id)
 	if t.is_empty():
 		_set_status("This trade is finished. Any items you received are in your inventory.")
 		_trade_id = ""
@@ -132,11 +132,11 @@ func _render() -> void:
 
 
 func _render_list() -> void:
-	var n := Trades.open_count()
-	_line("Open trades: %d / %d" % [n, Trades.MAX_OPEN], 13)
+	var n: int = Social.trades.open_count()
+	_line("Open trades: %d / %d" % [n, Social.trades.MAX_OPEN], 13)
 	if n == 0:
 		_small("No open trades. Open a player's profile in View Crowd and tap 🤝 Trade to start one.")
-	for t in Trades.open_trades:
+	for t in Social.trades.open_trades:
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 52)
@@ -174,7 +174,7 @@ func _render_trade(t: Dictionary) -> void:
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vl.add_theme_font_size_override("font_size", 13)
 	vl.text = "You give: %s coins   •   You get: %s coins\n(base value, no bonuses)" % [
-		PlayerData.format_number(Trades.side_value(mine)), PlayerData.format_number(Trades.side_value(theirs))]
+		PlayerData.format_number(Social.trades.side_value(mine)), PlayerData.format_number(Social.trades.side_value(theirs))]
 	vbox.add_child(vl)
 	_content.add_child(vbox)
 
@@ -235,7 +235,7 @@ func _item_row(key: String, qty: int, mine: bool) -> Control:
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.text = "%s ×%s  (%s coins)" % [ItemKeyRegistry.display_name(key), PlayerData.format_number(qty),
-		PlayerData.format_number(qty * Profiles.base_value(key))]
+		PlayerData.format_number(qty * Social.profiles.base_value(key))]
 	row.add_child(lbl)
 	if mine:
 		var amt := SpinBox.new()
@@ -260,7 +260,7 @@ func _on_take_back(key: String, qty: int) -> void:
 		return
 	_busy = true
 	_set_status("Taking items back…")
-	var res: Dictionary = await Trades.remove_item(_trade_id, key, qty)
+	var res: Dictionary = await Social.trades.remove_item(_trade_id, key, qty)
 	_busy = false
 	_set_status("Returned to your inventory." if res.get("ok", false) else str(res.get("message", "")))
 	_render()
@@ -281,7 +281,7 @@ func _on_accept(t: Dictionary, accept: bool) -> void:
 				return
 	_busy = true
 	_set_status("Saving…")
-	var res: Dictionary = await Trades.set_accept(_trade_id, int(t.get("version", 0)), accept)
+	var res: Dictionary = await Social.trades.set_accept(_trade_id, int(t.get("version", 0)), accept)
 	_busy = false
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "")))
@@ -300,7 +300,7 @@ func _on_cancel(t: Dictionary) -> void:
 			str(t.get("partner_name", "this player")), "Cancel trade", "Cancel trade"):
 		return
 	_busy = true
-	var res: Dictionary = await Trades.cancel(_trade_id)
+	var res: Dictionary = await Social.trades.cancel(_trade_id)
 	_busy = false
 	if res.get("ok", false):
 		_set_status("Trade cancelled. Your items were returned.")
@@ -381,7 +381,7 @@ func _open_add_items() -> void:
 				worth.text = ""
 				return
 			var k := str(dd.get_item_metadata(dd.selected))
-			worth.text = "Base value: %s coins" % PlayerData.format_number(int(amt.value) * Profiles.base_value(k))
+			worth.text = "Base value: %s coins" % PlayerData.format_number(int(amt.value) * Social.profiles.base_value(k))
 		var set_max := func():
 			if dd.item_count <= 0 or dd.selected < 0:
 				return
@@ -405,7 +405,7 @@ func _open_add_items() -> void:
 			var k := str(dd.get_item_metadata(dd.selected))
 			_busy = true
 			msg.text = "Adding…"
-			var res: Dictionary = await Trades.add_item(_trade_id, k, int(amt.value))
+			var res: Dictionary = await Social.trades.add_item(_trade_id, k, int(amt.value))
 			_busy = false
 			if res.get("ok", false):
 				layer.queue_free()

@@ -38,13 +38,13 @@ func _ready() -> void:
 	_spin_btn.pressed.connect(_on_spin)
 	add_child(_spin_btn)
 
-	LuckyLoot.prizes_changed.connect(_on_prizes_changed)
-	LuckyLoot.refresh_prizes("wheel")
+	Business.lucky_loot.prizes_changed.connect(_on_prizes_changed)
+	Business.lucky_loot.refresh_prizes("wheel")
 
 
 func _exit_tree() -> void:
-	if LuckyLoot.prizes_changed.is_connected(_on_prizes_changed):
-		LuckyLoot.prizes_changed.disconnect(_on_prizes_changed)
+	if Business.lucky_loot.prizes_changed.is_connected(_on_prizes_changed):
+		Business.lucky_loot.prizes_changed.disconnect(_on_prizes_changed)
 
 
 func _on_prizes_changed(machine: String) -> void:
@@ -61,7 +61,7 @@ func _on_spin() -> void:
 
 	## Spin freely (in _process) while waiting for the server's result.
 	_free_spin = true
-	var res: Dictionary = await LuckyLoot.play("wheel")
+	var res: Dictionary = await Business.lucky_loot.play("wheel")
 	_free_spin = false
 	if not is_inside_tree():
 		return
@@ -85,7 +85,7 @@ func _on_spin() -> void:
 		return
 	_wheel.highlight = space
 	if res.get("won", false):
-		status.emit("🎉 You won %s!" % LuckyLoot.prize_label(str(res["item_key"]), int(res["qty"])),
+		status.emit("🎉 You won %s!" % Business.lucky_loot.prize_label(str(res["item_key"]), int(res["qty"])),
 			Color(0.5, 1.0, 0.5))
 	else:
 		status.emit("No prize this time — spin again!", Color(0.9, 0.8, 0.5))
@@ -141,9 +141,9 @@ class _WheelCanvas extends Control:
 	## Re-reads the wheel prizes into the 6 icon nodes (call when prizes change).
 	func refresh_icons() -> void:
 		for slot in range(_icons.size()):
-			var p: Dictionary = LuckyLoot.wheel_prize_for_slot(slot)
+			var p: Dictionary = Business.lucky_loot.wheel_prize_for_slot(slot)
 			_icons[slot].texture = null if p.is_empty() \
-				else LuckyLoot.item_texture(str(p["item_key"]))
+				else Business.lucky_loot.item_texture(str(p["item_key"]))
 		_layout_icons()
 		queue_redraw()
 
@@ -179,7 +179,7 @@ class _WheelCanvas extends Control:
 
 			var at := c + Vector2(cos(mid), sin(mid)) * r * 0.66
 			if is_prize:
-				var p: Dictionary = LuckyLoot.wheel_prize_for_slot(s / 2)
+				var p: Dictionary = Business.lucky_loot.wheel_prize_for_slot(s / 2)
 				if p.is_empty():
 					_draw_center_text(font, at, "?", 18, OUTLINE)
 				else:

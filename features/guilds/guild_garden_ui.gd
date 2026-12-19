@@ -64,17 +64,17 @@ func setup(guild_id: String, cols: int, rows: int) -> void:
 	_refresh_timer.autostart = true
 	_refresh_timer.timeout.connect(_on_timer_tick)
 	add_child(_refresh_timer)
-	GuildGarden.garden_updated.connect(_on_garden_updated)
+	Guilds.garden.garden_updated.connect(_on_garden_updated)
 	## Missions load/refresh independently of the garden; keep the silo's
 	## "→ Mission" buttons in step with them.
-	GuildManager.guild_data_changed.connect(_on_guild_data_changed)
+	Guilds.manager.guild_data_changed.connect(_on_guild_data_changed)
 
 
 func teardown() -> void:
-	if GuildGarden.garden_updated.is_connected(_on_garden_updated):
-		GuildGarden.garden_updated.disconnect(_on_garden_updated)
-	if GuildManager.guild_data_changed.is_connected(_on_guild_data_changed):
-		GuildManager.guild_data_changed.disconnect(_on_guild_data_changed)
+	if Guilds.garden.garden_updated.is_connected(_on_garden_updated):
+		Guilds.garden.garden_updated.disconnect(_on_garden_updated)
+	if Guilds.manager.guild_data_changed.is_connected(_on_guild_data_changed):
+		Guilds.manager.guild_data_changed.disconnect(_on_guild_data_changed)
 	if is_instance_valid(_refresh_timer):
 		_refresh_timer.stop()
 	_cell_buttons.clear()
@@ -257,8 +257,8 @@ func _rebuild_seed_bar() -> void:
 
 	var any := false
 	## Only crops the Community Garden server knows (not the Flower Shop flowers).
-	for i in range(GuildGarden.HARVEST_TIMES.size()):
-		var count: int = Garden.get_seed_count(i)
+	for i in range(Guilds.garden.HARVEST_TIMES.size()):
+		var count: int = World.garden.get_seed_count(i)
 		if count <= 0:
 			continue
 		any = true
@@ -305,7 +305,7 @@ func _rebuild_seed_bar() -> void:
 func _update_seed_count_label(plant_type: int) -> void:
 	if _seed_bar == null:
 		return
-	var count: int = Garden.get_seed_count(plant_type)
+	var count: int = World.garden.get_seed_count(plant_type)
 	for child in _seed_bar.get_children():
 		if not (child is Control) or int(child.get_meta("plant_type", -1)) != plant_type:
 			continue
@@ -331,15 +331,15 @@ func _update_seed_bar_highlight() -> void:
 func _advance_to_next_seed_if_needed() -> void:
 	if _selected_seed < 0:
 		return
-	if Garden.get_seed_count(_selected_seed) > 0:
+	if World.garden.get_seed_count(_selected_seed) > 0:
 		return
 
-	var total_types: int = GuildGarden.HARVEST_TIMES.size()
+	var total_types: int = Guilds.garden.HARVEST_TIMES.size()
 	var found_next := false
-	if Garden.auto_select_next_seed:
+	if World.garden.auto_select_next_seed:
 		for offset in range(1, total_types):
 			var next_type: int = (_selected_seed + offset) % total_types
-			if Garden.get_seed_count(next_type) > 0:
+			if World.garden.get_seed_count(next_type) > 0:
 				_selected_seed = next_type
 				found_next = true
 				var next_def: Dictionary = GardenData.PLANT_DEFS[_selected_seed]
@@ -396,7 +396,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if btn == null or not is_instance_valid(btn):
 		return
 
-	var cell := GuildGarden.get_cell(row, col)
+	var cell: Dictionary = Guilds.garden.get_cell(row, col)
 	var sprite := btn.get_node_or_null("PlantSprite") as TextureRect
 
 	if cell.is_empty():
@@ -412,8 +412,8 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 
 	## Planted cell
 	var plant_type: int = int(cell["plant_type"])
-	var harvestable: bool = GuildGarden.is_harvestable(row, col)
-	var frame: int = GuildGarden.get_growth_frame(row, col)
+	var harvestable: bool = Guilds.garden.is_harvestable(row, col)
+	var frame: int = Guilds.garden.get_growth_frame(row, col)
 	var style: StyleBox = _style_harvestable if harvestable else _style_planted
 
 	btn.add_theme_stylebox_override("normal",  style)
@@ -426,8 +426,8 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if harvestable:
 		btn.tooltip_text = "%s — Ready! Tap to harvest." % def.get("name", "")
 	else:
-		var progress := GuildGarden.get_growth_progress(row, col)
-		var remaining := GuildGarden.HARVEST_TIMES[plant_type] * (1.0 - progress)
+		var progress: float = Guilds.garden.get_growth_progress(row, col)
+		var remaining: float = Guilds.garden.HARVEST_TIMES[plant_type] * (1.0 - progress)
 		btn.tooltip_text = "%s — %s" % [def.get("name", ""), FormatUtils.format_countdown(remaining)]
 
 	## Plant sprite
@@ -445,18 +445,18 @@ func _rebuild_silo() -> void:
 	for child in _silo_container.get_children():
 		child.queue_free()
 
-	var cap: int = GuildGarden.silo_capacity
+	var cap: int = Guilds.garden.silo_capacity
 
 	## Active mission keys — used to enable/disable deposit buttons.
 	var active_mission_keys: Dictionary = {}
-	for m in GuildManager.guild_missions:
+	for m in Guilds.manager.guild_missions:
 		if m is Dictionary and str(m.get("status", "")) == "active":
 			active_mission_keys[str(m.get("base_mission_key", ""))] = true
 
 	var has_stock := false
 	for c_def in PlayerData.CROP_DEFS:
 		var crop_id: String = str(c_def["id"])
-		var amount: int     = GuildGarden.get_silo_amount(crop_id)
+		var amount: int     = Guilds.garden.get_silo_amount(crop_id)
 		if amount <= 0:
 			continue
 		has_stock = true
@@ -492,7 +492,7 @@ func _rebuild_silo() -> void:
 		var specific_key := "deposit_" + crop_id
 		if active_mission_keys.has(specific_key) or active_mission_keys.has("deposit_produce"):
 			var needed := 0
-			for m in GuildManager.guild_missions:
+			for m in Guilds.manager.guild_missions:
 				if not (m is Dictionary) or str(m.get("status", "")) != "active":
 					continue
 				var mkey := str(m.get("base_mission_key", ""))
@@ -560,10 +560,10 @@ func _on_seed_selected(plant_type: int) -> void:
 
 func _on_cell_pressed(row: int, col: int) -> void:
 	var pos := Vector2i(row, col)
-	if GuildGarden.is_cell_pending(row, col):
+	if Guilds.garden.is_cell_pending(row, col):
 		return
 
-	var cell := GuildGarden.get_cell(row, col)
+	var cell: Dictionary = Guilds.garden.get_cell(row, col)
 
 	if cell.is_empty():
 		## Plant
@@ -572,7 +572,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 			_set_status(msg, Color(0.9, 0.5, 0.3))
 			_record_warn("garden_plant", msg, {"row": row, "col": col})
 			return
-		if Garden.get_seed_count(_selected_seed) <= 0:
+		if World.garden.get_seed_count(_selected_seed) <= 0:
 			var msg := "You have no more %s seeds." \
 				% GardenData.PLANT_DEFS[_selected_seed].get("name", "")
 			_set_status(msg, Color(0.9, 0.4, 0.3))
@@ -583,7 +583,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		var def: Dictionary = GardenData.PLANT_DEFS[plant_type]
 
 		## 1. Instant optimistic update locally
-		var ok := GuildGarden.plant_optimistic(row, col, plant_type)
+		var ok: bool = Guilds.garden.plant_optimistic(row, col, plant_type)
 		if not ok:
 			return
 
@@ -594,7 +594,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		_set_status("Planted %s! 🌱" % def.get("name", ""), Color(0.5, 1.0, 0.5))
 
 		## 3. Advance to next seed if ran out
-		if Garden.get_seed_count(plant_type) <= 0:
+		if World.garden.get_seed_count(plant_type) <= 0:
 			_advance_to_next_seed_if_needed()
 
 		## 4. Background non-blocking network commit
@@ -605,8 +605,8 @@ func _on_cell_pressed(row: int, col: int) -> void:
 			_tractor_harvest_row(row)
 			return
 		## Harvest single cell
-		if not GuildGarden.is_harvestable(row, col):
-			var prog := GuildGarden.get_growth_progress(row, col)
+		if not Guilds.garden.is_harvestable(row, col):
+			var prog: float = Guilds.garden.get_growth_progress(row, col)
 			var pct  := int(prog * 100.0)
 			_set_status("Still growing… %d%%" % pct, Color(0.8, 0.8, 0.8))
 			return
@@ -615,7 +615,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 
 
 func _commit_plant_task(row: int, col: int, plant_type: int) -> void:
-	var res := await GuildGarden.commit_plant(_guild_id, row, col, plant_type)
+	var res: Dictionary = await Guilds.garden.commit_plant(_guild_id, row, col, plant_type)
 	if not res.get("ok", false):
 		## Failed: GuildGarden has rolled back the cell and refunded the seed
 		var msg: String = str(res.get("message", "Could not plant."))
@@ -624,13 +624,13 @@ func _commit_plant_task(row: int, col: int, plant_type: int) -> void:
 		var btn: Button = _cell_buttons.get(pos)
 		_apply_cell_visual(btn, row, col)
 		_update_seed_count_label(plant_type)
-		if _selected_seed == -1 and Garden.get_seed_count(plant_type) > 0:
+		if _selected_seed == -1 and World.garden.get_seed_count(plant_type) > 0:
 			_rebuild_seed_bar()
 
 
 func _commit_harvest_task(row: int, col: int) -> void:
 	_set_status("Harvesting…", Color(0.8, 0.8, 0.8))
-	var res := await GuildGarden.harvest(_guild_id, row, col)
+	var res: Dictionary = await Guilds.garden.harvest(_guild_id, row, col)
 	var pos := Vector2i(row, col)
 	var btn: Button = _cell_buttons.get(pos)
 	_apply_cell_visual(btn, row, col)
@@ -659,7 +659,7 @@ func _on_silo_deposit_pressed(crop_id: String, amount: int, btn: Button) -> void
 	if is_instance_valid(btn):
 		btn.disabled = true
 		btn.text = "Depositing…"
-	var res := await GuildGarden.deposit_silo(_guild_id, crop_id, amount)
+	var res: Dictionary = await Guilds.garden.deposit_silo(_guild_id, crop_id, amount)
 	_is_busy = false
 	if not res.get("ok", false):
 		_set_status(str(res.get("message", "Deposit failed.")), Color(0.9, 0.4, 0.3))
@@ -712,7 +712,7 @@ func _refresh_tool_buttons() -> void:
 				_autoplant_btn.disabled = true
 			else:
 				var def: Dictionary = GardenData.PLANT_DEFS[_selected_seed]
-				var seeds_left := Garden.get_seed_count(_selected_seed)
+				var seeds_left: int = World.garden.get_seed_count(_selected_seed)
 				_autoplant_btn.text = "🤖 Auto-Plant %d row(s) of %s (%s)" % [
 					ap_rows, def.get("name", "?"), PlayerData.format_number(seeds_left)]
 				_autoplant_btn.disabled = seeds_left <= 0 or _is_autoplanting
@@ -736,7 +736,7 @@ func _on_autoplant_pressed() -> void:
 	var ap_rows: int = PlayerData.resolve_auto_plant_rows(PlayerData.guild_garden_auto_plant_rows)
 	if ap_rows <= 0:
 		return
-	if Garden.get_seed_count(_selected_seed) <= 0:
+	if World.garden.get_seed_count(_selected_seed) <= 0:
 		var msg := "You have no more %s seeds." % GardenData.PLANT_DEFS[_selected_seed].get("name", "")
 		_set_status(msg, Color(0.9, 0.4, 0.3))
 		_record_warn("garden_autoplant", msg, {"plant_type": _selected_seed})
@@ -753,15 +753,15 @@ func _on_autoplant_pressed() -> void:
 	for r in range(_grid_rows):
 		if rows_done >= ap_rows:
 			break
-		if Garden.get_seed_count(plant_type) <= 0:
+		if World.garden.get_seed_count(plant_type) <= 0:
 			break
 
 		## Collect every empty, non-pending cell in this row.
 		var row_cells: Array = []
 		for c in range(_grid_cols):
-			if Garden.get_seed_count(plant_type) <= 0:
+			if World.garden.get_seed_count(plant_type) <= 0:
 				break
-			if GuildGarden.is_occupied(r, c) or GuildGarden.is_cell_pending(r, c):
+			if Guilds.garden.is_occupied(r, c) or Guilds.garden.is_cell_pending(r, c):
 				continue
 			row_cells.append({"row": r, "col": c, "plant_type": plant_type})
 
@@ -770,7 +770,7 @@ func _on_autoplant_pressed() -> void:
 		rows_done += 1
 
 		## Optimistic: mark all cells in the row locally at once + deduct seeds.
-		var claimed := GuildGarden.batch_plant_optimistic(row_cells)
+		var claimed: Array = Guilds.garden.batch_plant_optimistic(row_cells)
 		if claimed.is_empty():
 			continue
 		planted_total += claimed.size()
@@ -790,7 +790,7 @@ func _on_autoplant_pressed() -> void:
 		await get_tree().process_frame
 
 	## Advance seed bar if depleted.
-	if Garden.get_seed_count(plant_type) <= 0:
+	if World.garden.get_seed_count(plant_type) <= 0:
 		_advance_to_next_seed_if_needed()
 		_rebuild_seed_bar()
 
@@ -808,7 +808,7 @@ func _on_autoplant_pressed() -> void:
 ## Fires a batch_plant RPC for a pre-optimistic-claimed list of cells,
 ## without blocking the caller. garden_updated handles the repaint on return.
 func _commit_batch_plant_task(claimed: Array) -> void:
-	var res := await GuildGarden.batch_plant(_guild_id, claimed)
+	var res: Dictionary = await Guilds.garden.batch_plant(_guild_id, claimed)
 	if not res.get("ok", false):
 		## Cells that failed were already rolled back in batch_plant().
 		## Just update the seed label and status to reflect the correction.
@@ -822,7 +822,7 @@ func _tractor_harvest_row(row: int) -> void:
 	var harvestable: Array[Vector2i] = []
 	for c in range(_grid_cols):
 		var pos := Vector2i(row, c)
-		if GuildGarden.is_harvestable(row, c) and not GuildGarden.is_cell_pending(row, c):
+		if Guilds.garden.is_harvestable(row, c) and not Guilds.garden.is_cell_pending(row, c):
 			harvestable.append(pos)
 	if harvestable.is_empty():
 		var msg := "No harvestable crops in that row."

@@ -98,14 +98,14 @@ func _ready() -> void:
 	_jar_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	_jar_box.add_child(_jar_label)
 
-	LuckyLoot.prizes_changed.connect(_on_prizes_changed)
-	LuckyLoot.refresh_prizes("gumball")
+	Business.lucky_loot.prizes_changed.connect(_on_prizes_changed)
+	Business.lucky_loot.refresh_prizes("gumball")
 	refresh()
 
 
 func _exit_tree() -> void:
-	if LuckyLoot.prizes_changed.is_connected(_on_prizes_changed):
-		LuckyLoot.prizes_changed.disconnect(_on_prizes_changed)
+	if Business.lucky_loot.prizes_changed.is_connected(_on_prizes_changed):
+		Business.lucky_loot.prizes_changed.disconnect(_on_prizes_changed)
 
 
 func _on_prizes_changed(machine: String) -> void:
@@ -117,7 +117,7 @@ func _on_prizes_changed(machine: String) -> void:
 func refresh() -> void:
 	for c in _baubles.get_children():
 		c.queue_free()
-	var stocked := LuckyLoot.stocked_prizes("gumball")
+	var stocked: Array = Business.lucky_loot.stocked_prizes("gumball")
 	if not _busy:
 		_play_btn.disabled = stocked.is_empty()
 		_play_btn.text = "Empty — waiting for a restock" if stocked.is_empty() \
@@ -144,7 +144,7 @@ func refresh() -> void:
 		## Prize icon inside the jar's body (below the lid), same spot as the
 		## big win jar.
 		var icon := TextureRect.new()
-		icon.texture = LuckyLoot.item_texture(str(p["item_key"]))
+		icon.texture = Business.lucky_loot.item_texture(str(p["item_key"]))
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -187,20 +187,20 @@ func _on_play() -> void:
 		status.emit(str(res.get("message", "Something went wrong.")), Color(0.95, 0.45, 0.35))
 	elif res.get("won", false):
 		_show_jar(str(res["item_key"]), int(res["qty"]))
-		status.emit("You won %s!" % LuckyLoot.prize_label(str(res["item_key"]), int(res["qty"])),
+		status.emit("You won %s!" % Business.lucky_loot.prize_label(str(res["item_key"]), int(res["qty"])),
 			Color(0.5, 1.0, 0.5))
 	_busy = false
 	refresh()
 
 
 func _do_play(done: Array, result: Array) -> void:
-	result[0] = await LuckyLoot.play("gumball")
+	result[0] = await Business.lucky_loot.play("gumball")
 	done[0] = true
 
 
 func _show_jar(item_key: String, qty: int) -> void:
-	_jar_icon.texture = LuckyLoot.item_texture(item_key)
-	_jar_label.text = "🎉 %s" % LuckyLoot.prize_label(item_key, qty)
+	_jar_icon.texture = Business.lucky_loot.item_texture(item_key)
+	_jar_label.text = "🎉 %s" % Business.lucky_loot.prize_label(item_key, qty)
 	_jar_box.visible = true
 	_jar_box.pivot_offset = _jar_box.size / 2.0
 	_jar_box.scale = Vector2(0.4, 0.4)

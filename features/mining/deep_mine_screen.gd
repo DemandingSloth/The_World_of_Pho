@@ -34,17 +34,17 @@ func enter(_params: Dictionary = {}) -> void:
 	## Safety net: recover a mine that got left fully dug out (all-black grid)
 	## without regenerating. Do this before connecting the signal / building the
 	## grid so the fresh state is what gets rendered.
-	if get_node_or_null("/root/DeepMine") != null:
-		DeepMine.regenerate_if_exhausted()
+	if get_node_or_null("/root/World") != null:
+		World.deep_mine.regenerate_if_exhausted()
 	_build_ui()
-	if get_node_or_null("/root/DeepMine") != null:
-		DeepMine.deep_mine_updated.connect(_on_mine_updated)
+	if get_node_or_null("/root/World") != null:
+		World.deep_mine.deep_mine_updated.connect(_on_mine_updated)
 	PlayerData.data_changed.connect(_on_data_changed)
 
 
 func exit() -> void:
-	if get_node_or_null("/root/DeepMine") != null and DeepMine.deep_mine_updated.is_connected(_on_mine_updated):
-		DeepMine.deep_mine_updated.disconnect(_on_mine_updated)
+	if get_node_or_null("/root/World") != null and World.deep_mine.deep_mine_updated.is_connected(_on_mine_updated):
+		World.deep_mine.deep_mine_updated.disconnect(_on_mine_updated)
 	if PlayerData.data_changed.is_connected(_on_data_changed):
 		PlayerData.data_changed.disconnect(_on_data_changed)
 	for child in get_children():
@@ -190,11 +190,11 @@ func _rebuild_all() -> void:
 func _update_collect_all_btn() -> void:
 	if _collect_all_btn == null:
 		return
-	if not DeepMine.has_auto_collect():
+	if not World.deep_mine.has_auto_collect():
 		_collect_all_btn.visible = false
 		return
 	_collect_all_btn.visible = true
-	_collect_all_btn.disabled = not DeepMine.has_any_pending()
+	_collect_all_btn.disabled = not World.deep_mine.has_any_pending()
 
 
 func _rebuild_grid() -> void:
@@ -203,10 +203,10 @@ func _rebuild_grid() -> void:
 	for child in _grid_container.get_children():
 		child.queue_free()
 
-	_grid_container.columns = DeepMine.mine_cols
+	_grid_container.columns = World.deep_mine.mine_cols
 
-	for r in range(DeepMine.mine_rows):
-		for c in range(DeepMine.mine_cols):
+	for r in range(World.deep_mine.mine_rows):
+		for c in range(World.deep_mine.mine_cols):
 			var btn := Button.new()
 			btn.custom_minimum_size = Vector2(CELL_SIZE, CELL_SIZE)
 			btn.focus_mode = Control.FOCUS_NONE
@@ -226,8 +226,8 @@ func _refresh_grid_visuals() -> void:
 	if _grid_container == null:
 		return
 	var idx := 0
-	for r in range(DeepMine.mine_rows):
-		for c in range(DeepMine.mine_cols):
+	for r in range(World.deep_mine.mine_rows):
+		for c in range(World.deep_mine.mine_cols):
 			if idx < _grid_container.get_child_count():
 				var btn := _grid_container.get_child(idx) as Button
 				if btn:
@@ -253,10 +253,10 @@ func _apply_tile_visual(btn: Button, row: int, col: int) -> void:
 	style.set_border_width_all(1)
 
 	## Highest priority: an unearthed gem awaiting pickup — show the gem sprite.
-	var display_gem := DeepMine.get_display_gem(row, col)
+	var display_gem: String = World.deep_mine.get_display_gem(row, col)
 	if display_gem != "":
 		sprite.visible = true
-		sprite.texture = DeepMine.get_gem_texture(display_gem)
+		sprite.texture = World.deep_mine.get_gem_texture(display_gem)
 		style.bg_color = Color(0.16, 0.13, 0.10)
 		style.border_color = Color(0.9, 0.8, 0.3)  ## gold border to signal "collect me"
 		btn.add_theme_stylebox_override("normal", style)
@@ -265,7 +265,7 @@ func _apply_tile_visual(btn: Button, row: int, col: int) -> void:
 		btn.tooltip_text = "Tap to collect %s" % display_gem.replace("_", " ").capitalize()
 		return
 
-	var depth := DeepMine.get_current_depth(row, col)
+	var depth: int = World.deep_mine.get_current_depth(row, col)
 	if depth < 0:
 		## Fully dug out here — hide the sprite, show a dark empty tile.
 		sprite.visible = false
@@ -274,10 +274,10 @@ func _apply_tile_visual(btn: Button, row: int, col: int) -> void:
 		btn.tooltip_text = "Dug out"
 	else:
 		sprite.visible = true
-		sprite.texture = DeepMine.get_tile_texture(depth)
+		sprite.texture = World.deep_mine.get_tile_texture(depth)
 		style.bg_color = Color(0.16, 0.13, 0.10)
 		style.border_color = Color(0.35, 0.28, 0.20)
-		btn.tooltip_text = "Layer %d of %d" % [depth + 1, DeepMine.get_layer_count()]
+		btn.tooltip_text = "Layer %d of %d" % [depth + 1, World.deep_mine.get_layer_count()]
 
 	btn.add_theme_stylebox_override("normal", style)
 	btn.add_theme_stylebox_override("hover", style)
@@ -316,21 +316,21 @@ func _update_info_after_pick() -> void:
 	if _info_label == null:
 		return
 	var tier := TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
-	var depth := DeepMine.get_dig_depth_per_action() + TieredTools.extra_layers(maxi(tier, 0))
+	var depth: int = World.deep_mine.get_dig_depth_per_action() + TieredTools.extra_layers(maxi(tier, 0))
 	_info_label.text = "Grid %d×%d  |  Layers: %d  |  Dig depth: %d/tap" % [
-		DeepMine.mine_rows, DeepMine.mine_cols, DeepMine.get_layer_count(), depth]
+		World.deep_mine.mine_rows, World.deep_mine.mine_cols, World.deep_mine.get_layer_count(), depth]
 
 
 func _update_excavator_btn() -> void:
 	if _excavator_btn == null:
 		return
-	if not DeepMine.has_excavator():
+	if not World.deep_mine.has_excavator():
 		_excavator_btn.visible = false
 		_excavator_btn.button_pressed = false
 		_excavator_mode = false
 		return
 	_excavator_btn.visible = true
-	var rows := DeepMine.get_excavator_rows()
+	var rows: int = World.deep_mine.get_excavator_rows()
 	if _excavator_mode:
 		_excavator_btn.text = "🚜 Excavator ON — tap a row (%d row%s, free)" % [rows, "s" if rows > 1 else ""]
 		_excavator_btn.modulate = Color(1.0, 0.75, 0.3)
@@ -342,18 +342,18 @@ func _update_excavator_btn() -> void:
 func _update_expand_buttons() -> void:
 	if _expand_row_btn == null or _expand_col_btn == null:
 		return
-	if DeepMine.mine_rows >= DeepMineData.MAX_ROWS:
+	if World.deep_mine.mine_rows >= DeepMineData.MAX_ROWS:
 		_expand_row_btn.text = "Rows Maxed"
 		_expand_row_btn.disabled = true
 	else:
-		_expand_row_btn.text = "+Row (%sc)" % PlayerData.format_number(DeepMine.get_row_cost())
-		_expand_row_btn.disabled = not DeepMine.can_buy_row()
-	if DeepMine.mine_cols >= DeepMineData.MAX_COLS:
+		_expand_row_btn.text = "+Row (%sc)" % PlayerData.format_number(World.deep_mine.get_row_cost())
+		_expand_row_btn.disabled = not World.deep_mine.can_buy_row()
+	if World.deep_mine.mine_cols >= DeepMineData.MAX_COLS:
 		_expand_col_btn.text = "Cols Maxed"
 		_expand_col_btn.disabled = true
 	else:
-		_expand_col_btn.text = "+Column (%sc)" % PlayerData.format_number(DeepMine.get_col_cost())
-		_expand_col_btn.disabled = not DeepMine.can_buy_col()
+		_expand_col_btn.text = "+Column (%sc)" % PlayerData.format_number(World.deep_mine.get_col_cost())
+		_expand_col_btn.disabled = not World.deep_mine.can_buy_col()
 
 
 ## ── Interaction ────────────────────────────────────────────────
@@ -365,18 +365,18 @@ func _on_tile_pressed(row: int, col: int) -> void:
 
 	## A pickup tap collects an unearthed gem and consumes no shovel — only a
 	## fresh dig needs a shovel, so check shovels only when nothing is pending.
-	if not DeepMine.has_pending_gem(row, col) and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
+	if not World.deep_mine.has_pending_gem(row, col) and TieredTools.total_count(PlayerData.ToolType.SHOVEL) <= 0:
 		_status_label.text = "No shovels! Buy some at the Marketplace."
 		return
 
-	var result := DeepMine.dig_tile(row, col)
+	var result: Dictionary = World.deep_mine.dig_tile(row, col)
 	_update_shovel_label()
 	var action := str(result.get("action", "none"))
 	match action:
 		"pickup":
 			_status_label.text = "Collected %s" % _gems_text(result.get("gems", {}))
 		"dig":
-			if DeepMine.has_pending_gem(row, col):
+			if World.deep_mine.has_pending_gem(row, col):
 				_status_label.text = "Unearthed %s — tap to collect!" % _gems_text(result.get("gems", {}))
 			else:
 				_status_label.text = _describe_result(result)
@@ -385,7 +385,7 @@ func _on_tile_pressed(row: int, col: int) -> void:
 
 
 func _do_excavate(start_row: int) -> void:
-	var result := DeepMine.excavate_row(start_row)
+	var result: Dictionary = World.deep_mine.excavate_row(start_row)
 	if int(result.get("dug", 0)) <= 0:
 		_status_label.text = "That row is already dug out."
 		return
@@ -396,7 +396,7 @@ func _do_excavate(start_row: int) -> void:
 
 
 func _on_collect_all_pressed() -> void:
-	var collected := DeepMine.collect_all()
+	var collected: Dictionary = World.deep_mine.collect_all()
 	if collected.is_empty():
 		_status_label.text = "No treasures to collect."
 		return
@@ -440,14 +440,14 @@ func _on_excavator_toggled(pressed: bool) -> void:
 
 
 func _on_buy_row() -> void:
-	if DeepMine.buy_row():
+	if World.deep_mine.buy_row():
 		_rebuild_all()
 	else:
 		_status_label.text = "Can't buy row — not enough coins or maxed out."
 
 
 func _on_buy_col() -> void:
-	if DeepMine.buy_col():
+	if World.deep_mine.buy_col():
 		_rebuild_all()
 	else:
 		_status_label.text = "Can't buy column — not enough coins or maxed out."
@@ -461,8 +461,8 @@ func _on_back_pressed() -> void:
 
 func _on_mine_updated() -> void:
 	## Grid dimensions may have changed (row/col buy); rebuild if needed.
-	var expected := DeepMine.mine_rows * DeepMine.mine_cols
-	if _grid_container == null or _grid_container.get_child_count() != expected or _grid_container.columns != DeepMine.mine_cols:
+	var expected: int = World.deep_mine.mine_rows * World.deep_mine.mine_cols
+	if _grid_container == null or _grid_container.get_child_count() != expected or _grid_container.columns != World.deep_mine.mine_cols:
 		_rebuild_grid()
 	else:
 		_refresh_grid_visuals()

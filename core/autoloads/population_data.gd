@@ -91,13 +91,13 @@ func display_text() -> String:
 ## ── Houses (Carl's Construction) ─────────────────────────────────
 
 func carl_level() -> int:
-	return BusinessDistrict.get_level(CARL_ID)
+	return Business.district.get_level(CARL_ID)
 
 func house_unlocked(tier: int) -> bool:
 	return tier >= 0 and tier < HOUSE_NAMES.size() and carl_level() >= HOUSE_UNLOCK[tier]
 
 func can_build_now() -> bool:
-	return carl_level() >= 1 and BusinessDistrict.is_bonus_active(CARL_ID)
+	return carl_level() >= 1 and Business.district.is_bonus_active(CARL_ID)
 
 ## How many of `tier` you can afford with your materials right now.
 func max_affordable(tier: int) -> int:
@@ -115,7 +115,7 @@ func build_house(tier: int, qty: int = 1) -> Dictionary:
 		return {"ok": false, "message": "Pick a house."}
 	if not house_unlocked(tier):
 		return {"ok": false, "message": "%s unlocks at Carl's Construction Level %d." % [HOUSE_NAMES[tier], HOUSE_UNLOCK[tier]]}
-	if not BusinessDistrict.is_bonus_active(CARL_ID):
+	if not Business.district.is_bonus_active(CARL_ID):
 		return {"ok": false, "message": "Put Carl's Construction in a district slot (or max it) to build."}
 	var need := HOUSE_COST[tier] * qty
 	for m in HOUSE_MATERIALS:
@@ -188,21 +188,21 @@ func add_houses(tier: int, qty: int) -> bool:
 ## ── Farmers (Farmer's Stand) ─────────────────────────────────────
 
 func farm_level() -> int:
-	return BusinessDistrict.get_level(FARM_ID)
+	return Business.district.get_level(FARM_ID)
 
 func farmer_slots() -> int:
-	return clampi(farm_level(), 0, BusinessDistrict.MAX_LEVEL)
+	return clampi(farm_level(), 0, Business.district.MAX_LEVEL)
 
 ## Hiring, changing crops and production all need the shop slotted (or maxed).
 func farm_active() -> bool:
-	return farm_level() >= 1 and BusinessDistrict.is_bonus_active(FARM_ID)
+	return farm_level() >= 1 and Business.district.is_bonus_active(FARM_ID)
 
 ## Crops per grow time for each farmer: 1 at L1 up to 50 at L15.
 func farmer_rate() -> float:
 	var lvl := farm_level()
 	if lvl <= 0:
 		return 0.0
-	return FARMER_MIN_RATE + float(lvl - 1) * (FARMER_MAX_RATE - FARMER_MIN_RATE) / float(BusinessDistrict.MAX_LEVEL - 1)
+	return FARMER_MIN_RATE + float(lvl - 1) * (FARMER_MAX_RATE - FARMER_MIN_RATE) / float(Business.district.MAX_LEVEL - 1)
 
 func crop_plant_type(crop_id: String) -> int:
 	return int(PlayerData.get_crop_def(crop_id).get("plant_type", -1))
@@ -212,7 +212,7 @@ func grow_time(crop_id: String) -> float:
 	var pt := crop_plant_type(crop_id)
 	if pt < 0:
 		return 0.0
-	return Garden.get_effective_harvest_time(pt)
+	return World.garden.get_effective_harvest_time(pt)
 
 ## Crops a farmer of `crop_id` makes per hour right now.
 func crops_per_hour(crop_id: String) -> float:
@@ -223,7 +223,7 @@ func crops_per_hour(crop_id: String) -> float:
 func hireable_crops() -> Array[String]:
 	var out: Array[String] = []
 	for c in PlayerData.CROP_DEFS:
-		if Garden.is_plant_unlocked(int(c["plant_type"])):
+		if World.garden.is_plant_unlocked(int(c["plant_type"])):
 			out.append(str(c["id"]))
 	return out
 
@@ -277,7 +277,7 @@ func dismiss_farmer(index: int) -> void:
 ## 24h). Time while the Farmer's Stand isn't active is skipped, not banked.
 func accrue_farmers() -> void:
 	var now := TrustedClock.now()
-	if farmers.is_empty() or not farm_active() or farm_last_ts <= 0.0 or farm_last_ts > now:
+	if farmers.is_empty() or farm_last_ts <= 0.0 or farm_last_ts > now or not farm_active():
 		farm_last_ts = now
 		return
 	var elapsed := minf(now - farm_last_ts, FARMER_OFFLINE_CAP)

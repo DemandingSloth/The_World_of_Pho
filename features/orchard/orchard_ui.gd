@@ -67,8 +67,8 @@ func _ready() -> void:
 	_press_timer.timeout.connect(_on_long_press_timeout)
 	add_child(_press_timer)
 	
-	if get_node_or_null("/root/Orchard") != null:
-		Orchard.orchard_updated.connect(_rebuild_all)
+	if get_node_or_null("/root/World") != null:
+		World.orchard.orchard_updated.connect(_rebuild_all)
 
 
 func _build_ui() -> void:
@@ -114,8 +114,8 @@ func _build_ui() -> void:
 	_sapling_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sapling_scroll.add_child(_sapling_bar)
 
-	if get_node_or_null("/root/Orchard") != null:
-		_auto_next_sapling_enabled = Orchard.auto_select_next_sapling
+	if get_node_or_null("/root/World") != null:
+		_auto_next_sapling_enabled = World.orchard.auto_select_next_sapling
 	_auto_next_sapling_cb = CheckBox.new()
 	_auto_next_sapling_cb.name = "AutoNextSaplingCheckBox"
 	_auto_next_sapling_cb.text = "Auto-select next sapling when out"
@@ -242,7 +242,7 @@ func _build_ui() -> void:
 	_auto_plant_btn.pressed.connect(_on_auto_plant_pressed)
 	_auto_plant_row.add_child(_auto_plant_btn)
 	_selected_sapling = PlayerData.orchard_selected_sapling
-	if _selected_sapling >= 0 and get_node_or_null("/root/Orchard") != null and Orchard.get_sapling_count(_selected_sapling) <= 0:
+	if _selected_sapling >= 0 and get_node_or_null("/root/World") != null and World.orchard.get_sapling_count(_selected_sapling) <= 0:
 		_selected_sapling = -1
 		PlayerData.orchard_selected_sapling = -1
 	_refresh_auto_plant_btn()
@@ -311,8 +311,8 @@ func _rebuild_all() -> void:
 		return
 	_rebuild_fert_dd()
 	_rebuild_sapling_bar()
-	var expected_children := Orchard.orchard_rows * Orchard.orchard_cols
-	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != Orchard.orchard_cols:
+	var expected_children: int = World.orchard.orchard_rows * World.orchard.orchard_cols
+	if _grid_container == null or _grid_container.get_child_count() != expected_children or _grid_container.columns != World.orchard.orchard_cols:
 		_rebuild_grid()
 	else:
 		_refresh_grid_visuals()
@@ -359,25 +359,25 @@ func _on_fert_selected(idx: int) -> void:
 
 func _on_auto_next_sapling_toggled(toggled_on: bool) -> void:
 	_auto_next_sapling_enabled = toggled_on
-	if get_node_or_null("/root/Orchard") != null:
-		Orchard.set_auto_select_next_sapling(toggled_on)
+	if get_node_or_null("/root/World") != null:
+		World.orchard.set_auto_select_next_sapling(toggled_on)
 
 
 func _advance_to_next_sapling_if_needed() -> void:
 	if _selected_sapling < 0:
 		return
-	if Orchard.get_sapling_count(_selected_sapling) > 0:
+	if World.orchard.get_sapling_count(_selected_sapling) > 0:
 		return
 
 	if _auto_next_sapling_enabled:
-		var total_types: int = Orchard.TREE_DEFS.size()
+		var total_types: int = World.orchard.TREE_DEFS.size()
 		var found_next := false
 		for offset in range(1, total_types):
 			var next_type: int = (_selected_sapling + offset) % total_types
-			if Orchard.get_sapling_count(next_type) > 0:
+			if World.orchard.get_sapling_count(next_type) > 0:
 				_selected_sapling = next_type
 				found_next = true
-				var next_def := Orchard.get_tree_def(_selected_sapling)
+				var next_def: Dictionary = World.orchard.get_tree_def(_selected_sapling)
 				_status_label.text = "Planted! Out of previous saplings — switched to %s." % next_def.get("fruit_name", "")
 				break
 		if not found_next:
@@ -399,13 +399,13 @@ func _rebuild_sapling_bar() -> void:
 	## seed bar, which skips seeds with count 0). If none are owned the bar is
 	## empty.
 	var owned_types: Array[int] = []
-	for i in range(Orchard.TREE_DEFS.size()):
-		if Orchard.get_sapling_count(i) > 0:
+	for i in range(World.orchard.TREE_DEFS.size()):
+		if World.orchard.get_sapling_count(i) > 0:
 			owned_types.append(i)
 
 	## Clear a selection whose sapling is no longer owned (and thus no longer
 	## shown), so the player isn't left with an invisible/stale selection.
-	if _selected_sapling >= 0 and Orchard.get_sapling_count(_selected_sapling) <= 0:
+	if _selected_sapling >= 0 and World.orchard.get_sapling_count(_selected_sapling) <= 0:
 		_selected_sapling = -1
 
 	## Update existing buttons in-place to avoid layout flickering/jumping, but
@@ -422,8 +422,8 @@ func _rebuild_sapling_bar() -> void:
 		if matches:
 			for idx in range(owned_types.size()):
 				var tt: int = owned_types[idx]
-				var count: int = Orchard.get_sapling_count(tt)
-				var def: Dictionary = Orchard.TREE_DEFS[tt]
+				var count: int = World.orchard.get_sapling_count(tt)
+				var def: Dictionary = World.orchard.TREE_DEFS[tt]
 				var item: VBoxContainer = _sapling_bar.get_child(idx) as VBoxContainer
 				if item != null and item.get_child_count() >= 2:
 					var btn: Button = item.get_child(0) as Button
@@ -438,8 +438,8 @@ func _rebuild_sapling_bar() -> void:
 		child.queue_free()
 
 	for i in owned_types:
-		var count: int = Orchard.get_sapling_count(i)
-		var def: Dictionary = Orchard.TREE_DEFS[i]
+		var count: int = World.orchard.get_sapling_count(i)
+		var def: Dictionary = World.orchard.TREE_DEFS[i]
 		var item := VBoxContainer.new()
 		item.add_theme_constant_override("separation", 1)
 		## Remember which tree type this item represents so the in-place update
@@ -456,10 +456,10 @@ func _rebuild_sapling_bar() -> void:
 		## Fruit trees show their fruit icon; the Christmas Conifer produces
 		## presents, so its sapling slot shows THIS SAVE's present sprite.
 		var fruit_atlas: Texture2D = null
-		if bool(Orchard.TREE_DEFS[i].get("is_conifer", false)):
+		if bool(World.orchard.TREE_DEFS[i].get("is_conifer", false)):
 			fruit_atlas = PlayerData.get_present_texture(PlayerData.ensure_present_variant())
 		else:
-			fruit_atlas = Orchard.get_fruit_texture(i)
+			fruit_atlas = World.orchard.get_fruit_texture(i)
 		if fruit_atlas:
 			var sprite := TextureRect.new()
 			sprite.texture = fruit_atlas
@@ -490,7 +490,7 @@ func _on_sapling_selected(tree_type: int) -> void:
 		_shovel_mode = false
 		if _shovel_btn:
 			_shovel_btn.button_pressed = false
-		var def := Orchard.get_tree_def(tree_type)
+		var def: Dictionary = World.orchard.get_tree_def(tree_type)
 		_status_label.text = "%s selected. Tap a plot to plant." % def.get("fruit_name", "")
 	_rebuild_sapling_bar()
 	_update_tool_status()
@@ -553,10 +553,10 @@ func _rebuild_grid() -> void:
 	for child in _grid_container.get_children():
 		child.queue_free()
 
-	_grid_container.columns = Orchard.orchard_cols
+	_grid_container.columns = World.orchard.orchard_cols
 
-	for r in range(Orchard.orchard_rows):
-		for c in range(Orchard.orchard_cols):
+	for r in range(World.orchard.orchard_rows):
+		for c in range(World.orchard.orchard_cols):
 			var btn := Button.new()
 			btn.custom_minimum_size = Vector2(CELL_SIZE, CELL_SIZE)
 			btn.focus_mode = Control.FOCUS_NONE
@@ -574,13 +574,13 @@ func _rebuild_grid() -> void:
 
 
 func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
-	var cell = Orchard.grid[row][col]
+	var cell = World.orchard.grid[row][col]
 	var farmland_tex: Texture2D = await LazyLoader.fetch("res://Assets/Plants/farmland.png") as Texture2D
 
 	btn.text = ""
 
 	## Fertilized spaces show darker soil (3 shades: Basic / Premium / Ultra).
-	var tint_kind := Orchard.get_tint_kind(row, col)
+	var tint_kind: int = World.orchard.get_tint_kind(row, col)
 	var soil_tint := FertilizerData.soil_tint(tint_kind) if tint_kind >= 0 else Color(1, 1, 1)
 
 	if cell == null:
@@ -606,7 +606,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		for child in btn.get_children():
 			child.queue_free()
 		var empty_tip := "Empty Orchard Plot — Tap with a sapling selected to plant."
-		var soil := Orchard.get_soil(row, col)
+		var soil: Dictionary = World.orchard.get_soil(row, col)
 		if not soil.is_empty():
 			empty_tip += "\n🧪 %s — the tree planted here keeps it for life." % \
 				FertilizerData.display_name(int(soil.get("k", 0)), int(soil.get("t", 1)))
@@ -640,7 +640,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 
 		var stump_sprite: TextureRect = btn.get_node_or_null("StumpSprite") as TextureRect
 		if stump_sprite == null:
-			var stump_tex := Orchard.get_stump_texture()
+			var stump_tex: Texture2D = World.orchard.get_stump_texture()
 			if stump_tex:
 				stump_sprite = TextureRect.new()
 				stump_sprite.name = "StumpSprite"
@@ -679,12 +679,12 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 	if old_timer: old_timer.queue_free()
 
 	var tree_type: int = cell.get("tree_type", 0)
-	var stage := Orchard.get_growth_stage(row, col)
-	var def := Orchard.get_tree_def(tree_type)
-	var available_fruit := Orchard.get_available_fruit(row, col)
-	var harvestable := available_fruit > 0
-	var age_days := Orchard.get_tree_age_days(row, col)
-	var rate := Orchard.get_stage_daily_rate(stage)
+	var stage: int = World.orchard.get_growth_stage(row, col)
+	var def: Dictionary = World.orchard.get_tree_def(tree_type)
+	var available_fruit: int = World.orchard.get_available_fruit(row, col)
+	var harvestable: bool = available_fruit > 0
+	var age_days: float = World.orchard.get_tree_age_days(row, col)
+	var rate: int = World.orchard.get_stage_daily_rate(stage)
 
 	if farmland_tex:
 		var style := StyleBoxTexture.new()
@@ -705,7 +705,7 @@ func _apply_cell_visual(btn: Button, row: int, col: int) -> void:
 		btn.add_theme_stylebox_override("hover", style)
 		btn.add_theme_stylebox_override("pressed", style)
 
-	var tree_tex := Orchard.get_tree_texture(tree_type, stage)
+	var tree_tex: AtlasTexture = World.orchard.get_tree_texture(tree_type, stage)
 	var tree_sprite: TextureRect = btn.get_node_or_null("TreeSprite") as TextureRect
 	if tree_sprite == null:
 		tree_sprite = TextureRect.new()
@@ -825,7 +825,7 @@ func _on_long_press_timeout() -> void:
 	if _pressing_btn == null or not is_instance_valid(_pressing_btn) or _press_row < 0 or _press_col < 0:
 		return
 	## Guard against the cell being cleared/rebuilt out from under the press.
-	if _press_row >= Orchard.orchard_rows or _press_col >= Orchard.orchard_cols:
+	if _press_row >= World.orchard.orchard_rows or _press_col >= World.orchard.orchard_cols:
 		return
 	## Mark so the release doesn't also trigger a plant/harvest action.
 	_long_press_fired = true
@@ -862,11 +862,11 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		_long_press_fired = false
 		return
 
-	var cell = Orchard.grid[row][col]
+	var cell = World.orchard.grid[row][col]
 
 	## Case 0: Fertilizer mode — treat an empty space.
 	if _fert_selected != "":
-		var res: Dictionary = Orchard.apply_fertilizer(row, col, _fert_selected)
+		var res: Dictionary = World.orchard.apply_fertilizer(row, col, _fert_selected)
 		if res.get("ok", false):
 			_status_label.text = "🧪 Space fertilized with %s. Plant a sapling here to keep it for the tree's whole life." % \
 				FertilizerData.display_name_for_id(_fert_selected)
@@ -883,9 +883,9 @@ func _on_cell_pressed(row: int, col: int) -> void:
 	## Silver / Gold shovels make the stump clear 25% / 50% / 75% faster.
 	if _shovel_mode:
 		if cell != null and not cell.get("is_stump", false):
-			var def := Orchard.get_tree_def(cell.get("tree_type", 0))
+			var def: Dictionary = World.orchard.get_tree_def(cell.get("tree_type", 0))
 			var tier := TieredTools.pick_tier(PlayerData.ToolType.SHOVEL)
-			if Orchard.is_tree_time_locked(row, col):
+			if World.orchard.is_tree_time_locked(row, col):
 				_status_label.text = "This tree was harvested ahead of time (device clock changed). It can't be removed until real time catches up."
 			elif tier < 0:
 				_status_label.text = "No shovels! Buy some at the Marketplace."
@@ -894,7 +894,7 @@ func _on_cell_pressed(row: int, col: int) -> void:
 					_shovel_btn.button_pressed = false
 				_update_tool_status()
 			elif TieredTools.consume(PlayerData.ToolType.SHOVEL, tier) \
-					and Orchard.remove_tree(row, col, TieredTools.stump_decay_mult(tier)):
+					and World.orchard.remove_tree(row, col, TieredTools.stump_decay_mult(tier)):
 				_status_label.text = "Removed %s with a %s. Left a decaying stump." % [
 					def.get("name", "tree"), TieredTools.display_name(PlayerData.ToolType.SHOVEL, tier)]
 				_update_tool_status()
@@ -905,11 +905,11 @@ func _on_cell_pressed(row: int, col: int) -> void:
 	## Case 2: Empty cell -> Plant selected sapling
 	if cell == null:
 		if _selected_sapling >= 0:
-			if Orchard.get_sapling_count(_selected_sapling) > 0:
-				if Orchard.plant_sapling(row, col, _selected_sapling):
-					var def := Orchard.get_tree_def(_selected_sapling)
+			if World.orchard.get_sapling_count(_selected_sapling) > 0:
+				if World.orchard.plant_sapling(row, col, _selected_sapling):
+					var def: Dictionary = World.orchard.get_tree_def(_selected_sapling)
 					_status_label.text = "Planted %s Sapling!" % def.get("fruit_name", "")
-					if Orchard.get_sapling_count(_selected_sapling) <= 0:
+					if World.orchard.get_sapling_count(_selected_sapling) <= 0:
 						_advance_to_next_sapling_if_needed()
 					else:
 						_rebuild_sapling_bar()
@@ -926,17 +926,17 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		return
 
 	## Case 4: Planted Tree -> Harvest
-	var available := Orchard.get_available_fruit(row, col)
+	var available: int = World.orchard.get_available_fruit(row, col)
 	if available > 0:
-		var res := Orchard.harvest_tree(row, col)
+		var res: Dictionary = World.orchard.harvest_tree(row, col)
 		if res["count"] > 0:
 			_status_label.text = "Harvested %d %s!" % [res["count"], res["name"]]
 			if bool(res.get("doubled", false)):
 				_status_label.text += " 🧪 Fertilizer doubled it!"
 			coins_changed.emit()
 	else:
-		var stage := Orchard.get_growth_stage(row, col)
-		var def := Orchard.get_tree_def(cell.get("tree_type", 0))
+		var stage: int = World.orchard.get_growth_stage(row, col)
+		var def: Dictionary = World.orchard.get_tree_def(cell.get("tree_type", 0))
 		if stage <= 0:
 			_status_label.text = "%s is in sprout stage (produces no fruit yet)." % def.get("name", "Tree")
 		else:
@@ -963,8 +963,8 @@ func _on_harvest_all_pressed() -> void:
 	var grand_totals: Dictionary = {}  ## fruit_id -> count
 	var grand_count := 0
 
-	for r in range(Orchard.orchard_rows):
-		var res := Orchard.harvest_row(r)
+	for r in range(World.orchard.orchard_rows):
+		var res: Dictionary = World.orchard.harvest_row(r)
 		if int(res["total_count"]) > 0:
 			for fid in res["totals"]:
 				grand_totals[fid] = grand_totals.get(fid, 0) + int(res["totals"][fid])
@@ -972,7 +972,7 @@ func _on_harvest_all_pressed() -> void:
 			## Update just this row's cells immediately for a "working" feel,
 			## then let the frame render before moving to the next row.
 			_refresh_row_visuals(r)
-			_status_label.text = "Harvesting… row %d/%d" % [r + 1, Orchard.orchard_rows]
+			_status_label.text = "Harvesting… row %d/%d" % [r + 1, World.orchard.orchard_rows]
 			await get_tree().process_frame
 
 	if grand_count > 0:
@@ -996,7 +996,7 @@ func _on_harvest_all_pressed() -> void:
 func _refresh_row_visuals(row: int) -> void:
 	if _grid_container == null:
 		return
-	var cols := Orchard.orchard_cols
+	var cols: int = World.orchard.orchard_cols
 	for c in range(cols):
 		var idx := row * cols + c
 		if idx < _grid_container.get_child_count():
@@ -1006,7 +1006,7 @@ func _refresh_row_visuals(row: int) -> void:
 
 
 func _on_refresh_tick() -> void:
-	Orchard.clean_expired_stumps()
+	World.orchard.clean_expired_stumps()
 	_refresh_grid_visuals()
 
 
@@ -1014,8 +1014,8 @@ func _refresh_grid_visuals() -> void:
 	if _grid_container == null:
 		return
 	var idx := 0
-	for r in range(Orchard.orchard_rows):
-		for c in range(Orchard.orchard_cols):
+	for r in range(World.orchard.orchard_rows):
+		for c in range(World.orchard.orchard_cols):
 			if idx < _grid_container.get_child_count():
 				var btn: Button = _grid_container.get_child(idx) as Button
 				_apply_cell_visual(btn, r, c)
@@ -1025,16 +1025,16 @@ func _refresh_grid_visuals() -> void:
 func _update_expand_buttons() -> void:
 	if _expand_row_btn == null or _expand_col_btn == null:
 		return
-	_expand_row_btn.disabled = not Orchard.can_buy_row()
-	_expand_col_btn.disabled = not Orchard.can_buy_col()
-	if Orchard.orchard_rows >= OrchardData.MAX_ROWS:
+	_expand_row_btn.disabled = not World.orchard.can_buy_row()
+	_expand_col_btn.disabled = not World.orchard.can_buy_col()
+	if World.orchard.orchard_rows >= OrchardData.MAX_ROWS:
 		_expand_row_btn.text = "Rows Maxed"
 	else:
-		_expand_row_btn.text = "+Row (%sc)" % PlayerData.format_number(Orchard.get_row_cost())
-	if Orchard.orchard_cols >= OrchardData.MAX_COLS:
+		_expand_row_btn.text = "+Row (%sc)" % PlayerData.format_number(World.orchard.get_row_cost())
+	if World.orchard.orchard_cols >= OrchardData.MAX_COLS:
 		_expand_col_btn.text = "Cols Maxed"
 	else:
-		_expand_col_btn.text = "+Column (%sc)" % PlayerData.format_number(Orchard.get_col_cost())
+		_expand_col_btn.text = "+Column (%sc)" % PlayerData.format_number(World.orchard.get_col_cost())
 
 
 ## ── Auto-Plant (Prestige) ──────────────────────────────────────
@@ -1057,8 +1057,8 @@ func _refresh_auto_plant_btn() -> void:
 		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) — pick a sapling" % rows
 		_auto_plant_btn.disabled = true
 	else:
-		var def := Orchard.get_tree_def(_selected_sapling)
-		var sapling_count := Orchard.get_sapling_count(_selected_sapling)
+		var def: Dictionary = World.orchard.get_tree_def(_selected_sapling)
+		var sapling_count: int = World.orchard.get_sapling_count(_selected_sapling)
 		_auto_plant_btn.text = "🤖 Auto-Plant %d row(s) of %s (%d saplings)" % [
 			rows, def.get("fruit_name", "?"), sapling_count]
 		_auto_plant_btn.disabled = sapling_count <= 0
@@ -1098,13 +1098,13 @@ func _on_auto_plant_pressed() -> void:
 	var rows_done := 0
 	var fert_used := 0
 
-	for r in range(Orchard.orchard_rows):
+	for r in range(World.orchard.orchard_rows):
 		if rows_done >= rows_to_fill:
 			break
 		## Check if this row has any empty cells we can plant into
 		var row_had_empty := false
-		for c in range(Orchard.orchard_cols):
-			if Orchard.grid[r][c] == null:
+		for c in range(World.orchard.orchard_cols):
+			if World.orchard.grid[r][c] == null:
 				row_had_empty = true
 				break
 		if not row_had_empty:
@@ -1112,18 +1112,18 @@ func _on_auto_plant_pressed() -> void:
 
 		rows_done += 1
 		var planted_this_row := false
-		for c in range(Orchard.orchard_cols):
-			if Orchard.get_sapling_count(_selected_sapling) <= 0:
+		for c in range(World.orchard.orchard_cols):
+			if World.orchard.get_sapling_count(_selected_sapling) <= 0:
 				break
-			if Orchard.grid[r][c] == null:
+			if World.orchard.grid[r][c] == null:
 				## Fertilizer selected: 1 bag per space (skipped if the space is
 				## already fertilized). Stops when bags run out.
 				if _fert_selected != "" and PlayerData.get_fertilizer_count(_fert_selected) > 0 \
-						and Orchard.get_soil(r, c).is_empty():
-					if bool(Orchard.apply_fertilizer(r, c, _fert_selected, true).get("ok", false)):
+						and World.orchard.get_soil(r, c).is_empty():
+					if bool(World.orchard.apply_fertilizer(r, c, _fert_selected, true).get("ok", false)):
 						fert_used += 1
 				## defer=true: no per-cell save/emit; flushed once at the end.
-				if Orchard.plant_sapling(r, c, _selected_sapling, true):
+				if World.orchard.plant_sapling(r, c, _selected_sapling, true):
 					planted += 1
 					planted_this_row = true
 		## Show this row filling in immediately, then yield a frame.
@@ -1133,17 +1133,17 @@ func _on_auto_plant_pressed() -> void:
 			await get_tree().process_frame
 
 	## Persist + signal + full-orchard achievement scan once for the batch.
-	Orchard.plant_sapling_flush()
+	World.orchard.plant_sapling_flush()
 	if fert_used > 0:
 		PlayerData.save_data()   ## bag removals were deferred during the sweep
 		PlayerData.data_changed.emit()
 
 	if planted > 0:
-		var def := Orchard.get_tree_def(_selected_sapling)
+		var def: Dictionary = World.orchard.get_tree_def(_selected_sapling)
 		_status_label.text = "Auto-planted %d %s Saplings!" % [planted, def.get("fruit_name", "saplings")]
 		if fert_used > 0:
 			_status_label.text += " 🧪 Used %d fertilizer bag%s." % [fert_used, "" if fert_used == 1 else "s"]
-		if Orchard.get_sapling_count(_selected_sapling) <= 0:
+		if World.orchard.get_sapling_count(_selected_sapling) <= 0:
 			_advance_to_next_sapling_if_needed()
 		else:
 			_refresh_auto_plant_btn()
@@ -1159,12 +1159,12 @@ func _on_auto_plant_pressed() -> void:
 
 
 func _on_buy_row() -> void:
-	if Orchard.buy_row():
+	if World.orchard.buy_row():
 		_update_expand_buttons()
 		coins_changed.emit()
 
 
 func _on_buy_col() -> void:
-	if Orchard.buy_col():
+	if World.orchard.buy_col():
 		_update_expand_buttons()
 		coins_changed.emit()

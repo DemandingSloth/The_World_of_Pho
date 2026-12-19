@@ -64,10 +64,15 @@ func enter(params: Dictionary = {}) -> void:
 	if not PlayerData.data_changed.is_connected(_refresh_display):
 		PlayerData.data_changed.connect(_refresh_display)
 
-	# Pre-fetch guild membership on launch so tapping Guilds goes straight to guild_detail
-	var gm := get_node_or_null("/root/GuildManager")
-	if gm != null and not gm.is_in_guild():
-		gm.refresh_all()
+	# Pre-fetch guild membership after initial render so tapping Guilds goes straight to guild_detail
+	if get_node_or_null("/root/Guilds") != null and PlayerData.guild_id != "":
+		LazyLoader.schedule_deferred("GuildRefresh", func() -> void:
+			if get_node_or_null("/root/Guilds") == null:
+				return
+			var gm: Node = Guilds.manager
+			if is_instance_valid(gm) and not gm.is_in_guild():
+				gm.refresh_all()
+		)
 
 	# Workshop entry — built dynamically to avoid editing the home scene.
 	_build_workshop_button()
@@ -108,8 +113,9 @@ func exit() -> void:
 	# Disconnect all autoload signals (Req 1.6, 10.2)
 	if PlayerData.data_changed.is_connected(_refresh_display):
 		PlayerData.data_changed.disconnect(_refresh_display)
-	if get_node_or_null("/root/Trades") != null and Trades.trades_changed.is_connected(_update_trades_button):
-		Trades.trades_changed.disconnect(_update_trades_button)
+	if get_node_or_null("/root/Social") != null and Social.is_trades_loaded() \
+			and Social.trades.trades_changed.is_connected(_update_trades_button):
+		Social.trades.trades_changed.disconnect(_update_trades_button)
 	if get_node_or_null("/root/MarketplaceAccount") != null \
 			and MarketplaceAccount.name_needs_change.is_connected(_on_name_needs_change):
 		MarketplaceAccount.name_needs_change.disconnect(_on_name_needs_change)
@@ -181,22 +187,33 @@ func _on_active_bonuses_pressed() -> void:
 ## an open trade (started by you OR by another player); highlights when the
 ## other player has accepted and it's your turn.
 func _build_trades_button() -> void:
-	if get_node_or_null("/root/Trades") == null:
+	if get_node_or_null("/root/Social") == null:
 		return
 	var btn := vbox.get_node_or_null("TradesBtn") as Button
 	if btn == null:
 		btn = Button.new()
 		btn.name = "TradesBtn"
+		btn.visible = false
 		if town_btn:
 			btn.size_flags_horizontal = town_btn.size_flags_horizontal
 			btn.custom_minimum_size = town_btn.custom_minimum_size
 		btn.pressed.connect(func(): _get_navigator().navigate_to("trades"))
 		vbox.add_child(btn)
 		vbox.move_child(btn, 0)
-	if not Trades.trades_changed.is_connected(_update_trades_button):
-		Trades.trades_changed.connect(_update_trades_button)
-	_update_trades_button()
-	Trades.refresh()
+	if Social.is_trades_loaded():
+		if not Social.trades.trades_changed.is_connected(_update_trades_button):
+			Social.trades.trades_changed.connect(_update_trades_button)
+		_update_trades_button()
+		Social.trades.refresh()
+	else:
+		LazyLoader.schedule_deferred("HomeTradesInit", func() -> void:
+			if not is_instance_valid(self) or get_node_or_null("/root/Social") == null:
+				return
+			if not Social.trades.trades_changed.is_connected(_update_trades_button):
+				Social.trades.trades_changed.connect(_update_trades_button)
+			_update_trades_button()
+			Social.trades.refresh()
+		)
 
 
 func _update_trades_button() -> void:
@@ -205,9 +222,9 @@ func _update_trades_button() -> void:
 	var btn := vbox.get_node_or_null("TradesBtn") as Button
 	if btn == null:
 		return
-	var n := Trades.open_count()
+	var n: int = Social.trades.open_count()
 	btn.visible = n > 0
-	var waiting := Trades.waiting_on_me_count()
+	var waiting: int = Social.trades.waiting_on_me_count()
 	btn.text = "🤝 Trades (%d open)%s" % [n, "  •  %d waiting for you!" % waiting if waiting > 0 else ""]
 	btn.add_theme_color_override("font_color", Color(0.5, 1.0, 0.5) if waiting > 0 else Color(1.0, 0.9, 0.5))
 
@@ -232,7 +249,7 @@ func _build_guilds_button() -> void:
 
 
 func _on_guilds_pressed() -> void:
-	if get_node_or_null("/root/GuildManager") != null and GuildManager.is_in_guild():
+	if get_node_or_null("/root/Guilds") != null and Guilds.manager.is_in_guild():
 		_get_navigator().navigate_to("guild_detail")
 	else:
 		_get_navigator().navigate_to("guilds")
@@ -284,11 +301,8 @@ func _refresh_display() -> void:
 	if get_node_or_null("/root/Population") != null:
 		coin_label.text += "     👥 Population: %s" % Population.display_text()
 
-	var consumable_tools := PlayerData.get_tool_count(PlayerData.ToolType.MAGNIFYING_GLASS) + PlayerData.get_tool_count(PlayerData.ToolType.SHOVEL)
-	inventory_label.text = "   Inventory:\n     Pho tiles: %d\n     Seeds/Saplings: %d\n     Tools: %d" % [
-		PlayerData.get_inventory_size(), Garden.get_total_seeds_and_saplings(), consumable_tools]
-	inventory_label.add_theme_color_override("font_color", Color(0.0, 0.0, 0.5))
-	inventory_label.visible = false
+	if inventory_label:
+		inventory_label.visible = false
 
 	if PlayerData.level < 4:
 		play_game_btn.text = "🔒 Play Game of Pho — Lv.4"
@@ -862,8 +876,8 @@ static func show_restore_account_popup(host: Node, on_restored: Callable = Calla
 				return
 			SaveBackup.reload_all_autoloads()
 			PlayerData.data_changed.emit()
-			if host.get_node_or_null("/root/GuildManager") != null and GuildManager.has_method("refresh_all"):
-				GuildManager.refresh_all()
+			if host.get_node_or_null("/root/Guilds") != null and Guilds.manager.has_method("refresh_all"):
+				Guilds.manager.refresh_all()
 			var restored_name := PlayerData.player_name
 			if restored_name == "" and host.get_node_or_null("/root/MarketplaceAccount") != null:
 				restored_name = MarketplaceAccount.username

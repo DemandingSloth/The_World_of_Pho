@@ -21,9 +21,10 @@ func _process(_delta: float) -> bool:
 	print(" Guild Leaderboard Tests")
 	print("========================================\n")
 
-	var lb = root.get_node_or_null("GuildLeaderboard")
+	var guilds: Node = root.get_node_or_null("Guilds")
+	var lb: Node = guilds.leaderboard if guilds != null else null
 	if lb == null:
-		printerr("[FAIL] GuildLeaderboard autoload not found!")
+		printerr("[FAIL] Guilds.leaderboard autoload not found!")
 		quit(1)
 		return true
 

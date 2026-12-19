@@ -82,9 +82,9 @@ func _build_ui() -> void:
 
 	## ── Mini-Games ──
 	_section("🎮 Mini-Games")
-	var mg_n := BusinessDistrict.lucky_unlocked_features().size()
+	var mg_n: int = Business.district.lucky_unlocked_features().size()
 	var mg_text := "🎰 Lucky's Lucky Loot"
-	if BusinessDistrict.can_pick_lucky_feature():
+	if Business.district.can_pick_lucky_feature():
 		mg_text += " — new game to choose!"
 	elif mg_n > 0:
 		mg_text += " (%d unlocked)" % mg_n
@@ -95,13 +95,13 @@ func _build_ui() -> void:
 	## ── Investments ──
 	_section("🏦 Investments")
 	var inv_text := "🏦 The Bank of Pho"
-	if not BusinessDistrict.bank_investments_unlocked():
+	if not Business.district.bank_investments_unlocked():
 		inv_text += " (unlocks at Bank Level 1)"
 	else:
-		var running := BankInvest.running_count()
+		var running: int = Business.bank_invest.running_count()
 		var ready := 0
-		for inv in BankInvest.all_investments():
-			if BankInvest.is_matured(inv):
+		for inv in Business.bank_invest.all_investments():
+			if Business.bank_invest.is_matured(inv):
 				ready += 1
 		if ready > 0:
 			inv_text += " — %d ready to collect!" % ready
@@ -112,10 +112,10 @@ func _build_ui() -> void:
 	## ── Wood Splitting (Carpenter's Shop) ──
 	_section("🪓 Wood Splitting")
 	var ws_text := "🪓 Carpenter's Shop"
-	if not BusinessDistrict.carpenter_splitting_unlocked():
+	if not Business.district.carpenter_splitting_unlocked():
 		ws_text += " (unlocks at Carpenter's Level 1)"
 	else:
-		var wood := BusinessDistrict.carpenter_splittable_wood()
+		var wood: int = Business.district.carpenter_splittable_wood()
 		ws_text += " (%s wood ready)" % PlayerData.format_number(wood)
 	_button(ws_text, func(): _get_navigator().navigate_to("wood_splitting"))
 
@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	## ── Fruit Catch (Lemonaid Stand) ──
 	_section("🍋 Fruit Catch")
 	var fc_text := "🍋 Lemonaid Stand"
-	if BusinessDistrict.get_level("lemonaid") < 1:
+	if Business.district.get_level("lemonaid") < 1:
 		fc_text += " (unlocks at Lemonaid Stand Level 1)"
 	else:
 		fc_text += " — catch fruit for lemonade recipes"

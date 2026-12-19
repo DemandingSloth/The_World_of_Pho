@@ -296,7 +296,7 @@ func enter(params: Dictionary = {}) -> void:
 
 	# Connect to PlayerData for live updates (Req 1.5)
 	PlayerData.data_changed.connect(_refresh_display)
-	Garden.garden_updated.connect(_refresh_display)
+	World.garden.garden_updated.connect(_refresh_display)
 
 	# Restore persisted shared sort mode and last active tab
 	var shared_sort: int = PlayerData.get_market_pref("inv_sort", SortMode.NAME)
@@ -318,8 +318,8 @@ func exit() -> void:
 	# Disconnect signals (Req 1.6)
 	if PlayerData.data_changed.is_connected(_refresh_display):
 		PlayerData.data_changed.disconnect(_refresh_display)
-	if Garden.garden_updated.is_connected(_refresh_display):
-		Garden.garden_updated.disconnect(_refresh_display)
+	if World.garden.garden_updated.is_connected(_refresh_display):
+		World.garden.garden_updated.disconnect(_refresh_display)
 
 
 func get_screen_name() -> String:
@@ -372,10 +372,10 @@ func _do_refresh_display() -> void:
 		return
 	## Tiles are capped (show "x / max"); seeds/saplings are uncapped (count only).
 	var seeds_txt: String
-	if Garden.has_seed_cap():
-		seeds_txt = "%d / %d" % [Garden.get_total_seeds_and_saplings(), Garden.MAX_SEED_STORAGE]
+	if World.garden.has_seed_cap():
+		seeds_txt = "%d / %d" % [World.garden.get_total_seeds_and_saplings(), World.garden.MAX_SEED_STORAGE]
 	else:
-		seeds_txt = str(Garden.get_total_seeds_and_saplings())
+		seeds_txt = str(World.garden.get_total_seeds_and_saplings())
 	var inv_size := PlayerData.get_inventory_size()
 	var is_tiles_full := inv_size >= PlayerData.MAX_INVENTORY
 	var full_tag := " (FULL)" if is_tiles_full else ""
@@ -507,12 +507,12 @@ func _rebuild_seeds_list() -> void:
 	_apply_sort(seed_indices, _sort_mode_seeds,
 		func(idx): return str(GardenData.PLANT_DEFS[idx].get("name", "")),
 		func(idx): return int(GardenData.PLANT_DEFS[idx].get("seed_cost", 0)),
-		func(idx): return Garden.get_seed_count(idx))
+		func(idx): return World.garden.get_seed_count(idx))
 
 	var has_any := false
 	var _seed_batch := 0
 	for i in seed_indices:
-		var count := Garden.get_seed_count(i)
+		var count: int = World.garden.get_seed_count(i)
 		if count <= 0:
 			continue
 		has_any = true
@@ -564,10 +564,10 @@ func _rebuild_seeds_list() -> void:
 		staging.add_child(_wrap_row_card(row))
 
 	## Tree Saplings section (Orchard), separated by a divider like Marketplace.
-	if get_node_or_null("/root/Orchard") != null:
+	if get_node_or_null("/root/World") != null:
 		var sapling_indices: Array = []
-		for ti in range(Orchard.TREE_DEFS.size()):
-			if Orchard.get_sapling_count(ti) > 0:
+		for ti in range(World.orchard.TREE_DEFS.size()):
+			if World.orchard.get_sapling_count(ti) > 0:
 				sapling_indices.append(ti)
 		if not sapling_indices.is_empty():
 			has_any = true
@@ -576,13 +576,13 @@ func _rebuild_seeds_list() -> void:
 			_add_category_header(staging, "Tree Saplings")
 
 			_apply_sort(sapling_indices, _sort_mode_seeds,
-				func(idx): return str(Orchard.TREE_DEFS[idx].get("fruit_name", "")),
-				func(idx): return int(Orchard.TREE_DEFS[idx].get("sapling_cost", 0)),
-				func(idx): return Orchard.get_sapling_count(idx))
+				func(idx): return str(World.orchard.TREE_DEFS[idx].get("fruit_name", "")),
+				func(idx): return int(World.orchard.TREE_DEFS[idx].get("sapling_cost", 0)),
+				func(idx): return World.orchard.get_sapling_count(idx))
 
 			for t in sapling_indices:
-				var t_def: Dictionary = Orchard.TREE_DEFS[t]
-				var sap_count := Orchard.get_sapling_count(t)
+				var t_def: Dictionary = World.orchard.TREE_DEFS[t]
+				var sap_count: int = World.orchard.get_sapling_count(t)
 
 				var t_row := HBoxContainer.new()
 				t_row.add_theme_constant_override("separation", 10)
@@ -593,7 +593,7 @@ func _rebuild_seeds_list() -> void:
 				t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				t_icon.focus_mode = Control.FOCUS_NONE
 				t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				_add_icon_sprite(t_icon, _crop_atlas_to_used(Orchard.get_tree_texture(t, 0), 24), 4)
+				_add_icon_sprite(t_icon, _crop_atlas_to_used(World.orchard.get_tree_texture(t, 0), 24), 4)
 				t_row.add_child(t_icon)
 
 				var t_info := VBoxContainer.new()
@@ -740,7 +740,7 @@ func _rebuild_tools_list() -> void:
 
 	## Deep Mine Excavator — a permanent tool owned via DeepMine (not the tools
 	## dict), so it isn't covered by the TOOL_DEFS loop above. Show it as owned.
-	if get_node_or_null("/root/DeepMine") != null and DeepMine.has_excavator():
+	if get_node_or_null("/root/World") != null and World.deep_mine.has_excavator():
 		has_any = true
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -750,7 +750,7 @@ func _rebuild_tools_list() -> void:
 		icon_btn.custom_minimum_size = Vector2(48, 48)
 		icon_btn.focus_mode = Control.FOCUS_NONE
 		icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tex := DeepMine.get_excavator_texture()
+		var tex: Texture2D = World.deep_mine.get_excavator_texture()
 		_add_icon_sprite(icon_btn, tex)
 		row.add_child(icon_btn)
 
@@ -762,7 +762,7 @@ func _rebuild_tools_list() -> void:
 		info.add_child(name_lbl)
 		var desc_lbl := Label.new()
 		desc_lbl.text = "Deep Mine: dig a full row without shovels (%d row%s per use)." % [
-			DeepMine.get_excavator_rows(), "s" if DeepMine.get_excavator_rows() > 1 else ""]
+			World.deep_mine.get_excavator_rows(), "s" if World.deep_mine.get_excavator_rows() > 1 else ""]
 		desc_lbl.add_theme_font_size_override("font_size", 11)
 		desc_lbl.modulate = Color(0.8, 0.8, 0.8)
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -973,8 +973,8 @@ func _render_fruit_section(target_grid: Control = items_grid) -> bool:
 			icon_btn.focus_mode = Control.FOCUS_NONE
 			icon_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var fruit_idx: int = f_def.get("fruit_index", 0)
-			if get_node_or_null("/root/Orchard") != null:
-				var atlas = get_node("/root/Orchard").get_fruit_texture(fruit_idx)
+			if get_node_or_null("/root/World") != null:
+				var atlas = World.orchard.get_fruit_texture(fruit_idx)
 				_add_icon_sprite(icon_btn, _crop_atlas_to_used(atlas, 16))
 			row.add_child(icon_btn)
 
@@ -1155,8 +1155,8 @@ func _on_use_present(variant: int) -> void:
 	for k in ItemKeyRegistry.all_keys():
 		if ItemKeyRegistry.is_tradeable(k) and not PlayerData.is_present_id(ItemKeyRegistry.id_of(k)):
 			pool.append(k)
-	if get_node_or_null("/root/HorseRacing") != null:
-		pool.append_array(HorseRacing.present_horse_pool_keys())
+	if get_node_or_null("/root/World") != null:
+		pool.append_array(World.horse_racing.present_horse_pool_keys())
 	if pool.is_empty():
 		return
 
@@ -1185,7 +1185,7 @@ func _on_use_present(variant: int) -> void:
 		## Persist the consumed presents and item grants before awaiting network RPCs.
 		PlayerData.save_data()
 		for breed in horse_breeds:
-			var hr: Dictionary = await HorseRacing.grant_horse(breed)
+			var hr: Dictionary = await World.horse_racing.grant_horse(breed)
 			if bool(hr.get("ok", false)):
 				var hname := str((hr.get("horse", {}) as Dictionary).get("name", "a horse"))
 				horse_lines.append("🐎 %s (%s)" % [hname, breed.capitalize()])

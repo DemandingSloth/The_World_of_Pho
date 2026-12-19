@@ -9,15 +9,28 @@ extends Node
 ##
 ## Safe no-op if the font file is missing.
 
-const UNICODE_FONT_PATH := "res://Assets/Fonts/NotoSans-Regular.ttf"
+const UNICODE_FONT_PATH := "res://Assets/Fonts/NotoSans-VariableFont.ttf"
 const EMOJI_FONT_PATH := "res://Assets/Fonts/NotoColorEmoji.ttf"
 
 
 func _ready() -> void:
+	## Desktop, Android, and iOS automatically fall back to system emoji fonts.
+	## Only load the 10 MB bundled emoji font on Web exports (where system fonts
+	## aren't accessible), and stream it asynchronously so startup isn't blocked.
+	if not OS.has_feature("web"):
+		return
+	call_deferred("_load_web_font_fallbacks")
+
+
+func _load_web_font_fallbacks() -> void:
 	for font_path in [UNICODE_FONT_PATH, EMOJI_FONT_PATH]:
 		if not ResourceLoader.exists(font_path):
 			continue
-		var fallback := load(font_path) as Font
+		var fallback: Font = null
+		if get_node_or_null("/root/LazyLoader") != null:
+			fallback = await LazyLoader.fetch(font_path) as Font
+		else:
+			fallback = load(font_path) as Font
 		if fallback == null:
 			continue
 		## The project theme has no default_font, so every Control uses the engine

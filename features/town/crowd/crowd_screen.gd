@@ -20,7 +20,7 @@ func show_top_bar() -> bool:
 
 func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
-	Profiles.publish(true)   ## make sure you're in the list with fresh numbers
+	Social.profiles.publish(true)   ## make sure you're in the list with fresh numbers
 	_reload()
 
 
@@ -86,7 +86,7 @@ func _build_ui() -> void:
 	_sort_dd = OptionButton.new()
 	_sort_dd.custom_minimum_size = Vector2(130, 40)
 	_sort_dd.add_theme_font_size_override("font_size", 11)
-	for s in Profiles.SORTS:
+	for s in Social.profiles.SORTS:
 		_sort_dd.add_item(str(s[1]))
 		_sort_dd.set_item_metadata(_sort_dd.item_count - 1, str(s[0]))
 	_sort_dd.item_selected.connect(func(_i: int): _reload())
@@ -121,7 +121,7 @@ func _load_page() -> void:
 	_loading = true
 	_status.text = "Loading…"
 	var sort := str(_sort_dd.get_item_metadata(_sort_dd.selected))
-	var res: Dictionary = await Profiles.list_crowd(_search.text, sort, _offset)
+	var res: Dictionary = await Social.profiles.list_crowd(_search.text, sort, _offset)
 	_loading = false
 	if not is_instance_valid(_list):
 		return
