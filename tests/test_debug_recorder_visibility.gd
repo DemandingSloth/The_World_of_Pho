@@ -3,7 +3,7 @@ extends SceneTree
 ## Headless unit tests for DebugRecorder category visibility filtering,
 ## persistence, and DebugOverlay Settings tab integration.
 
-const _DebugOverlay := preload("res://scripts/debug/debug_overlay.gd")
+const _DebugOverlay := preload("res://shared/debug/debug_overlay.gd")
 
 var _passed := 0
 var _failed := 0
