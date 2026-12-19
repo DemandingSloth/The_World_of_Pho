@@ -150,6 +150,7 @@ var _suppress_data_changed_rebuild := false
 ## Cached guild reroll status (migration 066) for pricing the reroll buttons:
 ## { rerolls_used, next_cost, free_remaining, upgrade_points, is_leader }.
 var _reroll_status: Dictionary = {}
+var _view_all_guilds_btn: Button = null
 
 
 func get_screen_name() -> String:
@@ -168,6 +169,7 @@ func enter(_params: Dictionary = {}) -> void:
 		outer.clip_contents = true
 
 	_back_btn.pressed.connect(_on_back_pressed)
+	_ensure_view_all_guilds_button()
 	_home_refresh_btn.pressed.connect(_on_refresh_pressed)
 	_style_refresh_button(_home_refresh_btn)
 	_link_search_btn.pressed.connect(_on_link_search_pressed)
@@ -330,6 +332,28 @@ func _show_section(panel: VBoxContainer) -> void:
 			_prod_tick_timer.start()
 		else:
 			_prod_tick_timer.stop()
+
+
+func _ensure_view_all_guilds_button() -> void:
+	if is_instance_valid(_view_all_guilds_btn):
+		return
+	var btn := Button.new()
+	btn.name = "ViewAllGuildsBtn"
+	btn.text = "View All Guilds"
+	btn.add_theme_font_size_override("font_size", 12)
+	btn.custom_minimum_size = Vector2(124, 34)
+	btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	btn.offset_top = 8.0
+	btn.offset_right = -12.0
+	btn.offset_left = btn.offset_right - 124.0
+	btn.offset_bottom = btn.offset_top + 34.0
+	btn.pressed.connect(_on_view_all_guilds_pressed)
+	add_child(btn)
+	_view_all_guilds_btn = btn
+
+
+func _on_view_all_guilds_pressed() -> void:
+	_get_navigator().navigate_to("guilds", {"browse_all": true})
 
 
 # ── Loading overlay ───────────────────────────────────────────────

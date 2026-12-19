@@ -28,16 +28,20 @@ extends BaseScreen
 @onready var _back_btn: Button = $MarginContainer/VBox/BackBtn
 
 
+var _browse_all: bool = false
+
+
 func get_screen_name() -> String:
 	return "guilds"
 
 
-func enter(_params: Dictionary = {}) -> void:
+func enter(params: Dictionary = {}) -> void:
+	_browse_all = bool(params.get("browse_all", false))
 	## FAST-PATH: if cached membership already says we're in a guild, go straight
 	## to the detail screen on this very frame — never render the lobby (which
 	## contains the Create button) for an in-guild player, not even briefly.
 	## Fast keyboard users must not get a window to start a second guild.
-	if get_node_or_null("/root/Guilds") != null and Guilds.manager.is_in_guild():
+	if not _browse_all and get_node_or_null("/root/Guilds") != null and Guilds.manager.is_in_guild():
 		_get_navigator().navigate_to("guild_detail")
 		return
 
@@ -72,7 +76,7 @@ func enter(_params: Dictionary = {}) -> void:
 	## Membership may have resolved to "in a guild" after the refresh (e.g. the
 	## cache was empty on entry). Jump to the detail screen rather than showing
 	## the lobby + Create button for a frame.
-	if Guilds.manager.is_in_guild():
+	if not _browse_all and Guilds.manager.is_in_guild():
 		print("[GuildsScreen] enter: navigating to guild_detail")
 		_get_navigator().navigate_to("guild_detail")
 		return
@@ -91,14 +95,15 @@ func exit() -> void:
 
 func _refresh_ui() -> void:
 	var in_guild: bool = Guilds.manager.is_in_guild()
-	_in_guild_panel.visible = in_guild
-	_no_guild_panel.visible = not in_guild
+	var show_lobby: bool = (not in_guild) or _browse_all
+	_in_guild_panel.visible = in_guild and not _browse_all
+	_no_guild_panel.visible = show_lobby
 	# The create button lives in NoGuildPanel, so it is already hidden while in
 	# a guild; set it explicitly too so a late/stale state can't leave it shown.
 	_create_btn.visible = not in_guild
 	_status_label.visible = false
 
-	if in_guild:
+	if _in_guild_panel.visible:
 		_guild_name_label.text = Guilds.manager.guild_name()
 		var spec: String = Guilds.manager.guild_specialization()
 		_guild_spec_label.text = "Specialization: %s" % spec.capitalize()
@@ -107,11 +112,12 @@ func _refresh_ui() -> void:
 		## Leave/Disband now lives on the guild_detail Roster panel.
 		_leave_guild_btn.visible = false
 	else:
-		# Not in a guild: recommend the most active guilds to join, unless the
-		# player has an active search typed in (don't clobber their results).
+		# Not in a guild (or browsing all guilds): recommend the most active guilds,
+		# unless the player has an active search typed in (don't clobber their results).
 		if _search_field.text.strip_edges() == "":
 			_show_recommended_guilds()
-		_refresh_sale_panel()
+		if not in_guild:
+			_refresh_sale_panel()
 
 
 # ── Your guild for sale (migration 103) ─────────────────────────
