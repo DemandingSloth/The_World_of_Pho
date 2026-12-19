@@ -132,7 +132,15 @@ func _suggested_list_price(key: String) -> int:
 	## Fertilizer bags: (kind 1..3) × tier × 50 tokens (Basic T1 = 50, Ultra T10 = 1,500).
 	if key.begins_with("%s:" % ItemKeyRegistry.CAT_FERTILIZER):
 		return FertilizerData.suggested_tokens(ItemKeyRegistry.id_of(key))
-	return int(SUGGESTED_LIST_PRICE.get(key, DEFAULT_LIST_PRICE))
+	if SUGGESTED_LIST_PRICE.has(key):
+		return int(SUGGESTED_LIST_PRICE[key])
+	## Anything not in the table above (saplings, tiles, seeds, tools, WonderStone,
+	## jewelry, and any item added later): same coin→token rule, base coin
+	## value / 10 + 1. Only items with no coin value fall back to the flat default.
+	var coin_value := Profiles.base_value(key)
+	if coin_value > 0:
+		return coin_value / 10 + 1
+	return DEFAULT_LIST_PRICE
 
 
 func get_screen_name() -> String:
