@@ -44,7 +44,7 @@ jobs:
           if [ -n "$PASTEBIN_API_KEY" ]; then
             python3 -c '
           import json, os, pathlib
-          p = pathlib.Path("scripts/debug/debug_overlay.gd")
+          p = pathlib.Path("shared/debug/debug_overlay.gd")
           key = json.dumps(os.environ["PASTEBIN_API_KEY"].strip())
           p.write_text(p.read_text().replace("const _PASTEBIN_API_KEY := \"\"", f"const _PASTEBIN_API_KEY := {key}", 1))
           '
@@ -150,7 +150,7 @@ jobs:
           if [ -n "$PASTEBIN_API_KEY" ]; then
             python3 -c '
           import json, os, pathlib
-          p = pathlib.Path("scripts/debug/debug_overlay.gd")
+          p = pathlib.Path("shared/debug/debug_overlay.gd")
           key = json.dumps(os.environ["PASTEBIN_API_KEY"].strip())
           p.write_text(p.read_text().replace("const _PASTEBIN_API_KEY := \"\"", f"const _PASTEBIN_API_KEY := {key}", 1))
           '
