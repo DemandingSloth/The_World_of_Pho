@@ -134,18 +134,18 @@ func base_value(key: String) -> int:
 				return PlayerData.get_recipe_sell_value(id)
 			return int(PlayerData.get_jewelry_def(id).get("sell_price", 0))
 		"tile":
-			var pt: int = PlayerData._piece_type_from_key_id(id)
+			var pt: int = MarketplaceInventoryBridge._piece_type_from_key_id(PlayerData, id)
 			return PlayerData.get_piece_price(pt) / 2 if pt != -1 else 0
 		"tool":
-			var tid: int = PlayerData._tool_id_from_key_id(id)
+			var tid: int = MarketplaceInventoryBridge._tool_id_from_key_id(PlayerData, id)
 			return PlayerData.get_tool_sell_value(tid) if tid != -1 else 0
 		"seed":
-			var spt: int = PlayerData._plant_type_from_key_id(id)
+			var spt: int = MarketplaceInventoryBridge._plant_type_from_key_id(PlayerData, id)
 			return PlayerData.get_seed_sell_value(spt) if spt != -1 else 0
 		"present":
 			return PlayerData.PRESENT_SELL_VALUE
 		"sapling":
-			var tt: int = PlayerData._tree_type_from_key_id(id)
+			var tt: int = MarketplaceInventoryBridge._tree_type_from_key_id(PlayerData, id)
 			if tt != -1 and get_node_or_null("/root/Orchard") != null:
 				return Orchard.get_sapling_sell_value(tt)
 		"material":

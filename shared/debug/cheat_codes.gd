@@ -58,12 +58,13 @@ static func build_registry(pd) -> Dictionary:
 	_register(reg, "SlothsPlayTokens", "qa", "Grants +5 Lucky Play Tokens (admin)", true, func(): pd._cheat_grant_play_tokens(5))
 
 	# Business fill codes (one-time per save; 50,000 of an accepted item)
-	for code in _BUSINESS_FILL_CODES:
-		var pair: Array = _BUSINESS_FILL_CODES[code]
-		var shop_id: String = pair[0]
-		var item_key: String = pair[1]
-		_register(reg, code, "business", "Grants 50,000 %s for %s" % [item_key, shop_id], false, pd._cheat_fill_shop.bind(shop_id, item_key))
-	_register(reg, "SlothsSeedFill", "business", "Grants 50,000 bean seeds for seed shop", false, func(): pd._cheat_fill_shop("seed", ItemKeyRegistry.seed_key(0)))
+	if pd.has_method("_cheat_fill_shop"):
+		for code in _BUSINESS_FILL_CODES:
+			var pair: Array = _BUSINESS_FILL_CODES[code]
+			var shop_id: String = pair[0]
+			var item_key: String = pair[1]
+			_register(reg, code, "business", "Grants 50,000 %s for %s" % [item_key, shop_id], false, pd._cheat_fill_shop.bind(shop_id, item_key))
+		_register(reg, "SlothsSeedFill", "business", "Grants 50,000 bean seeds for seed shop", false, func(): pd._cheat_fill_shop("seed", ItemKeyRegistry.seed_key(0)))
 
 	return reg
 
@@ -235,7 +236,7 @@ static func _call_redeem_rpc(pd, supa: Node, code: String) -> Dictionary:
 static func _apply_promo_reward(pd, reward_type: String, payload: Dictionary) -> bool:
 	match reward_type:
 		"coins":
-			pd._grant_cash(int(payload.get("amount", 0)))
+			CheatCodeActions.grant_cash(pd, int(payload.get("amount", 0)))
 		"shovels":
 			pd._grant_shovels(int(payload.get("qty", 1)))
 		"tool":
@@ -256,7 +257,9 @@ static func _apply_promo_reward(pd, reward_type: String, payload: Dictionary) ->
 			pd._grant_jewelry(j_ids, int(payload.get("qty", 1)))
 		"recipes":
 			var r_ids: Array = pd.recipe_ids() if bool(payload.get("all", false)) else payload.get("recipe_ids", [])
-			pd._grant_recipes(r_ids, int(payload.get("qty", 10)))
+			var r_qty: int = int(payload.get("qty", 10))
+			for r_id in r_ids:
+				pd.add_recipe(str(r_id), r_qty)
 		"wonderstone":
 			pd._grant_wonderstone(int(payload.get("qty", 20)))
 		"vessel":
