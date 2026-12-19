@@ -1,9 +1,10 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://bgshdhv2hth8l" path="res://features/town/pasture_screen.gd" id="1"]
+[ext_resource type="Script" uid="uid://ds7yshc2ex2yj" path="res://features/town/crowd/crowd_screen.gd" id="1"]
 [ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="2"]
 
-[node name="PastureScreen" type="Control"]
+[node name="CrowdScreen" type="Control"]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

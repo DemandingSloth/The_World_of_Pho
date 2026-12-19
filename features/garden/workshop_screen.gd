@@ -81,7 +81,12 @@ func enter(_params: Dictionary = {}) -> void:
 	_build_ui()
 	if get_node_or_null("/root/Workshop") != null:
 		Workshop.workshop_updated.connect(_on_workshop_updated)
-	PlayerData.data_changed.connect(_on_data_changed)
+	else:
+		_log_error("enter", "Workshop autoload missing", {}, "error")
+	if get_node_or_null("/root/PlayerData") != null:
+		PlayerData.data_changed.connect(_on_data_changed)
+	else:
+		_log_error("enter", "PlayerData autoload missing", {}, "error")
 
 	_refresh_timer = Timer.new()
 	_refresh_timer.wait_time = REFRESH_INTERVAL
@@ -767,8 +772,14 @@ func _make_qty_row(label_text: String, dropdown: OptionButton, dark: Color, prio
 ## Defaults to 1 if the dropdown is missing/invalid.
 func _selected_qty(dropdown: OptionButton) -> int:
 	if dropdown == null or not is_instance_valid(dropdown):
+		_log_error("selected_qty", "Quantity dropdown invalid or null", {}, "warn")
 		return 1
 	return dropdown.get_selected_id()
+
+
+func _log_error(op: String, msg: String, data: Dictionary = {}, severity: String = "warn") -> void:
+	if has_node("/root/DebugRecorder"):
+		DebugRecorder.record_subsystem_error("Workshop", op, msg, data, severity)
 
 
 ## ── Interaction ────────────────────────────────────────────────
@@ -780,8 +791,10 @@ func _on_add_gem(gem_type: String) -> void:
 	if added <= 0:
 		if Workshop.get_saw_space() <= 0:
 			_status_label.text = "Saw is full (%d slots)." % Workshop.get_saw_capacity()
+			_log_error("add_gem", "Saw is full", {"gem_type": gem_type, "qty": qty, "capacity": Workshop.get_saw_capacity()}, "warn")
 		else:
 			_status_label.text = "No %s to add." % str(gem_type).replace("_", " ").capitalize()
+			_log_error("add_gem", "No gem available to add", {"gem_type": gem_type, "qty": qty}, "warn")
 		return
 	var where := " (priority — next in line)" if priority else ""
 	_status_label.text = "Added %d %s to the saw.%s" % [added, str(gem_type).replace("_", " ").capitalize(), where]
@@ -793,6 +806,7 @@ func _on_remove_saw_group(gem_type: String) -> void:
 	var name_txt := str(gem_type).replace("_", " ").capitalize()
 	if removed <= 0:
 		_status_label.text = "No %s in the saw." % name_txt
+		_log_error("remove_saw_group", "No gem in saw to remove", {"gem_type": gem_type}, "warn")
 		return
 	_status_label.text = "Removed %d %s from the saw — returned to your bag." % [removed, name_txt]
 	_refresh_all()
@@ -803,6 +817,7 @@ func _on_remove_foundry_group(raw_id: String) -> void:
 	var name_txt := _raw_display_name(raw_id)
 	if removed <= 0:
 		_status_label.text = "No %s in the foundry." % name_txt
+		_log_error("remove_foundry_group", "No ore in foundry to remove", {"raw_id": raw_id}, "warn")
 		return
 	_status_label.text = "Removed %d %s from the foundry — returned to your bag." % [removed, name_txt]
 	_refresh_all()
@@ -812,6 +827,7 @@ func _on_collect_pressed() -> void:
 	var collected := Workshop.collect_ready()
 	if collected.is_empty():
 		_status_label.text = "Nothing ready yet."
+		_log_error("collect_saw", "Nothing ready to collect from saw", {}, "warn")
 		return
 	var parts: Array = []
 	for gem_type in collected:
@@ -827,8 +843,10 @@ func _on_add_ore(raw_id: String) -> void:
 	if added <= 0:
 		if Workshop.get_foundry_space() <= 0:
 			_status_label.text = "Foundry is full (%d slots)." % Workshop.get_foundry_capacity()
+			_log_error("add_ore", "Foundry is full", {"raw_id": raw_id, "qty": qty, "capacity": Workshop.get_foundry_capacity()}, "warn")
 		else:
 			_status_label.text = "No %s to add." % _raw_display_name(raw_id)
+			_log_error("add_ore", "No ore available to add", {"raw_id": raw_id, "qty": qty}, "warn")
 		return
 	var where := " (priority — next in line)" if priority else ""
 	_status_label.text = "Added %d %s to the foundry.%s" % [added, _raw_display_name(raw_id), where]
@@ -839,6 +857,7 @@ func _on_foundry_collect_pressed() -> void:
 	var collected := Workshop.collect_foundry_ready()
 	if collected.is_empty():
 		_status_label.text = "Nothing smelted yet."
+		_log_error("collect_foundry", "Nothing ready to collect from foundry", {}, "warn")
 		return
 	var parts: Array = []
 	for out_id in collected:
@@ -850,13 +869,18 @@ func _on_foundry_collect_pressed() -> void:
 func _on_hourglass_pressed() -> void:
 	if not Workshop.use_hourglass():
 		_status_label.text = "No hourglass uses left today."
+		_log_error("use_hourglass", "No hourglass uses left today", {}, "warn")
 		return
 	_status_label.text = "⏳ Skipped 1 hour — gardens, prospectors, gem cutting and shops advanced."
 	_refresh_all()
 
 
 func _on_back_pressed() -> void:
-	_get_navigator().navigate_back()
+	var nav := _get_navigator()
+	if nav == null:
+		_log_error("navigate_back", "Navigator is null", {}, "error")
+		return
+	nav.navigate_back()
 
 
 ## ── Ticking / signals ──────────────────────────────────────────

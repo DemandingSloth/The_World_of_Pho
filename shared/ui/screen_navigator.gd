@@ -79,7 +79,7 @@ var screen_container: Control
 
 ## Mapping of all screen names to their .tscn file paths.
 const SCREEN_PATHS: Dictionary = {
-	"home": "res://features/town/home_screen.tscn",
+	"home": "res://features/home/home_screen.tscn",
 	"town": "res://features/town/town_screen.tscn",
 	"marketplace": "res://features/marketplace/marketplace_screen.tscn",
 	"online_marketplace": "res://features/marketplace/online_marketplace_screen.tscn",

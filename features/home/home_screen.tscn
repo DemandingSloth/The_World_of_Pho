@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://11vuo0f8thxx"]
 
-[ext_resource type="Script" uid="uid://fgxeagufmabt" path="res://features/town/home_screen.gd" id="1"]
+[ext_resource type="Script" uid="uid://fgxeagufmabt" path="res://features/home/home_screen.gd" id="1"]
 [ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="2"]
 [ext_resource type="PackedScene" path="res://features/multiplayer/multiplayer_menu.tscn" id="3_jmm66"]
 

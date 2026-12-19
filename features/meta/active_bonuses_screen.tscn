@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://cfi3ucyoafuy8" path="res://features/town/active_bonuses_screen.gd" id="1"]
+[ext_resource type="Script" uid="uid://cfi3ucyoafuy8" path="res://features/meta/active_bonuses_screen.gd" id="1"]
 [ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="2"]
 
 [node name="ActiveBonusesScreen" type="Control"]

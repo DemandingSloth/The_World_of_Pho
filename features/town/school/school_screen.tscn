@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://bdhs2w1giantd" path="res://features/town/school_screen.gd" id="1"]
+[ext_resource type="Script" uid="uid://bdhs2w1giantd" path="res://features/town/school/school_screen.gd" id="1"]
 [ext_resource type="Theme" uid="uid://dysh7e5tgdj8u" path="res://theme/game_theme.tres" id="2"]
 
 [node name="SchoolScreen" type="Control"]
