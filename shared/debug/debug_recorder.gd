@@ -48,8 +48,15 @@ class _FlightLogger extends Logger:
 			return
 		var sev := "warn" if error_type == ERROR_TYPE_WARNING else "error"
 		var msg := rationale if not rationale.is_empty() else code
-		var caller := ""
-		for bt in script_backtraces:
+		var caller := _extract_caller_from_backtraces(script_backtraces)
+		if caller.is_empty():
+			caller = _extract_caller_from_backtraces(Engine.capture_script_backtraces(false))
+		if caller.is_empty():
+			caller = "%s:%d (%s)" % [file.get_file(), line, function]
+		_owner.call_deferred("_record_engine_error", sev, msg, caller)
+
+	func _extract_caller_from_backtraces(backtraces: Array[ScriptBacktrace]) -> String:
+		for bt in backtraces:
 			if bt == null or bt.is_empty():
 				continue
 			for i in range(bt.get_frame_count()):
@@ -57,13 +64,8 @@ class _FlightLogger extends Logger:
 				if f_file.is_empty() or "debug_recorder.gd" in f_file:
 					continue
 				var f_fn := bt.get_frame_function(i)
-				caller = "%s:%d (%s)" % [f_file.get_file(), bt.get_frame_line(i), f_fn if not f_fn.is_empty() else "?"]
-				break
-			if not caller.is_empty():
-				break
-		if caller.is_empty():
-			caller = "%s:%d (%s)" % [file.get_file(), line, function]
-		_owner.call_deferred("_record_engine_error", sev, msg, caller)
+				return "%s:%d (%s)" % [f_file.get_file(), bt.get_frame_line(i), f_fn if not f_fn.is_empty() else "?"]
+		return ""
 
 	func _log_message(_message: String, _error: bool) -> void:
 		# Intentionally ignore normal print() output so console spam never
